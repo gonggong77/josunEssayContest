@@ -1,0 +1,3 @@
+.env
+tools/krdict_cache.json
+tools/__pycache__/

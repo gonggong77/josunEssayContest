@@ -1,0 +1,9 @@
+﻿{
+  "mcpServers": {
+    "korean-tools": {
+      "command": "python",
+      "args": ["C:/josunEssayContest/tools/korean_mcp.py"]
+    }
+  }
+}
+
