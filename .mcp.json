@@ -2,7 +2,7 @@
   "mcpServers": {
     "korean-tools": {
       "command": "python",
-      "args": ["C:/josunEssayContest/hyeonkyeong/tools/korean_mcp.py"]
+      "args": ["C:/josunEssayContest/tools/korean_mcp.py"]
     }
   }
 }
