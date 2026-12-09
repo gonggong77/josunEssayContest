@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">조선논술대전</string>
+    <string name="title_activity_main">조선논술대전</string>
+    <string name="package_name">com.josun.essay</string>
+    <string name="custom_url_scheme">com.josun.essay</string>
+</resources>
