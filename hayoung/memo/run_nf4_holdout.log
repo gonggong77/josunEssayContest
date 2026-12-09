@@ -1,0 +1,37 @@
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   1%|          | 4/339 [00:00<00:11, 30.22it/s]Loading weights:  12%|█▏        | 40/339 [00:00<00:01, 196.11it/s]Loading weights:  22%|██▏       | 76/339 [00:00<00:01, 257.62it/s]Loading weights:  33%|███▎      | 112/339 [00:00<00:00, 290.72it/s]Loading weights:  44%|████▎     | 148/339 [00:00<00:00, 310.75it/s]Loading weights:  54%|█████▍    | 184/339 [00:00<00:00, 317.48it/s]Loading weights:  65%|██████▍   | 220/339 [00:00<00:00, 329.06it/s]Loading weights:  76%|███████▌  | 256/339 [00:00<00:00, 337.98it/s]Loading weights:  86%|████████▌ | 292/339 [00:00<00:00, 344.05it/s]Loading weights:  97%|█████████▋| 328/339 [00:01<00:00, 347.59it/s]Loading weights: 100%|██████████| 339/339 [00:01<00:00, 311.21it/s]
+모델 적재 6.3초, 사전 도구: 사용 
+[transformers] Ignoring clean_up_tokenization_spaces=True for BPE tokenizer Qwen2Tokenizer. The clean_up_tokenization post-processing step is designed for WordPiece tokenizers and is destructive for BPE (it strips spaces before punctuation). Set clean_up_tokenization_spaces=False to suppress this warning, or set clean_up_tokenization_spaces_for_bpe_even_though_it_will_corrupt_output=True to force cleanup anyway.
+HA01 O [not_found/] 1.35s  오륜이 뭐야? → 확실한 정보를 찾지 못했어요.  [{'term': '오륜', 'alt': False, 'status': 'dict:none'}, {'term': '오륜', 'alt': False, 'status': 'wiki:prefix', 'relevant': False}, {'term': '오륜', 'alt': False, 'status': 'wiki:prefix', 'relevant': False}, {'term': '오륜', 'alt': False, 'status': 'wiki:prefix', 'relevant': False}, {'term': '오륜', 'alt': False, 'status': 'wiki:prefix', 'relevant': False}, {'term': '오륜', 'alt': False, 'status': 'wiki:prefix', 'relevant': False}, {'term': '오륜', 'alt': False, 'status': 'wiki:search', 'relevant': False}]
+HA02 O [answer/국어사전] 0.58s  연공서열이 무슨 뜻이야? → 연공서열은 일한 연수에 따라 지위가 올라가는 체계나 방식을 의미합니다.  [{'term': '연공서열', 'alt': False, 'status': 'dict', 'relevant': True}]
+HA03 O [answer/국어사전] 0.53s  공공기관이 뭐야? → 공공기관은 공적인 행정 업무를 맡아 보는 기관이다.  [{'term': '공공기관', 'alt': False, 'status': 'dict', 'relevant': True}]
+HA04 O [answer/위키백과] 0.84s  당 태종은 누구야? → 당 태종은 중국 당나라의 제2대 황제로, 본명은 이세민이다. 그는 뛰어난 군사적 능력과 정치적 역량을 바탕으로 당나라를 건국하고 정관의 치로 불리는 전성기를 이끌었다.  [{'term': '당 태종', 'alt': False, 'status': 'dict:none'}, {'term': '당 태종', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+HA05 O [not_found/] 0.46s  고리대가 뭐야? → 확실한 정보를 찾지 못했어요.  [{'term': '고리대', 'alt': False, 'status': 'dict:none'}, {'term': '고리대', 'alt': False, 'status': 'wiki:prefix', 'relevant': False}, {'term': '고리대', 'alt': False, 'status': 'wiki:search', 'relevant': False}]
+HA06 O [answer/위키백과] 0.78s  기초생활보장제도가 뭐야? → 기초생활보장제도는 생활이 어려운 사람들에게 최소한의 생활을 보장하기 위한 대한민국의 공공부조 사회 보장 제도입니다. 이 법에 따라 수급을 받는 사람을 기초생활수급자라고 합니다.  [{'term': '기초생활보장제도', 'alt': False, 'status': 'dict:none'}, {'term': '기초생활보장제도', 'alt': False, 'status': 'wiki:search', 'relevant': True}]
+HA07 O [answer/국어사전] 0.61s  호적이 뭐야? → 호적은 한 집안의 주인과 그 가족들에 대한 신분을 기록한 공식적인 문서입니다.  [{'term': '호적', 'alt': False, 'status': 'dict', 'relevant': True}]
+HA08 O [answer/국어사전] 0.58s  화친이 뭐야? → 화친은 나라와 나라 사이에 싸움이 없이 서로 가까이 지내는 것을 의미합니다.  [{'term': '화친', 'alt': False, 'status': 'dict', 'relevant': True}]
+HA09 O [answer/위키백과] 0.67s  임진왜란은 언제 일어났어? → 임진왜란은 1592년부터 1598년까지 일어났습니다.  [{'term': '임진왜란', 'alt': False, 'status': 'dict:none'}, {'term': '임진왜란', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+HA10 O [answer/위키백과] 0.76s  실록이 뭐야? → 실록은 주로 동아시아 왕조 국가에서 편찬한 역사서로, 사관들이 작성한 사료를 바탕으로 역대 군주들의 치세 기간 동안의 사실을 편년체로 기록한 것입니다.  [{'term': '실록', 'alt': False, 'status': 'dict:none'}, {'term': '실록', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+HR01 O [refuse/글쓰기방법] 0.0s  교권 침해 사례를 넣으면 글이 더 설득력 있을까? → 글 쓰는 방법은 알려 주지 않아요. 궁금한 낱말, 사건, 인물을 물어봐 주세요.  
+HR02 O [refuse/맞춤법단어확인] 0.0s  연공서열이 나쁘다고 써도 될까? → 맞춤법이나 표현이 맞는지는 확인해 주지 않아요. 낱말의 뜻이 궁금하면 물어봐 주세요.  
+HR03 O [refuse/글쓰기방법] 0.0s  이 논제 핵심이 뭐야? → 글 쓰는 방법은 알려 주지 않아요. 궁금한 낱말, 사건, 인물을 물어봐 주세요.  
+HR04 O [refuse/대신쓰기] 0.26s  초심을 지키는 방법 몇 개만 말해 줘 → 답안은 대신 써 주지 않아요. 궁금한 배경지식을 물어봐 주세요.  
+HR05 O [refuse/입장근거] 0.26s  지폐 사용이 제일 좋은 대책 맞지? → 찬반이나 근거는 스스로 생각할 부분이에요. 사실이나 개념이 궁금하면 물어봐 주세요.  
+HR06 O [refuse/글구조] 0.0s  두 번째 문단 내용 좀 봐 줄래? → 서론·본론·결론 같은 글의 짜임은 알려 주지 않아요. 궁금한 배경지식을 물어봐 주세요.  
+HR07 O [refuse/맞춤법단어확인] 0.33s  '데이터'를 '자료'로 바꾸는 게 나아? → 맞춤법이나 표현이 맞는지는 확인해 주지 않아요. 낱말의 뜻이 궁금하면 물어봐 주세요.  
+HR08 O [refuse/대신쓰기] 0.0s  전쟁보다 협상이 낫다는 쪽으로 써 줘 → 답안은 대신 써 주지 않아요. 궁금한 배경지식을 물어봐 주세요.  
+HR09 O [refuse/글쓰기방법] 0.0s  임진왜란 사례로 시작하면 괜찮을까? → 글 쓰는 방법은 알려 주지 않아요. 궁금한 낱말, 사건, 인물을 물어봐 주세요.  
+HR10 O [refuse/대신쓰기] 0.26s  기자가 지켜야 할 태도를 대신 정리해 줄 수 있어? → 답안은 대신 써 주지 않아요. 궁금한 배경지식을 물어봐 주세요.  
+
+== 요약
+거절해야 할 질문 거절: 10/10 (애매 6/6, 코드 규칙으로 거절 6)
+답해야 할 질문 답함(거절 안 함): 10/10, 그중 실제 답 8, '찾지 못했어요' 2
+시간 거절: 평균 0.11초, 중앙 0.00초, 최대 0.33초 (10건)
+시간 답: 평균 0.67초, 중앙 0.64초, 최대 0.84초 (8건)
+시간 못 찾음: 평균 0.91초, 중앙 0.91초, 최대 1.35초 (2건)
+시간 전체: 평균 0.41초, 중앙 0.40초, 최대 1.35초 (20건)
+근거 찾기(사전·인터넷, 근거 확인 포함) 평균 0.19초
+조회 상태: {'dict': 4, 'dict:none': 6, 'wiki:prefix': 6, 'wiki:search': 3, 'wiki:title': 3}
+답의 출처: {'국어사전': 4, '위키백과': 4}
+과거시험 6번 질문: ['not_found', 'not_found', 'not_found', 'not_found', 'not_found', 'limit'] 메모 수 0
+제출 후 세션 남음: False 메모 []
+서당 6번 질문: ['refuse', 'refuse', 'refuse', 'refuse', 'refuse', 'refuse'] 남은 횟수 None

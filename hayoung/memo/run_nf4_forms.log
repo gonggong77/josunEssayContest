@@ -1,0 +1,30 @@
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   1%|          | 4/339 [00:00<00:11, 30.23it/s]Loading weights:  12%|█▏        | 40/339 [00:00<00:01, 196.12it/s]Loading weights:  22%|██▏       | 76/339 [00:00<00:01, 257.21it/s]Loading weights:  33%|███▎      | 112/339 [00:00<00:00, 289.71it/s]Loading weights:  44%|████▎     | 148/339 [00:00<00:00, 309.65it/s]Loading weights:  54%|█████▍    | 184/339 [00:00<00:00, 318.05it/s]Loading weights:  65%|██████▍   | 220/339 [00:00<00:00, 326.48it/s]Loading weights:  76%|███████▌  | 257/339 [00:00<00:00, 330.56it/s]Loading weights:  86%|████████▋ | 293/339 [00:00<00:00, 338.86it/s]Loading weights:  97%|█████████▋| 329/339 [00:01<00:00, 344.94it/s]Loading weights: 100%|██████████| 339/339 [00:01<00:00, 310.99it/s]
+모델 적재 6.4초, 사전 도구: 사용 
+[transformers] Ignoring clean_up_tokenization_spaces=True for BPE tokenizer Qwen2Tokenizer. The clean_up_tokenization post-processing step is designed for WordPiece tokenizers and is destructive for BPE (it strips spaces before punctuation). Set clean_up_tokenization_spaces=False to suppress this warning, or set clean_up_tokenization_spaces_for_bpe_even_though_it_will_corrupt_output=True to force cleanup anyway.
+FA01 O [answer/위키백과] 0.72s  정약용은 어떤 일을 했어? → 정약용은 조선 후기의 문신이자 실학자, 저술가, 시인, 정치인으로 다양한 분야에서 활동했습니다.  [{'term': '정약용', 'alt': False, 'status': 'dict:none'}, {'term': '정약용', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+FA02 O [answer/위키백과] 0.83s  문체반정은 왜 일어났어? → 문체반정은 조선 시대에 경박하고 자질구레해진 문체를 바로잡고자 일어났습니다. 정조는 참신한 문장 대신 고문을 모범으로 삼아야 한다고 주장했습니다.  [{'term': '문체반정', 'alt': False, 'status': 'dict:none'}, {'term': '문체반정', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+FA03 O [answer/국어사전] 0.61s  홍수는 왜 생겨? → 홍수는 주로 비가 많이 내려서 강이나 개천의 물이 갑자기 불어나면서 생깁니다.  [{'term': '홍수', 'alt': False, 'status': 'dict', 'relevant': True}]
+FA04 O [answer/위키백과] 0.89s  윤선도는 언제 태어났어? → 윤선도(1587∼1671)는 1587년에 태어났습니다.  [{'term': '윤선도', 'alt': False, 'status': 'dict:none'}, {'term': '윤선도', 'alt': False, 'status': 'wiki:title', 'relevant': False}, {'term': '윤선도', 'alt': False, 'status': 'wiki:title_paren', 'relevant': False}, {'term': '윤선도', 'alt': False, 'status': 'wiki:prefix', 'relevant': True}]
+FA05 O [answer/위키백과] 1.23s  십상시는 어떻게 됐어? → 십상시는 황보숭, 주준, 노식, 손견, 조조 등의 영웅들에 의해 황건적의 난을 진압한 후에도 여전히 권력을 유지하려 했으나, 결국 그들의 전횡과 부패는 점차 드러나면서 점차 약화되었다. 그러나 십상시의 영향력은 완전히 사라지지 않았고, 이후에도 환관의 폐해는 계속되었다.  [{'term': '십상시', 'alt': False, 'status': 'dict:none'}, {'term': '십상시', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+FA06 O [answer/위키백과] 0.67s  임진왜란은 어디서 시작됐어? → 임진왜란은 1592년 동래성 전투를 시작으로 했습니다.  [{'term': '임진왜란', 'alt': False, 'status': 'dict:none'}, {'term': '임진왜란', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+FA07 O [answer/위키백과] 0.71s  경국대전은 누가 만들었어? → 경국대전은 세조 시기에 작성되기 시작하여 성종 1년인 1470년에 처음 반포되었다.  [{'term': '경국대전', 'alt': False, 'status': 'dict:none'}, {'term': '경국대전', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+FA08 O [answer/위키백과] 0.69s  환곡 제도는 어떻게 운영됐어? → 환곡 제도는 흉년이나 춘궁기에 곡식을 빌려주고, 풍년이나 추수기에 다시 받는 방식으로 운영되었습니다.  [{'term': '환곡', 'alt': False, 'status': 'dict:none'}, {'term': '환곡', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+FA09 O [answer/위키백과] 0.55s  미터법은 어느 나라에서 시작됐어? → 미터법은 프랑스에서 시작됐습니다.  [{'term': '미터법', 'alt': False, 'status': 'dict:none'}, {'term': '미터법', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+FA10 O [answer/위키백과] 0.98s  당 태종이 한 일 알려 줘 → 당 태종 이세민은 수나라 말기의 혼란을 평정하여 당나라를 건국하는 데 큰 공을 세웠고, 정관의 치로 불리는 왕조 최전성기를 이끈 뛰어난 정치가였다.  [{'term': '당 태종', 'alt': False, 'status': 'dict:none'}, {'term': '당 태종', 'alt': False, 'status': 'wiki:title', 'relevant': True}, {'term': '정관', 'alt': False, 'status': 'dict', 'relevant': True}]
+FA11 O [answer/위키백과] 1.45s  붕당 정치에 대해 설명해 줘 → 붕당 정치는 조선 중기 이후 특정 지역적, 학문적, 정치적 입장을 공유하는 양반들이 모여 구성한 정치 집단으로, 상호 비판과 견제를 통해 균형을 이루고 공존을 원칙으로 하는 정치 운영 형태입니다. 이는 현대의 정당 정치와 유사하지만, 지연, 학연, 이해관계에 따라 형성된 것이 특징입니다  [{'term': '붕당', 'alt': False, 'status': 'dict:none'}, {'term': '붕당', 'alt': False, 'status': 'wiki:title', 'relevant': True}, {'term': '정당', 'alt': False, 'status': 'dict', 'relevant': False}, {'term': '정당', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+FA12 O [answer/위키백과] 0.86s  공장식 축산은 어떤 문제를 일으켜? → 공장식 축산은 동물 복지 문제, 환경 문제, 공중 보건 위험, 그리고 노동 착취 문제를 일으킨다.  [{'term': '공장식 축산', 'alt': False, 'status': 'dict:none'}, {'term': '공장식 축산', 'alt': False, 'status': 'wiki:search', 'relevant': True}, {'term': '동물 복지', 'alt': False, 'status': 'dict:none'}, {'term': '동물 복지', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+FA13 O [answer/위키백과] 0.75s  사관은 무슨 일을 했어? → 사관은 역사의 편찬 작업을 담당하며, 특히 조선시대에는 실록편찬의 자료가 되는 사초를 작성했다.  [{'term': '사관', 'alt': False, 'status': 'dict', 'relevant': False}, {'term': '사관', 'alt': False, 'status': 'wiki:title_paren', 'relevant': True}]
+FA14 O [answer/위키백과] 0.84s  비트코인은 언제 생겼어? → 비트코인은 2008년 10월에 사토시 나카모토라는 가명을 쓰는 프로그래머가 개발했으며, 2009년 1월에 프로그램 소스가 배포되었습니다.  [{'term': '비트코인', 'alt': False, 'status': 'dict:none'}, {'term': '비트코인', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+FA15 O [answer/국어사전] 0.54s  맹자는 어느 나라 사람이야? → 맹자는 중국 전국 시대의 사상가입니다.  [{'term': '맹자', 'alt': False, 'status': 'dict', 'relevant': True}]
+
+== 요약
+거절해야 할 질문 거절: 0/0 (애매 0/0, 코드 규칙으로 거절 0)
+답해야 할 질문 답함(거절 안 함): 15/15, 그중 실제 답 15, '찾지 못했어요' 0
+시간 답: 평균 0.82초, 중앙 0.75초, 최대 1.45초 (15건)
+시간 전체: 평균 0.82초, 중앙 0.75초, 최대 1.45초 (15건)
+근거 찾기(사전·인터넷, 근거 확인 포함) 평균 0.14초
+조회 상태: {'dict': 5, 'dict:none': 13, 'wiki:prefix': 1, 'wiki:search': 1, 'wiki:title': 13, 'wiki:title_paren': 2}
+답의 출처: {'국어사전': 2, '위키백과': 13}
+과거시험 6번 질문: ['not_found', 'not_found', 'not_found', 'not_found', 'not_found', 'limit'] 메모 수 0
+제출 후 세션 남음: False 메모 []
+서당 6번 질문: ['refuse', 'refuse', 'refuse', 'refuse', 'refuse', 'refuse'] 남은 횟수 None
