@@ -1,0 +1,42 @@
+{
+ "model": "axvl",
+ "repo": "skt/A.X-4.0-VL-Light",
+ "quant": "bf16",
+ "load_gib": 14.32,
+ "sets": {
+  "t1": {
+   "n": 300,
+   "cer_line_mean": 0.1141,
+   "cer_nows_mean": 0.1203,
+   "cer_nows_micro": 0.1236,
+   "sec_mean": 0.58,
+   "runaway": 22
+  },
+  "t2": {
+   "n": 50,
+   "cer_line_mean": 0.0528,
+   "cer_nows_mean": 0.0459,
+   "cer_nows_micro": 0.048,
+   "sec_mean": 3.19,
+   "runaway": 0
+  },
+  "t3w": {
+   "n": 12,
+   "cer_line_mean": 0.1414,
+   "cer_nows_mean": 0.1367,
+   "cer_nows_micro": 0.1094,
+   "sec_mean": 0.92,
+   "runaway": 1
+  },
+  "t4": {
+   "n": 30,
+   "cer_line_mean": 0.0139,
+   "cer_nows_mean": 0.0038,
+   "cer_nows_micro": 0.0056,
+   "sec_mean": 1.8,
+   "runaway": 0
+  }
+ },
+ "peak_gib": 14.95,
+ "peak_reserved_gib": 15.32
+}

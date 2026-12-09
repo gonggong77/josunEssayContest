@@ -1,0 +1,18 @@
+{
+ "model": "easyocr",
+ "repo": "easyocr ko+en",
+ "quant": "bf16",
+ "load_gib": 0.11,
+ "sets": {
+  "t2": {
+   "n": 1,
+   "cer_line_mean": 0.5093,
+   "cer_nows_mean": 0.575,
+   "cer_nows_micro": 0.575,
+   "sec_mean": 0.72,
+   "runaway": 0
+  }
+ },
+ "peak_gib": 1.79,
+ "peak_reserved_gib": 2.22
+}

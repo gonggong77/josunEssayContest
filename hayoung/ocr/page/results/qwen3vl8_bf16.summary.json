@@ -1,0 +1,42 @@
+{
+ "model": "qwen3vl8",
+ "repo": "Qwen/Qwen3-VL-8B-Instruct",
+ "quant": "bf16",
+ "load_gib": 16.33,
+ "sets": {
+  "t1": {
+   "n": 300,
+   "cer_line_mean": 0.1072,
+   "cer_nows_mean": 0.1149,
+   "cer_nows_micro": 0.1129,
+   "sec_mean": 0.61,
+   "runaway": 0
+  },
+  "t2": {
+   "n": 50,
+   "cer_line_mean": 0.2409,
+   "cer_nows_mean": 0.24,
+   "cer_nows_micro": 0.2222,
+   "sec_mean": 7.5,
+   "runaway": 1
+  },
+  "t3w": {
+   "n": 12,
+   "cer_line_mean": 0.8603,
+   "cer_nows_mean": 0.8675,
+   "cer_nows_micro": 1.6863,
+   "sec_mean": 5.17,
+   "runaway": 1
+  },
+  "t4": {
+   "n": 30,
+   "cer_line_mean": 0.0044,
+   "cer_nows_mean": 0.0032,
+   "cer_nows_micro": 0.0038,
+   "sec_mean": 3.72,
+   "runaway": 0
+  }
+ },
+ "peak_gib": 17.37,
+ "peak_reserved_gib": 17.68
+}

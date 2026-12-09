@@ -1,0 +1,18 @@
+{
+ "model": "qwen3vl8",
+ "repo": "Qwen/Qwen3-VL-8B-Instruct",
+ "quant": "nf4",
+ "load_gib": 6.74,
+ "sets": {
+  "t5": {
+   "n": 20,
+   "cer_line_mean": 0.0193,
+   "cer_nows_mean": 0.0174,
+   "cer_nows_micro": 0.0173,
+   "sec_mean": 4.84,
+   "runaway": 0
+  }
+ },
+ "peak_gib": 7.81,
+ "peak_reserved_gib": 8.13
+}

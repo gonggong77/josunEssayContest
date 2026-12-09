@@ -1,0 +1,42 @@
+{
+ "model": "easyocr",
+ "repo": "easyocr ko+en",
+ "quant": "bf16",
+ "load_gib": 0.11,
+ "sets": {
+  "t1": {
+   "n": 300,
+   "cer_line_mean": 0.3873,
+   "cer_nows_mean": 0.4012,
+   "cer_nows_micro": 0.3981,
+   "sec_mean": 0.04,
+   "runaway": 0
+  },
+  "t2": {
+   "n": 50,
+   "cer_line_mean": 0.4332,
+   "cer_nows_mean": 0.4697,
+   "cer_nows_micro": 0.4755,
+   "sec_mean": 0.46,
+   "runaway": 0
+  },
+  "t3w": {
+   "n": 12,
+   "cer_line_mean": 0.9194,
+   "cer_nows_mean": 0.673,
+   "cer_nows_micro": 0.6995,
+   "sec_mean": 0.12,
+   "runaway": 2
+  },
+  "t4": {
+   "n": 30,
+   "cer_line_mean": 0.1436,
+   "cer_nows_mean": 0.1567,
+   "cer_nows_micro": 0.1757,
+   "sec_mean": 0.25,
+   "runaway": 0
+  }
+ },
+ "peak_gib": 1.8,
+ "peak_reserved_gib": 1.96
+}
