@@ -1,0 +1,1320 @@
+{
+ "rows": [
+  {
+   "id": "D01",
+   "tries": 2,
+   "error": null,
+   "pred_nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      3
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "claim",
+     "sentences": [
+      4
+     ],
+     "target": null
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      5
+     ],
+     "target": "n4"
+    },
+    {
+     "id": "n6",
+     "role": "evidence",
+     "sentences": [
+      6
+     ],
+     "target": "n4"
+    },
+    {
+     "id": "n7",
+     "role": "evidence",
+     "sentences": [
+      7
+     ],
+     "target": "n4"
+    },
+    {
+     "id": "n8",
+     "role": "claim",
+     "sentences": [
+      8
+     ],
+     "target": null
+    },
+    {
+     "id": "n9",
+     "role": "evidence",
+     "sentences": [
+      9
+     ],
+     "target": "n8"
+    },
+    {
+     "id": "n10",
+     "role": "evidence",
+     "sentences": [
+      10
+     ],
+     "target": "n8"
+    },
+    {
+     "id": "n11",
+     "role": "evidence",
+     "sentences": [
+      11
+     ],
+     "target": "n8"
+    },
+    {
+     "id": "n12",
+     "role": "conclusion",
+     "sentences": [
+      12
+     ],
+     "target": null
+    }
+   ],
+   "notes": [],
+   "sec": 16.7
+  },
+  {
+   "id": "D02",
+   "tries": 1,
+   "error": null,
+   "pred_nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      3
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "counter",
+     "sentences": [
+      4
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      5
+     ],
+     "target": "n4"
+    },
+    {
+     "id": "n6",
+     "role": "evidence",
+     "sentences": [
+      6
+     ],
+     "target": "n5"
+    },
+    {
+     "id": "n7",
+     "role": "evidence",
+     "sentences": [
+      7
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n8",
+     "role": "evidence",
+     "sentences": [
+      8
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n9",
+     "role": "evidence",
+     "sentences": [
+      9
+     ],
+     "target": "n8"
+    },
+    {
+     "id": "n10",
+     "role": "evidence",
+     "sentences": [
+      10
+     ],
+     "target": "n9"
+    },
+    {
+     "id": "n11",
+     "role": "evidence",
+     "sentences": [
+      11
+     ],
+     "target": "n10"
+    },
+    {
+     "id": "n12",
+     "role": "evidence",
+     "sentences": [
+      12
+     ],
+     "target": "n11"
+    },
+    {
+     "id": "n13",
+     "role": "evidence",
+     "sentences": [
+      13
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n14",
+     "role": "evidence",
+     "sentences": [
+      14
+     ],
+     "target": "n13"
+    },
+    {
+     "id": "n15",
+     "role": "conclusion",
+     "sentences": [
+      15
+     ],
+     "target": null
+    }
+   ],
+   "notes": [],
+   "sec": 12.0
+  },
+  {
+   "id": "D03",
+   "tries": 1,
+   "error": null,
+   "pred_nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      4
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      8
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      9
+     ],
+     "target": "n4"
+    },
+    {
+     "id": "n6",
+     "role": "counter",
+     "sentences": [
+      11
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n7",
+     "role": "conclusion",
+     "sentences": [
+      12,
+      13
+     ],
+     "target": null
+    },
+    {
+     "id": "n8",
+     "role": "evidence",
+     "sentences": [
+      7
+     ],
+     "target": "n1"
+    }
+   ],
+   "notes": [],
+   "sec": 6.5
+  },
+  {
+   "id": "D04",
+   "tries": 1,
+   "error": null,
+   "pred_nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      3
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      4,
+      5,
+      6
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      7
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      8,
+      9,
+      10
+     ],
+     "target": "n3"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      13
+     ],
+     "target": "n4"
+    }
+   ],
+   "notes": [],
+   "sec": 4.7
+  },
+  {
+   "id": "D05",
+   "tries": 1,
+   "error": null,
+   "pred_nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2,
+      3,
+      4
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "counter",
+     "sentences": [
+      14
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      10
+     ],
+     "target": "n2"
+    },
+    {
+     "id": "n5",
+     "role": "conclusion",
+     "sentences": [
+      19
+     ],
+     "target": null
+    }
+   ],
+   "notes": [],
+   "sec": 4.4
+  },
+  {
+   "id": "D06",
+   "tries": 1,
+   "error": null,
+   "pred_nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      3
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      4
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      5
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n6",
+     "role": "evidence",
+     "sentences": [
+      6
+     ],
+     "target": "n5"
+    },
+    {
+     "id": "n7",
+     "role": "evidence",
+     "sentences": [
+      7
+     ],
+     "target": "n6"
+    },
+    {
+     "id": "n8",
+     "role": "evidence",
+     "sentences": [
+      8
+     ],
+     "target": "n7"
+    },
+    {
+     "id": "n9",
+     "role": "evidence",
+     "sentences": [
+      9
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n10",
+     "role": "evidence",
+     "sentences": [
+      10
+     ],
+     "target": "n9"
+    },
+    {
+     "id": "n11",
+     "role": "evidence",
+     "sentences": [
+      11
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n12",
+     "role": "evidence",
+     "sentences": [
+      12
+     ],
+     "target": "n11"
+    }
+   ],
+   "notes": [],
+   "sec": 9.2
+  },
+  {
+   "id": "D07",
+   "tries": 1,
+   "error": null,
+   "pred_nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      9
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      8
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      17
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      19
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      20
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n6",
+     "role": "conclusion",
+     "sentences": [
+      22
+     ],
+     "target": null
+    }
+   ],
+   "notes": [],
+   "sec": 5.2
+  },
+  {
+   "id": "D08",
+   "tries": 1,
+   "error": null,
+   "pred_nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      3,
+      4,
+      5,
+      6
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      7,
+      8,
+      9
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      10
+     ],
+     "target": "n1"
+    }
+   ],
+   "notes": [],
+   "sec": 4.5
+  },
+  {
+   "id": "D09",
+   "tries": 1,
+   "error": null,
+   "pred_nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      4
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      5
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      6
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n6",
+     "role": "evidence",
+     "sentences": [
+      7
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n7",
+     "role": "evidence",
+     "sentences": [
+      8
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n8",
+     "role": "evidence",
+     "sentences": [
+      9
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n9",
+     "role": "evidence",
+     "sentences": [
+      10
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n10",
+     "role": "evidence",
+     "sentences": [
+      12
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n11",
+     "role": "evidence",
+     "sentences": [
+      13
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n12",
+     "role": "conclusion",
+     "sentences": [
+      15
+     ],
+     "target": null
+    }
+   ],
+   "notes": [],
+   "sec": 9.0
+  },
+  {
+   "id": "D10",
+   "tries": 1,
+   "error": null,
+   "pred_nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      3
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "counter",
+     "sentences": [
+      12
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      14
+     ],
+     "target": "n4"
+    },
+    {
+     "id": "n6",
+     "role": "conclusion",
+     "sentences": [
+      15,
+      16,
+      17
+     ],
+     "target": null
+    }
+   ],
+   "notes": [],
+   "sec": 5.1
+  },
+  {
+   "id": "D11",
+   "tries": 1,
+   "error": null,
+   "pred_nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      12
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      1,
+      2,
+      3
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      6
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      8,
+      9
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n5",
+     "role": "counter",
+     "sentences": [
+      4
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n6",
+     "role": "evidence",
+     "sentences": [
+      10,
+      11
+     ],
+     "target": "n5"
+    },
+    {
+     "id": "n7",
+     "role": "conclusion",
+     "sentences": [
+      12
+     ],
+     "target": null
+    }
+   ],
+   "notes": [],
+   "sec": 6.4
+  },
+  {
+   "id": "D12",
+   "tries": null,
+   "error": "AnswerKeyGenError: ['허용되지 않는 화살표: n5(premise) → n4(evidence)']",
+   "pred_nodes": null,
+   "notes": [],
+   "sec": 18.0
+  },
+  {
+   "id": "D13",
+   "tries": null,
+   "error": "AnswerKeyGenError: [\"n10: role은 ['claim', 'conclusion', 'counter', 'evidence', 'premise'] 중 하나여야 한다(받은 값: 'question')\"]",
+   "pred_nodes": null,
+   "notes": [],
+   "sec": 35.7
+  },
+  {
+   "id": "D14",
+   "tries": 1,
+   "error": null,
+   "pred_nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      3,
+      4
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      5
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "counter",
+     "sentences": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      14
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      11,
+      12,
+      15
+     ],
+     "target": "n4"
+    },
+    {
+     "id": "n6",
+     "role": "conclusion",
+     "sentences": [
+      15
+     ],
+     "target": null
+    },
+    {
+     "id": "n7",
+     "role": "evidence",
+     "sentences": [
+      17,
+      18
+     ],
+     "target": "n4"
+    }
+   ],
+   "notes": [],
+   "sec": 6.3
+  },
+  {
+   "id": "D15",
+   "tries": 1,
+   "error": null,
+   "pred_nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "conclusion",
+     "sentences": [
+      19
+     ],
+     "target": null
+    }
+   ],
+   "notes": [],
+   "sec": 3.8
+  },
+  {
+   "id": "D16",
+   "tries": 1,
+   "error": null,
+   "pred_nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1,
+      17
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      3
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      4
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      5
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n6",
+     "role": "counter",
+     "sentences": [
+      6,
+      7,
+      8,
+      9,
+      10
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n7",
+     "role": "counter",
+     "sentences": [
+      13
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n8",
+     "role": "conclusion",
+     "sentences": [
+      15
+     ],
+     "target": null
+    }
+   ],
+   "notes": [],
+   "sec": 6.3
+  },
+  {
+   "id": "D17",
+   "tries": 1,
+   "error": null,
+   "pred_nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1,
+      9
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      8,
+      10,
+      19
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      17,
+      18
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "conclusion",
+     "sentences": [
+      21
+     ],
+     "target": null
+    }
+   ],
+   "notes": [],
+   "sec": 4.3
+  },
+  {
+   "id": "D18",
+   "tries": 1,
+   "error": null,
+   "pred_nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      5
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      3,
+      4
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      8,
+      9,
+      10
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      7
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n5",
+     "role": "counter",
+     "sentences": [
+      1,
+      2
+     ],
+     "target": "n1"
+    }
+   ],
+   "notes": [],
+   "sec": 4.6
+  },
+  {
+   "id": "D19",
+   "tries": 1,
+   "error": null,
+   "pred_nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2,
+      3,
+      4,
+      5
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      6,
+      7
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      8,
+      9,
+      10
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      13,
+      14
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n6",
+     "role": "conclusion",
+     "sentences": [
+      15
+     ],
+     "target": null
+    }
+   ],
+   "notes": [],
+   "sec": 5.5
+  },
+  {
+   "id": "D20",
+   "tries": 1,
+   "error": null,
+   "pred_nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      2
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      3
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      5
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      7
+     ],
+     "target": "n3"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      8
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n6",
+     "role": "evidence",
+     "sentences": [
+      9
+     ],
+     "target": "n5"
+    },
+    {
+     "id": "n7",
+     "role": "conclusion",
+     "sentences": [
+      10,
+      11
+     ],
+     "target": null
+    }
+   ],
+   "notes": [],
+   "sec": 5.8
+  }
+ ]
+}

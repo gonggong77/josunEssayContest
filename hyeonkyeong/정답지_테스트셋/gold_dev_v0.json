@@ -1,0 +1,1471 @@
+{
+ "version": "dev-v0",
+ "annotator": "Claude (단일 평가자, 모델 출력 확인 전 작성, 프롬프트 개발용. 근거→근거 허용 뒤 T09·T17만 수정)",
+ "items": [
+  {
+   "essay_id": "ESSAY_34933",
+   "id": "D01",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      3
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "claim",
+     "sentences": [
+      4
+     ],
+     "target": null
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      5,
+      6
+     ],
+     "target": "n4"
+    },
+    {
+     "id": "n6",
+     "role": "evidence",
+     "sentences": [
+      7
+     ],
+     "target": "n4"
+    },
+    {
+     "id": "n7",
+     "role": "claim",
+     "sentences": [
+      8
+     ],
+     "target": null
+    },
+    {
+     "id": "n8",
+     "role": "evidence",
+     "sentences": [
+      9,
+      10
+     ],
+     "target": "n7"
+    },
+    {
+     "id": "n9",
+     "role": "evidence",
+     "sentences": [
+      11
+     ],
+     "target": "n7"
+    },
+    {
+     "id": "n10",
+     "role": "evidence",
+     "sentences": [
+      12,
+      13
+     ],
+     "target": "n7",
+     "uncertain": true
+    }
+   ]
+  },
+  {
+   "essay_id": "ESSAY_57110",
+   "id": "D02",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      8
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "counter",
+     "sentences": [
+      1
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      2
+     ],
+     "target": "n2"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      3,
+      5,
+      13
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      4,
+      14
+     ],
+     "target": "n1",
+     "uncertain": true
+    },
+    {
+     "id": "n6",
+     "role": "evidence",
+     "sentences": [
+      6,
+      7,
+      9,
+      10,
+      11,
+      12
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n7",
+     "role": "conclusion",
+     "sentences": [
+      15
+     ],
+     "target": null,
+     "uncertain": true
+    }
+   ]
+  },
+  {
+   "essay_id": "ESSAY_65970",
+   "id": "D03",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      3
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      1,
+      2
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      4,
+      5
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      6,
+      7
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      8,
+      9,
+      10
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n6",
+     "role": "counter",
+     "sentences": [
+      11
+     ],
+     "target": "n1",
+     "uncertain": true
+    },
+    {
+     "id": "n7",
+     "role": "evidence",
+     "sentences": [
+      12,
+      13
+     ],
+     "target": "n6",
+     "uncertain": true
+    },
+    {
+     "id": "n8",
+     "role": "evidence",
+     "sentences": [
+      14
+     ],
+     "target": "n1",
+     "uncertain": true
+    },
+    {
+     "id": "n9",
+     "role": "conclusion",
+     "sentences": [
+      15
+     ],
+     "target": null
+    }
+   ]
+  },
+  {
+   "essay_id": "ESSAY_68394",
+   "id": "D04",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      3,
+      12
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      4,
+      5
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      6
+     ],
+     "target": "n2"
+    },
+    {
+     "id": "n4",
+     "role": "claim",
+     "sentences": [
+      7,
+      13
+     ],
+     "target": null
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      8
+     ],
+     "target": "n4"
+    },
+    {
+     "id": "n6",
+     "role": "evidence",
+     "sentences": [
+      9,
+      10
+     ],
+     "target": "n4"
+    },
+    {
+     "id": "n7",
+     "role": "evidence",
+     "sentences": [
+      11
+     ],
+     "target": "n4"
+    }
+   ]
+  },
+  {
+   "essay_id": "ESSAY_77029",
+   "id": "D05",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1,
+      4,
+      12,
+      19
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2,
+      3
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "counter",
+     "sentences": [
+      5
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      6,
+      7
+     ],
+     "target": "n3"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      8,
+      9
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n6",
+     "role": "evidence",
+     "sentences": [
+      10
+     ],
+     "target": "n5"
+    },
+    {
+     "id": "n7",
+     "role": "counter",
+     "sentences": [
+      13,
+      14
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n8",
+     "role": "evidence",
+     "sentences": [
+      15,
+      16,
+      17,
+      18
+     ],
+     "target": "n7"
+    }
+   ]
+  },
+  {
+   "essay_id": "ESSAY_77895",
+   "id": "D06",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2,
+      3,
+      4
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "claim",
+     "sentences": [
+      5
+     ],
+     "target": null
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      6
+     ],
+     "target": "n3"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      7
+     ],
+     "target": "n4"
+    },
+    {
+     "id": "n6",
+     "role": "evidence",
+     "sentences": [
+      8
+     ],
+     "target": "n3"
+    },
+    {
+     "id": "n7",
+     "role": "claim",
+     "sentences": [
+      9
+     ],
+     "target": null
+    },
+    {
+     "id": "n8",
+     "role": "evidence",
+     "sentences": [
+      10,
+      11
+     ],
+     "target": "n7"
+    },
+    {
+     "id": "n9",
+     "role": "claim",
+     "sentences": [
+      12
+     ],
+     "target": null
+    },
+    {
+     "id": "n10",
+     "role": "evidence",
+     "sentences": [
+      13
+     ],
+     "target": "n9"
+    }
+   ]
+  },
+  {
+   "essay_id": "ESSAY_40196",
+   "id": "D07",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      9,
+      16
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "counter",
+     "sentences": [
+      11
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      12,
+      13,
+      14,
+      15
+     ],
+     "target": "n3"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      17
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n6",
+     "role": "evidence",
+     "sentences": [
+      18,
+      19
+     ],
+     "target": "n5"
+    },
+    {
+     "id": "n7",
+     "role": "evidence",
+     "sentences": [
+      20
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n8",
+     "role": "evidence",
+     "sentences": [
+      21
+     ],
+     "target": "n7"
+    },
+    {
+     "id": "n9",
+     "role": "conclusion",
+     "sentences": [
+      22
+     ],
+     "target": null
+    }
+   ]
+  },
+  {
+   "essay_id": "ESSAY_42429",
+   "id": "D08",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      3,
+      4,
+      5,
+      6
+     ],
+     "target": "n2"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      7
+     ],
+     "target": "n2"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      8,
+      9
+     ],
+     "target": "n2"
+    },
+    {
+     "id": "n6",
+     "role": "evidence",
+     "sentences": [
+      10,
+      11
+     ],
+     "target": "n2"
+    }
+   ]
+  },
+  {
+   "essay_id": "ESSAY_53103",
+   "id": "D09",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      6
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      7
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "claim",
+     "sentences": [
+      8
+     ],
+     "target": null
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      9
+     ],
+     "target": "n4"
+    },
+    {
+     "id": "n6",
+     "role": "claim",
+     "sentences": [
+      10
+     ],
+     "target": null
+    },
+    {
+     "id": "n7",
+     "role": "evidence",
+     "sentences": [
+      11,
+      12
+     ],
+     "target": "n6"
+    },
+    {
+     "id": "n8",
+     "role": "claim",
+     "sentences": [
+      13
+     ],
+     "target": null
+    },
+    {
+     "id": "n9",
+     "role": "evidence",
+     "sentences": [
+      14
+     ],
+     "target": "n8"
+    },
+    {
+     "id": "n10",
+     "role": "conclusion",
+     "sentences": [
+      15
+     ],
+     "target": null,
+     "uncertain": true
+    }
+   ]
+  },
+  {
+   "essay_id": "ESSAY_53835",
+   "id": "D10",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      9,
+      11
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      5,
+      6,
+      7,
+      8
+     ],
+     "target": "n2"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      10
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n5",
+     "role": "counter",
+     "sentences": [
+      12,
+      13
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n6",
+     "role": "evidence",
+     "sentences": [
+      14
+     ],
+     "target": "n5"
+    },
+    {
+     "id": "n7",
+     "role": "claim",
+     "sentences": [
+      15,
+      16
+     ],
+     "target": null
+    },
+    {
+     "id": "n8",
+     "role": "conclusion",
+     "sentences": [
+      17
+     ],
+     "target": null,
+     "uncertain": true
+    }
+   ]
+  },
+  {
+   "essay_id": "ESSAY_54403",
+   "id": "D11",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      3,
+      12
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      1,
+      2
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "counter",
+     "sentences": [
+      4,
+      5,
+      6
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      7
+     ],
+     "target": "n3"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      8,
+      9
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n6",
+     "role": "counter",
+     "sentences": [
+      10
+     ],
+     "target": "n1",
+     "uncertain": true
+    },
+    {
+     "id": "n7",
+     "role": "evidence",
+     "sentences": [
+      11
+     ],
+     "target": "n6"
+    }
+   ]
+  },
+  {
+   "essay_id": "ESSAY_67103",
+   "id": "D12",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      3
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      1,
+      2
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      4,
+      5
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "claim",
+     "sentences": [
+      6,
+      7
+     ],
+     "target": null
+    },
+    {
+     "id": "n5",
+     "role": "counter",
+     "sentences": [
+      8,
+      9
+     ],
+     "target": "n4"
+    },
+    {
+     "id": "n6",
+     "role": "evidence",
+     "sentences": [
+      10,
+      11,
+      12
+     ],
+     "target": "n5"
+    }
+   ]
+  },
+  {
+   "essay_id": "ESSAY_75002",
+   "id": "D13",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      15
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      7,
+      8,
+      9,
+      13
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      10,
+      11,
+      12
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "claim",
+     "sentences": [
+      14
+     ],
+     "target": null
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      3,
+      4,
+      5,
+      6
+     ],
+     "target": "n4",
+     "uncertain": true
+    }
+   ]
+  },
+  {
+   "essay_id": "ESSAY_33344",
+   "id": "D14",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      3,
+      4
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      5
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "counter",
+     "sentences": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      14
+     ],
+     "target": "n1",
+     "uncertain": true
+    },
+    {
+     "id": "n5",
+     "role": "claim",
+     "sentences": [
+      15
+     ],
+     "target": null,
+     "uncertain": true
+    },
+    {
+     "id": "n6",
+     "role": "evidence",
+     "sentences": [
+      11,
+      12
+     ],
+     "target": "n5",
+     "uncertain": true
+    }
+   ]
+  },
+  {
+   "essay_id": "ESSAY_35420",
+   "id": "D15",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "target": "n2"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      9,
+      10,
+      11,
+      12,
+      13
+     ],
+     "target": "n2"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      14,
+      15,
+      16,
+      17
+     ],
+     "target": "n2"
+    },
+    {
+     "id": "n6",
+     "role": "conclusion",
+     "sentences": [
+      18
+     ],
+     "target": null,
+     "uncertain": true
+    },
+    {
+     "id": "n7",
+     "role": "claim",
+     "sentences": [
+      19
+     ],
+     "target": null
+    }
+   ]
+  },
+  {
+   "essay_id": "ESSAY_54808",
+   "id": "D16",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1,
+      17
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      3,
+      4,
+      5
+     ],
+     "target": "n2"
+    },
+    {
+     "id": "n4",
+     "role": "counter",
+     "sentences": [
+      6,
+      7,
+      8,
+      9,
+      10
+     ],
+     "target": "n1",
+     "uncertain": true
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      11,
+      12
+     ],
+     "target": "n4",
+     "uncertain": true
+    },
+    {
+     "id": "n6",
+     "role": "evidence",
+     "sentences": [
+      13,
+      14,
+      15
+     ],
+     "target": "n1"
+    }
+   ]
+  },
+  {
+   "essay_id": "ESSAY_56165",
+   "id": "D17",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1,
+      9,
+      10
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2,
+      3,
+      4
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      5,
+      6,
+      7,
+      8
+     ],
+     "target": "n2"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      11,
+      12,
+      13,
+      14
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      15,
+      16,
+      17
+     ],
+     "target": "n4"
+    },
+    {
+     "id": "n6",
+     "role": "evidence",
+     "sentences": [
+      18
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n7",
+     "role": "claim",
+     "sentences": [
+      19
+     ],
+     "target": null
+    },
+    {
+     "id": "n8",
+     "role": "evidence",
+     "sentences": [
+      20
+     ],
+     "target": "n7"
+    },
+    {
+     "id": "n9",
+     "role": "conclusion",
+     "sentences": [
+      21
+     ],
+     "target": null,
+     "uncertain": true
+    }
+   ]
+  },
+  {
+   "essay_id": "ESSAY_59274",
+   "id": "D18",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      5
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      1,
+      2,
+      3
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      4
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "claim",
+     "sentences": [
+      6,
+      7
+     ],
+     "target": null,
+     "uncertain": true
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      8,
+      9,
+      10
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n6",
+     "role": "conclusion",
+     "sentences": [
+      11
+     ],
+     "target": null,
+     "uncertain": true
+    }
+   ]
+  },
+  {
+   "essay_id": "ESSAY_76945",
+   "id": "D19",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      1,
+      11,
+      12,
+      15
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      2,
+      3,
+      4,
+      5
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "evidence",
+     "sentences": [
+      6,
+      7,
+      8
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      9,
+      10
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      13,
+      14
+     ],
+     "target": "n1"
+    }
+   ]
+  },
+  {
+   "essay_id": "ESSAY_82611",
+   "id": "D20",
+   "nodes": [
+    {
+     "id": "n1",
+     "role": "claim",
+     "sentences": [
+      2
+     ],
+     "target": null
+    },
+    {
+     "id": "n2",
+     "role": "evidence",
+     "sentences": [
+      3
+     ],
+     "target": "n1"
+    },
+    {
+     "id": "n3",
+     "role": "claim",
+     "sentences": [
+      5
+     ],
+     "target": null
+    },
+    {
+     "id": "n4",
+     "role": "evidence",
+     "sentences": [
+      6
+     ],
+     "target": "n3"
+    },
+    {
+     "id": "n5",
+     "role": "evidence",
+     "sentences": [
+      7
+     ],
+     "target": "n3"
+    },
+    {
+     "id": "n6",
+     "role": "claim",
+     "sentences": [
+      8,
+      9
+     ],
+     "target": null
+    },
+    {
+     "id": "n7",
+     "role": "conclusion",
+     "sentences": [
+      10,
+      11
+     ],
+     "target": null,
+     "uncertain": true
+    }
+   ]
+  }
+ ]
+}
