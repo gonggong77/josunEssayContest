@@ -1,0 +1,56 @@
+# hayoung/ocr/ 아래에만 적용. 올리지 않는 것: 키, 모델·가중치, AI Hub 원본과 거기서 뽑거나 합성한 이미지, 백업, 가상환경, 캐시, 큰 원시 결과.
+
+# 키·환경
+.env
+.env.*
+*.env
+**/.venv*/
+**/venv/
+
+# 캐시
+__pycache__/
+*.pyc
+.cache/
+.ipynb_checkpoints/
+
+# 모델·가중치 (서버 166에만 둠, README 참고)
+**/models/
+*.pt
+*.pth
+*.safetensors
+*.bin
+*.onnx
+*.gguf
+*.ckpt
+
+# 데이터: AI Hub 원본·묶음과 거기서 뽑거나 합성한 시험 이미지
+**/13.한국어글자체/
+*.npz
+*.zip
+**/data/t1/
+**/data/t2/
+**/data/t2_lines/
+**/data/t4/
+**/data/t5/
+**/data/t1.jsonl
+**/data/t2.jsonl
+**/data/t2_lines.jsonl
+# 원고지 실제 사진(T3')과 그 사진에서 만든 그림·라벨은 올리지 않음
+**/data/t3w/
+**/data/t3w.jsonl
+wongoji_cell/labels/
+wongoji_cell/review/
+wongoji_cell/results/
+
+# 백업·이전 판
+*_bak*
+*_v2e*
+*_k5*
+backup_*/
+ocr_bak_*/
+
+# 큰 원시 결과(모델 출력 전문). 요약(*.summary.json, report.md, service_t3/*.json)은 올림
+**/results/*.jsonl
+*.log
+!wongoji_cell/train/data/mine_digits.log
+*.out
