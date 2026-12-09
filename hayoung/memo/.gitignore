@@ -1,0 +1,25 @@
+# 키가 든 파일
+.env
+*.env
+.env.*
+
+# 받아 둔 사전 데이터(국립국어원 한국어기초사전 전체 캐시)와 팀 도구 사본
+team_tools/
+krdict_cache.json
+
+# 위키백과 저장 파일과 근거 확인 비교용 캐시(위키백과 본문 발췌가 들어 있음)
+wiki_cache.json
+*.tmp
+relevance_cases.json
+
+# 백업
+*_bak_*
+*_bak.py
+
+# 캐시
+__pycache__/
+*.pyc
+
+# 큰 원시 결과·중간 실행 기록(최종 결과만 올림)
+old_runs/
+run_all.done
