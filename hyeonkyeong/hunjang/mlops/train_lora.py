@@ -4,7 +4,7 @@
     노트북$ ssh -R 5000:localhost:5000 <4090 서버>
     4090$   export MLFLOW_TRACKING_URI=http://localhost:5000
     4090$   pip install -r requirements-train.txt
-    4090$   python mlops/train_lora.py --data data/sft/hunjang_tools_v1.jsonl --out out/hunjang-lora-v1
+    4090$   python mlops/train_lora.py --data data/sft/hunjang_tools_v2.jsonl --out out/hunjang-lora-v1
 수업 노트북(RTX 4060 8GB) 같은 작은 GPU에서는 4bit QLoRA로:
     python mlops/train_lora.py --qlora --max_len 3072 --grad_accum 16
 학습이 끝나면 서빙(4090, OpenAI 호환):
@@ -24,7 +24,7 @@ from pathlib import Path
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="skt/A.X-4.0-Light")
-    ap.add_argument("--data", default="data/sft/hunjang_tools_v1.jsonl")
+    ap.add_argument("--data", default="data/sft/hunjang_tools_v2.jsonl")
     ap.add_argument("--out", default="out/hunjang-lora-v1")
     ap.add_argument("--epochs", type=float, default=2)
     ap.add_argument("--lr", type=float, default=1e-4)

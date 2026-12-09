@@ -4,10 +4,10 @@
 '그때까지의 대화 → 다음 말 + 도구 호출'을 학습 예시 하나로 쓴다. 형식은 HF chat template 의 tools 꼴(messages + tools)이라
 A.X 4.0 Light(Qwen2.5 계열) 토크나이저의 apply_chat_template(messages, tools=...)에 그대로 들어간다.
 
-골든셋 글은 쓰지 않는다(시험 문제를 학습에 넣지 않기). 글: 정답지_테스트셋 devset_v0.json(개발용 20편) + testset_v0 중 골든셋에 안 쓴 글.
+골든셋 글은 쓰지 않는다(시험 문제를 학습에 넣지 않기). 글: mlops/학습데이터/연습글_v1.json(학습용으로 지은 연습 글 24편, 골든셋과 무관).
 말투 문장은 목업이 만든 틀이라 단조롭다. 이 데이터의 목적은 '언제 어떤 도구를 부르는가'이고, 말투는 프롬프트가 맡는다.
 
-  python mlops/make_sft_data.py --n 400 --seed 1      → data/sft/hunjang_tools_v1.jsonl (+ 해시)
+  python mlops/make_sft_data.py --n 400 --seed 1      → data/sft/hunjang_tools_v2.jsonl (+ 해시)
 """
 import argparse
 import hashlib
@@ -26,20 +26,11 @@ from hunjang.rubric import ITEM_NAMES  # noqa: E402
 from hunjang.service import Runtime  # noqa: E402
 from hunjang.tools import tool_specs  # noqa: E402
 
-TS = config.HK_DIR / "정답지_테스트셋"
+ESSAYS = ROOT / "mlops" / "학습데이터" / "연습글_v1.json"
 
 
-def essays(exclude):
-    out = []
-    for f in ("devset_v0.json", "testset_v0.json"):
-        p = TS / f
-        if not p.exists():
-            continue
-        for it in json.load(open(p, encoding="utf-8"))["items"]:
-            if it["id"] in exclude or len(it["input"]["문장"]) < 4:
-                continue
-            out.append(it)
-    return out
+def essays():
+    return [it for it in json.load(open(ESSAYS, encoding="utf-8"))["items"] if len(it["input"]["문장"]) >= 4]
 
 
 def random_profile(rng):
@@ -75,14 +66,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=300, help="만들 대화 수")
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--out", default=str(ROOT / "data" / "sft" / "hunjang_tools_v1.jsonl"))
+    ap.add_argument("--out", default=str(ROOT / "data" / "sft" / "hunjang_tools_v2.jsonl"))
     a = ap.parse_args()
     params = config.load_params(overrides={"모델.backend": "mock"})
-    golden = json.load(open(ROOT / params["추적"]["골든셋"], encoding="utf-8"))
-    ex = {c["essay_source"] for c in golden["cases"]}
-    pool = essays(ex)
-    if not pool:
-        raise SystemExit("멈춤: 학습용 글이 없습니다(hyeonkyeong/정답지_테스트셋/devset_v0.json).")
+    pool = essays()
     rng = random.Random(a.seed)
     rt = Runtime(params, db_path=":memory:")
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
