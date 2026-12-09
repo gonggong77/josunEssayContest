@@ -1,0 +1,45 @@
+import { useNavigate } from 'react-router-dom';
+import { WEEKLY_CHAEKMUN } from '../data/sample';
+import { Screen } from '../components/ui';
+import { getDraft, gwageoDone, setDraft } from '../store';
+import { useToast } from '../components/ui';
+import { useEffect } from 'react';
+
+export function weeklyTopic() { return WEEKLY_CHAEKMUN[0]; }
+
+export default function Gwageo() {
+  const nav = useNavigate();
+  const t = weeklyTopic();
+  const done = gwageoDone()[t.id];
+  const [toast, show] = useToast();
+  const draft = getDraft();
+  const hasDraft = draft?.source === 'gwageo' && draft.topic.id === t.id && draft.text;
+  useEffect(() => { if (hasDraft) show('작성 중인 글을 임시저장했어요'); }, []); // eslint-disable-line
+  const start = () => {
+    if (done) { nav(`/result/${done}`); return; }
+    if (!hasDraft) setDraft({ source: 'gwageo', topic: t, text: '', inputMethod: 'typed' });
+    nav('/write');
+  };
+  return (
+    <Screen menu bottom={<button className="btn dark" onClick={start}>{done ? '내 평가 결과 보기 →' : hasDraft ? '이어 쓰기 →' : '과거시험 치르기 →'}</button>}>
+      <div style={{ marginTop: 34 }}>
+        <span className="tag">마감 D-3</span>
+        <h2 className="serif" style={{ fontSize: 30, margin: '10px 0 4px' }}>제 {t.round}회 과거시험</h2>
+        <div className="muted">그대의 생각을 글로 논하라</div>
+      </div>
+      <div className="card" style={{ marginTop: 22, padding: 20 }}>
+        <div className="serif" style={{ color: 'var(--red)', fontSize: 26, lineHeight: 1 }}>“</div>
+        <div className="serif" style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.65 }}>{t.text}</div>
+        <div className="small muted" style={{ marginTop: 8 }}>{t.origin} · 목업 논제(책문 72종으로 교체 예정)</div>
+        <div className="row" style={{ borderTop: '1px solid var(--line)', marginTop: 14, paddingTop: 10 }}>
+          <div><div className="small muted">응시</div><b>1,284명</b></div>
+          <div style={{ textAlign: 'right' }}><div className="small muted">권장 분량</div><b>{t.length}자</b></div>
+        </div>
+      </div>
+      <div className="row small" style={{ marginTop: 14 }}><span className="muted">매주 새 책문 · 일주일간 응시</span><span style={{ textAlign: 'right', color: 'var(--red)', fontWeight: 600 }}>제 {t.round}회 / 72회</span></div>
+      <div className="bar" style={{ marginTop: 6 }}><i style={{ width: `${(t.round / 72) * 100}%`, background: 'var(--red)' }} /></div>
+      {done && <div className="notice" style={{ marginTop: 16 }}>이번 회차는 이미 응시했어요. 과거시험은 회차마다 한 번만 낼 수 있어요.</div>}
+      {toast}
+    </Screen>
+  );
+}
