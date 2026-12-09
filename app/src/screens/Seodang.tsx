@@ -1,14 +1,15 @@
-// 서당: 카테고리 5개 탭 + 문제생성 LLM(논제 도우미)과 채팅 + 추천 칩 2개 → 논제 추천 5개 → 답안 작성/사진
+// 서당: 카테고리 5개 탭 + 문제생성 LLM(논제 도우미)과 채팅 + 추천 칩 2개 → 논제 추천 2개 → 답안 작성/사진
 // 훈장님은 여기서 나오지 않는다(평가 JSON이 나온 뒤 처음 등장).
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CATEGORIES, CHIPS, type CategoryId } from '../data/sample';
-import { recommendTopics } from '../api/services';
+import { recommendTopics, type NewsSource } from '../api/services';
+import { getConfig } from '../api/config';
 import type { Topic } from '../api/types';
 import { Screen, scrollToEnd } from '../components/ui';
 import { setDraft } from '../store';
 
-interface Msg { me?: boolean; text: string; topics?: Topic[]; memory?: string; news?: boolean }
+interface Msg { me?: boolean; text: string; topics?: Topic[]; memory?: string; news?: boolean; sources?: NewsSource[] }
 const BOT = '논제 도우미';
 const history: Record<string, Msg[]> = {}; // 카테고리별 대화(앱 켜져 있는 동안)
 const rounds: Record<string, number> = {};
@@ -33,10 +34,21 @@ export default function Seodang() {
     setBusy(true);
     const r = rounds[cat] ?? 0;
     rounds[cat] = r + 1;
-    const res = await recommendTopics(cat, text, r);
-    const mem = res.text.match(/\(기억해 둔 선호: (.*)\)/)?.[1];
-    setMsgs(m => [...m, { text: res.text.replace(/\s*\(기억해 둔 선호.*\)/, ''), topics: res.topics, memory: mem, news: res.text.startsWith('최신') }]);
-    setBusy(false);
+    try {
+      const res = await recommendTopics(cat, text, r);
+      const bot: Msg = { text: res.text, topics: res.topics, memory: res.memory, news: res.news, sources: res.sources };
+      if (res.category && res.category !== cat) {
+        // 다른 분야를 요청해 카테고리가 바뀜 → 이 요청과 답을 바뀐 탭으로 옮기고 탭도 이동
+        const old = history[cat] ?? [];
+        history[cat] = old.length && old[old.length - 1].me && old[old.length - 1].text === text ? old.slice(0, -1) : old;
+        const next = [...(history[res.category] ?? []), { me: true, text }, bot];
+        history[res.category] = next;
+        setCat(res.category);
+        setMsgs(next);
+      } else setMsgs(m => [...m, bot]);
+    } catch (e) {
+      setMsgs(m => [...m, { text: (e as Error).message }]);
+    } finally { setBusy(false); }
   };
   const write = (t: Topic) => { setDraft({ source: 'seodang', topic: t, text: '', inputMethod: 'typed', categoryName: catName }); nav('/write'); };
   const photo = (t?: Topic) => nav('/ocr', { state: { topic: t ?? null, categoryName: catName } });
@@ -73,7 +85,12 @@ export default function Seodang() {
           <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {m.memory && <span className="tag" style={{ alignSelf: 'flex-start' }}>기억해요 · {m.memory}</span>}
             <div className="bubble them"><div className="who"><span className="tag gray">{BOT}</span></div>{m.text}</div>
-            {m.news && <span className="tag gray" style={{ alignSelf: 'flex-start' }}>✓ 뉴스 검색 완료 · 목업</span>}
+            {m.sources && m.sources.length > 0 ? (
+              <div className="card small" style={{ padding: '8px 12px' }}>
+                <div className="muted">참고한 뉴스</div>
+                {m.sources.map(s => <div key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a> <span className="muted">· {s.press} · {s.date}</span></div>)}
+              </div>
+            ) : m.news && getConfig().mode !== 'server' && <span className="tag gray" style={{ alignSelf: 'flex-start' }}>✓ 뉴스 검색 완료 · 목업</span>}
             {m.topics?.map((t, k) => (
               <button key={t.id} className="card" style={{ textAlign: 'left', padding: '10px 12px', display: 'flex', gap: 10, fontSize: 13 }} onClick={() => setPicked(t)}>
                 <span className="tag" style={{ flex: 'none', alignSelf: 'flex-start' }}>{k + 1}</span><span className="serif">{t.text}</span>
