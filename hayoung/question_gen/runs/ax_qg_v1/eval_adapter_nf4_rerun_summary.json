@@ -1,0 +1,12 @@
+{
+ "tag": "adapter_nf4_rerun",
+ "model": "skt/A.X-4.0-Light",
+ "adapter": "runs/ax_qg_v1/adapter",
+ "load_sec": 2.6,
+ "peak_gpu_gib": 4.85,
+ "sec_per_set_all": 0.59,
+ "sec_per_set_article10": 0.66,
+ "two_questions": 30,
+ "check_fail": 1,
+ "copied_from_train": 0
+}

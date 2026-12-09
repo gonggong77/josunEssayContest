@@ -1,0 +1,12 @@
+{
+ "tag": "base_nf4",
+ "model": "skt/A.X-4.0-Light",
+ "adapter": null,
+ "load_sec": 2.1,
+ "peak_gpu_gib": 4.7,
+ "sec_per_set_all": 1.29,
+ "sec_per_set_article10": 1.32,
+ "two_questions": 25,
+ "check_fail": 52,
+ "copied_from_train": 0
+}
