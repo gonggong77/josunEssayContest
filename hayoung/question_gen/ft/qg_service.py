@@ -2,7 +2,7 @@
 
 흐름
  1) judge.py의 판단 프롬프트로 학생 요청을 판단(keyword, category, news, difficulty) + judge.apply_code_rules
- 2) news가 true면 news_mcp_server.py의 search_news를 MCP로 호출(서버에는 키가 없으므로 NEWS_OFFLINE=1 → news_cache.json)
+ 2) news가 true면 news_mcp_server.py의 search_news를 MCP로 호출(서버 .env의 POLICY_NEWS_KEY로 실시간 정책브리핑 뉴스, API가 실패하면 news_cache.json)
  3) 기사 제목·요약을 학습 형식(qg_format)대로 붙여 파인튜닝 모델을 부른다
  4) 출처(기사 제목·URL 등)는 모델이 아니라 코드가 붙인다(gen_data.respond와 같은 JSON 모양)
  5) 관련 기사로 2개를 못 채우면 "관련된 최신 뉴스가 적어서, 일반 논제로 추천했어요." + 일반 논제 2개

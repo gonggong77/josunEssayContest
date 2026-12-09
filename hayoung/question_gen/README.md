@@ -64,6 +64,8 @@
 
 ## 실행 (서버 166)
 
+> 저장소에는 `news_cache.json`과 뉴스 키(`.env`)가 없어서, 키 없이 받으면 뉴스 기능은 동작하지 않는다(서버 166에서 실행하거나 `.env`에 `POLICY_NEWS_KEY`를 넣어야 함).
+
 ```bash
 cd /home/dgu/josun/question_gen
 P=~/miniconda3/envs/llm-torch/bin/python
