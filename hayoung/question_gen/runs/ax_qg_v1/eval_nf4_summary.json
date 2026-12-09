@@ -1,0 +1,12 @@
+{
+ "tag": "nf4",
+ "model": "runs/ax_qg_v1/merged_nf4",
+ "adapter": null,
+ "load_sec": 1.4,
+ "peak_gpu_gib": 4.69,
+ "sec_per_set_all": 0.32,
+ "sec_per_set_article10": 0.34,
+ "two_questions": 30,
+ "check_fail": 1,
+ "copied_from_train": 0
+}

@@ -1,0 +1,12 @@
+{
+ "tag": "bf16",
+ "model": "runs/ax_qg_v1/merged_bf16",
+ "adapter": null,
+ "load_sec": 1.7,
+ "peak_gpu_gib": 13.58,
+ "sec_per_set_all": 0.49,
+ "sec_per_set_article10": 0.55,
+ "two_questions": 30,
+ "check_fail": 2,
+ "copied_from_train": 0
+}
