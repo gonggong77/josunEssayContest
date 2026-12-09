@@ -1,0 +1,1 @@
+{"epoch": 0, "loss": 7.307129263877869, "sec": 23, "lr": 0.0, "val_main": 0.108, "val_cell": 0.108, "val_blank": 0.91, "real_blank_acc": 0.9537682077264091, "real_char_acc": 0.0, "real_miss": 71, "real_false": 2}

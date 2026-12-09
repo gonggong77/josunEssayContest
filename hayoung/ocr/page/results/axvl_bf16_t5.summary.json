@@ -1,0 +1,18 @@
+{
+ "model": "axvl",
+ "repo": "skt/A.X-4.0-VL-Light",
+ "quant": "bf16",
+ "load_gib": 14.32,
+ "sets": {
+  "t5": {
+   "n": 20,
+   "cer_line_mean": 0.0216,
+   "cer_nows_mean": 0.016,
+   "cer_nows_micro": 0.0158,
+   "sec_mean": 2.97,
+   "runaway": 0
+  }
+ },
+ "peak_gib": 14.95,
+ "peak_reserved_gib": 15.25
+}

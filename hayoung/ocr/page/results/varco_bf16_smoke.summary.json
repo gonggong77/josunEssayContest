@@ -1,0 +1,42 @@
+{
+ "model": "varco",
+ "repo": "NCSOFT/VARCO-VISION-2.0-1.7B-OCR",
+ "quant": "bf16",
+ "load_gib": 3.96,
+ "sets": {
+  "t1": {
+   "n": 2,
+   "cer_line_mean": 0.2083,
+   "cer_nows_mean": 0.2005,
+   "cer_nows_micro": 0.2034,
+   "sec_mean": 2.55,
+   "runaway": 2
+  },
+  "t2": {
+   "n": 2,
+   "cer_line_mean": 0.5251,
+   "cer_nows_mean": 0.5448,
+   "cer_nows_micro": 0.5421,
+   "sec_mean": 20.4,
+   "runaway": 2
+  },
+  "t3w": {
+   "n": 2,
+   "cer_line_mean": 0.0328,
+   "cer_nows_mean": 0.0227,
+   "cer_nows_micro": 0.0352,
+   "sec_mean": 11.78,
+   "runaway": 0
+  },
+  "t4": {
+   "n": 2,
+   "cer_line_mean": 0.2864,
+   "cer_nows_mean": 0.2942,
+   "cer_nows_micro": 0.3498,
+   "sec_mean": 20.24,
+   "runaway": 1
+  }
+ },
+ "peak_gib": 6.03,
+ "peak_reserved_gib": 6.49
+}
