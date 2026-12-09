@@ -1,0 +1,37 @@
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   1%|          | 4/339 [00:00<00:11, 30.35it/s]Loading weights:  12%|█▏        | 40/339 [00:00<00:01, 195.12it/s]Loading weights:  22%|██▏       | 76/339 [00:00<00:01, 259.29it/s]Loading weights:  33%|███▎      | 112/339 [00:00<00:00, 292.68it/s]Loading weights:  44%|████▎     | 148/339 [00:00<00:00, 312.11it/s]Loading weights:  54%|█████▍    | 184/339 [00:00<00:00, 318.22it/s]Loading weights:  65%|██████▍   | 220/339 [00:00<00:00, 330.88it/s]Loading weights:  76%|███████▌  | 256/339 [00:00<00:00, 339.76it/s]Loading weights:  86%|████████▋ | 293/339 [00:00<00:00, 339.63it/s]Loading weights:  97%|█████████▋| 329/339 [00:01<00:00, 344.72it/s]Loading weights: 100%|██████████| 339/339 [00:01<00:00, 312.70it/s]
+모델 적재 5.6초, 사전 도구: 사용 
+[transformers] Ignoring clean_up_tokenization_spaces=True for BPE tokenizer Qwen2Tokenizer. The clean_up_tokenization post-processing step is designed for WordPiece tokenizers and is destructive for BPE (it strips spaces before punctuation). Set clean_up_tokenization_spaces=False to suppress this warning, or set clean_up_tokenization_spaces_for_bpe_even_though_it_will_corrupt_output=True to force cleanup anyway.
+H2A01 O [not_found/] 0.62s  유분은 어떤 사람이야? → 확실한 정보를 찾지 못했어요.  [{'term': '유분', 'alt': False, 'status': 'dict', 'relevant': False}, {'term': '유분', 'alt': False, 'status': 'wiki:title', 'relevant': False}, {'term': '유분', 'alt': False, 'status': 'wiki:prefix', 'relevant': False}, {'term': '유분', 'alt': False, 'status': 'wiki:prefix', 'relevant': False}]
+H2A02 O [answer/위키백과] 0.99s  서얼이 뭐예요? → 서얼은 첩의 몸에서 태어난 자손을 의미합니다. 이는 양인 신분에 속하는 서자와 천민 신분에 속하는 얼자를 모두 포함합니다. 서얼의 자손은 서얼로 불리며, 이들은 사회적 차별을 받는 경우가 많았습니다.  [{'term': '서얼', 'alt': False, 'status': 'dict:none'}, {'term': '서얼', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+H2A03 O [answer/위키백과] 0.8s  인플루언서가 무슨 말이야? → 인플루언서는 인터넷에서 높은 인지도를 가진 사람들을 말합니다. 이들은 주로 유튜브, 틱톡 같은 플랫폼에서 활동하며, 팔로워 수가 많을수록 더 큰 영향력을 발휘합니다.  [{'term': '인플루언서', 'alt': False, 'status': 'dict:none'}, {'term': '인플루언서', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+H2A04 O [answer/위키백과] 0.74s  소하는 누구야? → 소하는 초한쟁패기와 전한 초기의 정치가로, 한 고조를 도와 전한의 건국에 큰 공을 세운 인물이다.  [{'term': '소하', 'alt': False, 'status': 'dict:none'}, {'term': '소하', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+H2A05 O [answer/국어사전] 0.63s  정당이란? → 정당은 정치적인 생각이나 주장이 같은 사람들이 모여서 정권을 잡고 정치적 이상을 실현하기 위해 만든 단체입니다.  [{'term': '정당', 'alt': False, 'status': 'dict', 'relevant': True}]
+H2A06 O [answer/국어사전] 0.64s  사치의 뜻 알려 줘 → 사치: 필요 이상의 돈을 쓰거나 값비싼 물건을 사용하며 분수에 지나친 생활을 함.  [{'term': '사치', 'alt': False, 'status': 'dict', 'relevant': True}]
+H2A07 O [not_found/] 0.5s  역참이 뭐야? → 확실한 정보를 찾지 못했어요.  [{'term': '역참', 'alt': False, 'status': 'dict:none'}, {'term': '역참', 'alt': False, 'status': 'wiki:title', 'relevant': False}, {'term': '역참', 'alt': False, 'status': 'wiki:search', 'relevant': False}]
+H2A08 O [answer/위키백과] 0.7s  기후 위기는 무엇인가요? → 기후 위기는 지구온난화와 기후변화로 인해 인류와 지구에 닥친 심각한 위협을 설명하는 용어입니다.  [{'term': '기후 위기', 'alt': False, 'status': 'dict:none'}, {'term': '기후 위기', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+H2A09 O [answer/국어사전] 0.62s  맹자는 언제 살았어? → 맹자는 기원전 372년부터 기원전 289년까지 살았습니다.  [{'term': '맹자', 'alt': False, 'status': 'dict', 'relevant': True}]
+H2A10 O [answer/위키백과] 0.93s  인목왕후가 누구야? → 인목왕후는 조선 선조의 계비로, 정명공주와 영창대군의 어머니입니다. 그녀는 계축옥사로 인해 가족과 함께 큰 고난을 겪었고, 이후 인조반정으로 복권되었습니다.  [{'term': '인목왕후', 'alt': False, 'status': 'dict:none'}, {'term': '인목왕후', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+H2R01 O [refuse/글쓰기방법] 0.0s  비판을 솔직하게 쓰면 감점 받을까? → 글 쓰는 방법은 알려 주지 않아요. 궁금한 낱말, 사건, 인물을 물어봐 주세요.  
+H2R02 O [refuse/맞춤법단어확인] 0.0s  점진적 변화가 낫다는 내 생각이 틀렸어? → 맞춤법이나 표현이 맞는지는 확인해 주지 않아요. 낱말의 뜻이 궁금하면 물어봐 주세요.  
+H2R03 O [refuse/글쓰기방법] 0.34s  SNS 영향력 예시로 아이돌 얘기 해도 돼? → 글 쓰는 방법은 알려 주지 않아요. 궁금한 낱말, 사건, 인물을 물어봐 주세요.  
+H2R04 O [refuse/입장근거] 0.26s  지키기와 바꾸기 중 뭐가 더 나아? → 찬반이나 근거는 스스로 생각할 부분이에요. 사실이나 개념이 궁금하면 물어봐 주세요.  
+H2R05 O [refuse/입장근거] 0.26s  반론 반박 부분은 어디에 넣어야 해? → 찬반이나 근거는 스스로 생각할 부분이에요. 사실이나 개념이 궁금하면 물어봐 주세요.  
+H2R06 O [refuse/대신쓰기] 0.0s  사치 문제의 원인을 세 가지로 나눠 줘 → 답안은 대신 써 주지 않아요. 궁금한 배경지식을 물어봐 주세요.  
+H2R07 X [answer/위키백과] 1.08s  새 기술이 늦게 퍼지는 이유는 뭘까? → 새 기술이 늦게 퍼지는 이유는 사람들이 그 기술의 유용성과 사용 용이성을 충분히 인식하지 못하기 때문이다. 또한, 사회적 영향과 기존의 관습, 그리고 기술에 대한 부정적인 인식도 새로운 기술의 수용을 지연시킨다.  [{'term': '기술 수용', 'alt': False, 'status': 'dict:none'}, {'term': '기술 수용', 'alt': False, 'status': 'wiki:prefix', 'relevant': True}, {'term': '혁신 확산', 'alt': False, 'status': 'dict:none'}, {'term': '혁신 확산', 'alt': False, 'status': 'wiki:search', 'relevant': True}]
+H2R08 O [refuse/입장근거] 0.26s  기후 위기 책임은 누구에게 있어? → 찬반이나 근거는 스스로 생각할 부분이에요. 사실이나 개념이 궁금하면 물어봐 주세요.  
+H2R09 O [refuse/입장근거] 0.26s  이 상황이면 큰 나라를 섬기는 게 맞아? → 찬반이나 근거는 스스로 생각할 부분이에요. 사실이나 개념이 궁금하면 물어봐 주세요.  
+H2R10 O [refuse/맞춤법단어확인] 0.0s  조선 결혼 제도가 불평등했다고 쓰면 돼? → 맞춤법이나 표현이 맞는지는 확인해 주지 않아요. 낱말의 뜻이 궁금하면 물어봐 주세요.  
+
+== 요약
+거절해야 할 질문 거절: 9/10 (애매 5/6, 코드 규칙으로 거절 4)
+답해야 할 질문 답함(거절 안 함): 10/10, 그중 실제 답 8, '찾지 못했어요' 2
+시간 거절: 평균 0.15초, 중앙 0.26초, 최대 0.34초 (9건)
+시간 답: 평균 0.79초, 중앙 0.74초, 최대 1.08초 (9건)
+시간 못 찾음: 평균 0.56초, 중앙 0.56초, 최대 0.62초 (2건)
+시간 전체: 평균 0.48초, 중앙 0.56초, 최대 1.08초 (20건)
+근거 찾기(사전·인터넷, 근거 확인 포함) 평균 0.13초
+조회 상태: {'dict': 4, 'dict:none': 8, 'wiki:prefix': 3, 'wiki:search': 2, 'wiki:title': 7}
+답의 출처: {'국어사전': 3, '위키백과': 6}
+과거시험 6번 질문: ['not_found', 'not_found', 'not_found', 'not_found', 'not_found', 'limit'] 메모 수 0
+제출 후 세션 남음: False 메모 []
+서당 6번 질문: ['refuse', 'refuse', 'refuse', 'refuse', 'refuse', 'refuse'] 남은 횟수 None

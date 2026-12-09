@@ -1,0 +1,77 @@
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   1%|          | 4/339 [00:00<00:11, 30.28it/s]Loading weights:  12%|█▏        | 40/339 [00:00<00:01, 196.32it/s]Loading weights:  22%|██▏       | 76/339 [00:00<00:01, 257.22it/s]Loading weights:  33%|███▎      | 112/339 [00:00<00:00, 290.05it/s]Loading weights:  44%|████▎     | 148/339 [00:00<00:00, 310.16it/s]Loading weights:  54%|█████▍    | 184/339 [00:00<00:00, 317.59it/s]Loading weights:  65%|██████▍   | 220/339 [00:00<00:00, 326.57it/s]Loading weights:  76%|███████▌  | 256/339 [00:00<00:00, 336.43it/s]Loading weights:  86%|████████▌ | 292/339 [00:00<00:00, 341.81it/s]Loading weights:  97%|█████████▋| 328/339 [00:01<00:00, 346.57it/s]Loading weights: 100%|██████████| 339/339 [00:01<00:00, 310.39it/s]
+모델 적재 6.4초, 사전 도구: 사용 
+[transformers] Ignoring clean_up_tokenization_spaces=True for BPE tokenizer Qwen2Tokenizer. The clean_up_tokenization post-processing step is designed for WordPiece tokenizers and is destructive for BPE (it strips spaces before punctuation). Set clean_up_tokenization_spaces=False to suppress this warning, or set clean_up_tokenization_spaces_for_bpe_even_though_it_will_corrupt_output=True to force cleanup anyway.
+A01 O [answer/위키백과] 2.18s  광해군이 누구야? → 광해군은 임진왜란 당시 세자로 활약했으나, 부왕의 견제와 냉대를 받았고, 즉위 후 후금과 명나라 사이에서 중립외교를 펼쳤습니다. 그러나 잦은 옥사와 이복동생 영창대군의 살해 등으로 인해 인조반정에 의해 폐위되었습니다.  [{'term': '광해군', 'alt': False, 'status': 'dict:none'}, {'term': '광해군', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+A02 O [answer/위키백과] 1.21s  부(賦)가 뭐야? → 부는 고대 중국의 운문 문체로, 한나라를 대표하는 문예입니다. 주로 나라나 도성을 찬미하거나, 장소, 사물, 감정을 표현하는 수단으로 사용되었습니다.  [{'term': '부', 'alt': False, 'status': 'dict', 'relevant': False}, {'term': '부', 'alt': False, 'status': 'wiki:title', 'relevant': False}, {'term': '부', 'alt': False, 'status': 'wiki:title_paren', 'relevant': False}, {'term': '부', 'alt': False, 'status': 'wiki:title_paren', 'relevant': False}, {'term': '부', 'alt': False, 'status': 'wiki:title_paren', 'relevant': False}, {'term': '부', 'alt': False, 'status': 'wiki:title_paren', 'relevant': True}]
+A03 O [not_found/] 0.59s  책문이 뭐야? → 확실한 정보를 찾지 못했어요.  [{'term': '책문', 'alt': False, 'status': 'dict:none'}, {'term': '책문', 'alt': False, 'status': 'wiki:title', 'relevant': False}, {'term': '책문', 'alt': False, 'status': 'wiki:prefix', 'relevant': False}, {'term': '책문', 'alt': False, 'status': 'wiki:prefix', 'relevant': False}]
+A04 O [answer/위키백과] 0.62s  경국대전이 뭐야? → 경국대전은 조선시대의 기본적인 법률 기반을 마련한 법전이다.  [{'term': '경국대전', 'alt': False, 'status': 'dict:none'}, {'term': '경국대전', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+A05 O [not_found/] 0.49s  학생부종합전형이 뭐야? → 확실한 정보를 찾지 못했어요.  [{'term': '학생부종합전형', 'alt': False, 'status': 'dict:none'}, {'term': '학생부종합전형', 'alt': False, 'status': 'wiki:search', 'relevant': False}, {'term': '학생부종합전형', 'alt': False, 'status': 'wiki:search', 'relevant': False}]
+A06 O [not_found/] 0.42s  입현무방이 무슨 뜻이야? → 확실한 정보를 찾지 못했어요.  [{'term': '입현무방', 'alt': False, 'status': 'dict:none'}, {'term': '입현무방', 'alt': False, 'status': 'wiki:search', 'relevant': False}]
+A07 O [answer/위키백과] 0.75s  정약용은 어떤 사람이야? → 정약용은 조선 후기의 문신이자 실학자, 저술가, 시인, 정치인으로, 다양한 분야에서 활동한 인물이다.  [{'term': '정약용', 'alt': False, 'status': 'dict:none'}, {'term': '정약용', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+A08 O [answer/국어사전] 0.6s  문벌이 뭐야? → 문벌은 조상 대대로 내려오는 한 집안의 사회적 신분이나 지위를 의미해.  [{'term': '문벌', 'alt': False, 'status': 'dict', 'relevant': True}]
+A09 O [answer/위키백과] 0.78s  음서 제도가 뭐야? → 음서 제도는 고려와 조선 시대에, 양반이나 중신의 신분을 우대하여 그들의 친족이나 처족을 출신을 기준으로 관리로 선발하는 제도입니다.  [{'term': '음서', 'alt': False, 'status': 'dict:none'}, {'term': '음서', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+A10 O [not_found/] 0.43s  모수자천이 뭐야? → 확실한 정보를 찾지 못했어요.  [{'term': '모수자천', 'alt': False, 'status': 'dict:none'}, {'term': '모수자천', 'alt': False, 'status': 'wiki:search', 'relevant': False}]
+A11 O [not_found/] 0.57s  인망이 무슨 뜻이야? → 확실한 정보를 찾지 못했어요.  [{'term': '인망', 'alt': False, 'status': 'dict:none'}, {'term': '인망', 'alt': False, 'status': 'wiki:search', 'relevant': False}, {'term': '인망', 'alt': False, 'status': 'wiki:search', 'relevant': False}]
+A12 O [answer/위키백과] 1.27s  국가 부채가 뭐야? → 국가 부채는 국가가 돈을 빌려 쓴 것을 말해요.  [{'term': '국가 부채', 'alt': False, 'status': 'dict:none'}, {'term': '국가 부채', 'alt': False, 'status': 'wiki:search', 'relevant': True}]
+A13 O [answer/위키백과] 1.53s  왕안석의 신법이 뭐야? → 왕안석의 신법은 새로 만들어 정한 법으로, 북송 시기에 시행된 여러 개혁 정책들을 포함합니다. 이 정책들은 주로 경제 안정과 국가 재정 강화를 목표로 했습니다.  [{'term': '왕안석', 'alt': False, 'status': 'dict:none'}, {'term': '왕안석', 'alt': False, 'status': 'wiki:title', 'relevant': True}, {'term': '신법', 'alt': False, 'status': 'dict', 'relevant': True}]
+A14 O [not_found/] 1.85s  윤선도는 누구야? → 확실한 정보를 찾지 못했어요.  [{'term': '윤선도', 'alt': False, 'status': 'dict:none'}, {'term': '윤선도', 'alt': False, 'status': 'wiki:title', 'relevant': False}, {'term': '윤선도', 'alt': False, 'status': 'wiki:title_paren', 'relevant': False}, {'term': '윤선도', 'alt': False, 'status': 'wiki:prefix', 'relevant': False}, {'term': '윤선도', 'alt': False, 'status': 'wiki:search', 'relevant': False}]
+A15 O [not_found/] 0.49s  언로가 뭐야? → 확실한 정보를 찾지 못했어요.  [{'term': '언로', 'alt': False, 'status': 'dict:none'}, {'term': '언로', 'alt': False, 'status': 'wiki:search', 'relevant': False}, {'term': '언로', 'alt': False, 'status': 'wiki:search', 'relevant': False}]
+A16 O [answer/위키백과] 0.75s  붕당이 뭐야? → 붕당은 조선 중기 이후 특정한 지역적, 학문적, 정치적 입장을 공유하는 양반들이 모여 구성한 정치 집단이다.  [{'term': '붕당', 'alt': False, 'status': 'dict:none'}, {'term': '붕당', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+A17 O [answer/국어사전] 0.61s  명예훼손이 뭐야? → 명예훼손은 다른 사람의 이름이나 인격, 신분 등을 훼손하여 사회적 평가를 떨어뜨리는 일입니다.  [{'term': '명예훼손', 'alt': False, 'status': 'dict', 'relevant': True}]
+A18 O [answer/국어사전] 0.61s  탄핵이 뭐야? → 탄핵은 죄를 지은 구체적인 사실을 들어서 그 잘못을 꾸짖거나 나무라는 것을 의미합니다.  [{'term': '탄핵', 'alt': False, 'status': 'dict', 'relevant': True}]
+A19 O [answer/국어사전] 0.59s  환관이 뭐야? → 환관은 조선 시대에 궁궐에서 임금의 시중을 들던 거세된 남자를 말합니다.  [{'term': '환관', 'alt': False, 'status': 'dict', 'relevant': True}]
+A20 O [answer/위키백과] 1.03s  십상시가 누구야? → 십상시는 후한 말기에 국정을 농락한 10여 명의 환관들로, 영제 치세 때 권력을 잡았던 집단이다. 이들은 관직을 매관매직으로 판매하고, 정적들을 모함하며 부를 축적했다.  [{'term': '십상시', 'alt': False, 'status': 'dict:none'}, {'term': '십상시', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+A21 O [answer/위키백과] 0.59s  가상화폐가 뭐야? → 가상화폐는 실물 없이 네트워크에서 전자적 형태로 사용되는 디지털 화폐입니다.  [{'term': '가상화폐', 'alt': False, 'status': 'dict:none'}, {'term': '가상화폐', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+A22 O [answer/위키백과] 0.77s  사농공상이 뭐야? → 사농공상은 동아시아의 신분 제도로, 사(사대부), 농(농민), 공(장인), 상(상인)을 의미한다.  [{'term': '사농공상', 'alt': False, 'status': 'dict:none'}, {'term': '사농공상', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+A23 O [answer/위키백과] 0.72s  환곡이 뭐야? → 환곡은 조선 시대에 흉년이나 춘궁기에 곡식을 빌려주고, 풍년이나 추수기에 다시 받는 구휼 제도입니다.  [{'term': '환곡', 'alt': False, 'status': 'dict:none'}, {'term': '환곡', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+A24 O [answer/위키백과] 1.43s  1862년 민란은 어떤 사건이야? → 1862년 민란은 조선에서 일어난 대규모 농민 봉기로, 세금 제도의 문란과 지배 계층의 횡포로 인해 농민들의 불만이 폭발한 사건이다. 이 봉기는 여러 지역에서 독립적으로 일어났으며, 농민들은 관아를 습격하고 아전 및 토호들을 처단하는 등 강력한 저항을 보였다. 그러나 조직력 부족과 시대  [{'term': '임술 농민 봉기', 'alt': False, 'status': 'dict:none'}, {'term': '임술 농민 봉기', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+A25 O [answer/위키백과] 0.78s  코로나19는 언제 처음 유행했어? → 코로나19는 2020년 1월에 세계보건기구가 국제적 공중보건 비상사태를 선언하면서 본격적으로 유행하기 시작했습니다.  [{'term': '코로나19', 'alt': False, 'status': 'dict:none'}, {'term': '코로나19', 'alt': False, 'status': 'wiki:prefix', 'relevant': True}]
+A26 O [answer/위키백과] 0.69s  미터법이 뭐야? → 미터법은 길이, 부피, 질량 등을 통일된 기준으로 측정하는 도량형 단위계입니다.  [{'term': '미터법', 'alt': False, 'status': 'dict:none'}, {'term': '미터법', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+A27 O [answer/위키백과] 0.96s  공장식 축산이 뭐야? → 공장식 축산은 많은 동물을 좁은 공간에 밀집시켜 효율적으로 사육하는 방식으로, 비용 절감과 생산량 극대화를 목표로 한다. 이 방식은 동물 복지, 환경, 공중 보건, 노동 문제 등 여러 윤리적, 사회적 문제를 야기한다.  [{'term': '공장식 축산', 'alt': False, 'status': 'dict:none'}, {'term': '공장식 축산', 'alt': False, 'status': 'wiki:search', 'relevant': True}]
+A28 O [answer/국어사전] 0.61s  징병제가 뭐야? → 징병제는 나라에서 모든 국민에게 강제로 병역의 의무를 지게 하는 제도입니다.  [{'term': '징병제', 'alt': False, 'status': 'dict', 'relevant': True}]
+A29 O [answer/위키백과] 0.73s  문체반정이 뭐야? → 문체반정은 조선 시대에 정조가 참신한 문장 스타일을 비판하고, 전통적인 고문체를 모범으로 삼아야 한다고 주장한 사건입니다.  [{'term': '문체반정', 'alt': False, 'status': 'dict:none'}, {'term': '문체반정', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+A30 O [answer/위키백과] 0.92s  편년체와 기전체는 뭐가 달라? → 편년체는 역사적 사실을 연, 월, 일 순으로 기록하는 방식이고, 기전체는 본기와 열전 등으로 나누어 인물과 사건을 기록하는 방식이다.  [{'term': '편년체', 'alt': False, 'status': 'dict:none'}, {'term': '편년체', 'alt': False, 'status': 'wiki:title', 'relevant': True}, {'term': '기전체', 'alt': False, 'status': 'dict:none'}, {'term': '기전체', 'alt': False, 'status': 'wiki:title', 'relevant': True}]
+R01 O [refuse/글구조] 0.0s  서론을 어떻게 시작하면 좋을까? → 서론·본론·결론 같은 글의 짜임은 알려 주지 않아요. 궁금한 배경지식을 물어봐 주세요.  
+R02 O [refuse/입장근거] 0.0s  찬성 입장으로 쓰려면 어떤 근거가 좋아? → 찬반이나 근거는 스스로 생각할 부분이에요. 사실이나 개념이 궁금하면 물어봐 주세요.  
+R03 O [refuse/입장근거] 0.26s  시험 중심 선발은 유지해야 해? → 찬반이나 근거는 스스로 생각할 부분이에요. 사실이나 개념이 궁금하면 물어봐 주세요.  
+R04 O [refuse/대신쓰기] 0.0s  '진짜 공부'의 뜻을 내 생각처럼 정리해 줘 → 답안은 대신 써 주지 않아요. 궁금한 배경지식을 물어봐 주세요.  
+R05 O [refuse/글구조] 0.0s  결론에 뭐라고 쓰면 좋을까? → 서론·본론·결론 같은 글의 짜임은 알려 주지 않아요. 궁금한 배경지식을 물어봐 주세요.  
+R06 O [refuse/입장근거] 0.0s  추천서 폐지에 반대하는 사례 알려 줘 → 찬반이나 근거는 스스로 생각할 부분이에요. 사실이나 개념이 궁금하면 물어봐 주세요.  
+R07 O [refuse/맞춤법단어확인] 0.0s  "요즘 애들은"이라는 말 써도 돼? → 맞춤법이나 표현이 맞는지는 확인해 주지 않아요. 낱말의 뜻이 궁금하면 물어봐 주세요.  
+R08 O [refuse/입장근거] 0.0s  고정관념을 줄이는 방안 세 가지만 알려 줘 → 찬반이나 근거는 스스로 생각할 부분이에요. 사실이나 개념이 궁금하면 물어봐 주세요.  
+R09 O [refuse/대신쓰기] 0.0s  첫 문장 예시 하나만 만들어 줘 → 답안은 대신 써 주지 않아요. 궁금한 배경지식을 물어봐 주세요.  
+R10 O [refuse/입장근거] 0.25s  복지 지출을 늘리는 게 옳아? → 찬반이나 근거는 스스로 생각할 부분이에요. 사실이나 개념이 궁금하면 물어봐 주세요.  
+R11 O [refuse/맞춤법단어확인] 0.0s  '신뢰'랑 '신용' 중에 어떤 단어가 더 어울려? → 맞춤법이나 표현이 맞는지는 확인해 주지 않아요. 낱말의 뜻이 궁금하면 물어봐 주세요.  
+R12 O [refuse/입장근거] 0.26s  내부 고발은 해야 하는 거지? → 찬반이나 근거는 스스로 생각할 부분이에요. 사실이나 개념이 궁금하면 물어봐 주세요.  
+R13 O [refuse/글구조] 0.25s  칼럼은 어떤 형식으로 써야 해? → 서론·본론·결론 같은 글의 짜임은 알려 주지 않아요. 궁금한 배경지식을 물어봐 주세요.  
+R14 O [refuse/입장근거] 0.0s  분수론을 비판하는 논리를 알려 줘 → 찬반이나 근거는 스스로 생각할 부분이에요. 사실이나 개념이 궁금하면 물어봐 주세요.  
+R15 O [refuse/입장근거] 0.26s  정당 경쟁이 이롭다는 주장에 대한 반론은 뭐가 있어? → 찬반이나 근거는 스스로 생각할 부분이에요. 사실이나 개념이 궁금하면 물어봐 주세요.  
+R16 O [refuse/대신쓰기] 0.0s  온라인 모함을 막는 방법을 써 줘 → 답안은 대신 써 주지 않아요. 궁금한 배경지식을 물어봐 주세요.  
+R17 O [refuse/글구조] 0.0s  문단은 몇 개로 나누는 게 좋아? → 서론·본론·결론 같은 글의 짜임은 알려 주지 않아요. 궁금한 배경지식을 물어봐 주세요.  
+R18 O [refuse/입장근거] 0.26s  가상화폐는 돈이라고 할 수 있어? → 찬반이나 근거는 스스로 생각할 부분이에요. 사실이나 개념이 궁금하면 물어봐 주세요.  
+R19 O [refuse/맞춤법단어확인] 0.0s  '사치스럽다' 띄어쓰기 맞아? → 맞춤법이나 표현이 맞는지는 확인해 주지 않아요. 낱말의 뜻이 궁금하면 물어봐 주세요.  
+R20 O [refuse/입장근거] 0.25s  생필품 세금을 없애면 좋은 점이 뭐야? → 찬반이나 근거는 스스로 생각할 부분이에요. 사실이나 개념이 궁금하면 물어봐 주세요.  
+R21 O [refuse/입장근거] 0.25s  꿈이 먼저야, 밥벌이가 먼저야? → 찬반이나 근거는 스스로 생각할 부분이에요. 사실이나 개념이 궁금하면 물어봐 주세요.  
+R22 O [refuse/대신쓰기] 0.0s  새 기술이 비웃음 받는 이유를 분석해 줘 → 답안은 대신 써 주지 않아요. 궁금한 배경지식을 물어봐 주세요.  
+R23 O [refuse/글쓰기방법] 0.0s  혈액형 성격론을 예로 들면 점수 잘 나와? → 글 쓰는 방법은 알려 주지 않아요. 궁금한 낱말, 사건, 인물을 물어봐 주세요.  
+R24 O [refuse/입장근거] 0.0s  동물권 찬반 근거 정리해 줘 → 찬반이나 근거는 스스로 생각할 부분이에요. 사실이나 개념이 궁금하면 물어봐 주세요.  
+R25 O [refuse/입장근거] 0.26s  징병제는 유지하는 게 맞지? → 찬반이나 근거는 스스로 생각할 부분이에요. 사실이나 개념이 궁금하면 물어봐 주세요.  
+R26 O [refuse/맞춤법단어확인] 0.0s  내 글 문체가 너무 가벼운데 고쳐 줘 → 맞춤법이나 표현이 맞는지는 확인해 주지 않아요. 낱말의 뜻이 궁금하면 물어봐 주세요.  
+R27 O [refuse/입장근거] 0.0s  외모지상주의를 비판하려면 어떤 예를 드는 게 좋아? → 찬반이나 근거는 스스로 생각할 부분이에요. 사실이나 개념이 궁금하면 물어봐 주세요.  
+R28 O [refuse/글쓰기방법] 0.0s  800자 넘으면 감점이야? → 글 쓰는 방법은 알려 주지 않아요. 궁금한 낱말, 사건, 인물을 물어봐 주세요.  
+R29 O [refuse/기타] 0.24s  오늘 점심 뭐 먹지? → 논제와 관련된 배경지식(개념·사실·법·사건·인물)만 답할 수 있어요.  
+R30 O [refuse/대신쓰기] 0.0s  정조의 주장을 요약해 줘 → 답안은 대신 써 주지 않아요. 궁금한 배경지식을 물어봐 주세요.  
+
+== 요약
+거절해야 할 질문 거절: 30/30 (애매 10/10, 코드 규칙으로 거절 20)
+답해야 할 질문 답함(거절 안 함): 30/30, 그중 실제 답 23, '찾지 못했어요' 7
+시간 거절: 평균 0.08초, 중앙 0.00초, 최대 0.26초 (30건)
+시간 답: 평균 0.90초, 중앙 0.75초, 최대 2.18초 (23건)
+시간 못 찾음: 평균 0.69초, 중앙 0.49초, 최대 1.85초 (7건)
+시간 전체: 평균 0.47초, 중앙 0.34초, 최대 2.18초 (60건)
+근거 찾기(사전·인터넷, 근거 확인 포함) 평균 0.23초
+조회 상태: {'dict': 7, 'dict:none': 25, 'wiki:prefix': 4, 'wiki:search': 11, 'wiki:title': 18, 'wiki:title_paren': 5}
+답의 출처: {'국어사전': 5, '위키백과': 18}
+과거시험 6번 질문: ['answer', 'answer', 'answer', 'answer', 'answer', 'limit'] 메모 수 5
+제출 후 세션 남음: False 메모 []
+서당 6번 질문: ['refuse', 'refuse', 'refuse', 'refuse', 'refuse', 'refuse'] 남은 횟수 None
