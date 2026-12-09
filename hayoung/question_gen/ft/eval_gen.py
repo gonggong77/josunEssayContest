@@ -4,6 +4,11 @@
     python ft/eval_gen.py --model runs/ax_qg_v1/merged_bf16 --tag bf16
     python ft/eval_gen.py --model runs/ax_qg_v1/merged_nf4  --tag nf4
     python ft/eval_gen.py --model skt/A.X-4.0-Light --adapter runs/ax_qg_v1/adapter --load-4bit --tag adapter_nf4
+    python ft/eval_gen.py --model skt/A.X-4.0-Light --load-4bit --tag base_nf4      # 파인튜닝 전(어댑터 없음)
+    --news-cache: 기사 10세트를 고를 뉴스 캐시 파일(기본 news_cache.json). 12-08 시험과 같은 기사로 돌리려면
+                  그때의 스냅숏(서버 news_cache_bak_20261209.json)을 준다.
+    --max-new-tokens: 생성 길이 상한(기본 120). 원본 모델은 형식을 안 지키고 길게 써서 120에서 잘리므로,
+                      논제 제목을 끝까지 보려면 크게 준다(파인튜닝 전/후 비교 보조 실행).
 결과: runs/ax_qg_v1/eval_{tag}.jsonl
 """
 import argparse, csv, json, os, sys, time
@@ -80,12 +85,12 @@ def load(model, adapter=None, load_4bit=False):
 
 
 @torch.no_grad()
-def generate(tok, model, s, sample=False):
+def generate(tok, model, s, sample=False, max_new_tokens=120):
     text = tok.apply_chat_template(F.messages(s["category"], s.get("keyword", ""), s.get("title", ""), s.get("summary", "")),
                                    tokenize=False, add_generation_prompt=True)
     enc = tok(text, return_tensors="pt", add_special_tokens=False).to(model.device)
     torch.cuda.synchronize(); t0 = time.time()
-    out = model.generate(**enc, max_new_tokens=120, pad_token_id=tok.pad_token_id, eos_token_id=tok.eos_token_id,
+    out = model.generate(**enc, max_new_tokens=max_new_tokens, pad_token_id=tok.pad_token_id, eos_token_id=tok.eos_token_id,
                          **({"do_sample": True, "temperature": 0.8, "top_p": 0.95} if sample else {"do_sample": False}))
     torch.cuda.synchronize()
     raw = tok.decode(out[0, enc["input_ids"].shape[1]:], skip_special_tokens=True).strip()
@@ -100,7 +105,11 @@ def main():
     ap.add_argument("--tag", required=True)
     ap.add_argument("--csv", default="학습용_논제_통합_1100.csv")
     ap.add_argument("--out_dir", default="runs/ax_qg_v1")
+    ap.add_argument("--max-new-tokens", type=int, default=120)
+    ap.add_argument("--news-cache", help="기사 세트를 고를 뉴스 캐시 파일(기본: policy_news의 news_cache.json)")
     a = ap.parse_args()
+    if a.news_cache:
+        policy_news.CACHE = Path(a.news_cache)
     sets, train_qs = build_sets(a.csv)
     torch.cuda.reset_peak_memory_stats()
     t0 = time.time()
@@ -109,7 +118,7 @@ def main():
     generate(tok, model, sets[0])  # 예열(시간 측정에서 제외)
     rows = []
     for s in sets:
-        raw, sec, ntok = generate(tok, model, s)
+        raw, sec, ntok = generate(tok, model, s, max_new_tokens=a.max_new_tokens)
         qs = F.parse_answer(raw)
         issues = [tf.check(q) for q in qs]
         copied = [any(q.replace(" ", "") == t.replace(" ", "") for t in train_qs) for q in qs]

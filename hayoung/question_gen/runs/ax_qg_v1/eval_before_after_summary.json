@@ -1,0 +1,45 @@
+{
+ "n_sets": 30,
+ "before": {
+  "format_ok": 0,
+  "hit_max_tokens": 30,
+  "two_questions_parser": 25,
+  "check_fail_parser": 52,
+  "copied_from_train": 0,
+  "sec_per_set_all": 1.29,
+  "peak_gpu_gib": 4.7,
+  "tag": "base_nf4"
+ },
+ "before_long": {
+  "format_ok": 0,
+  "hit_max_tokens": 0,
+  "two_questions_parser": 27,
+  "check_fail_parser": 54,
+  "copied_from_train": 0,
+  "sec_per_set_all": 5.07,
+  "peak_gpu_gib": 4.7,
+  "tag": "base_nf4_long",
+  "headings": {
+   "sets_with_2": 27,
+   "topics": 54,
+   "check_fail": 42,
+   "not_analytic": 54
+  }
+ },
+ "after": {
+  "format_ok": 30,
+  "hit_max_tokens": 0,
+  "two_questions_parser": 30,
+  "check_fail_parser": 1,
+  "copied_from_train": 0,
+  "sec_per_set_all": 0.59,
+  "peak_gpu_gib": 4.85,
+  "tag": "adapter_nf4_rerun",
+  "topics": {
+   "sets_with_2": 30,
+   "topics": 60,
+   "check_fail": 1,
+   "not_analytic": 60
+  }
+ }
+}

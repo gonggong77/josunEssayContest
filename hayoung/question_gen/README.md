@@ -1,11 +1,25 @@
 # 문제생성 LLM (논제 추천)
 
+**핵심 성과**
+- 파인튜닝 후 찬반 질문 형식 준수 **0/30 → 30/30**, 코드 검사 탈락 **42/54 → 1/60** (같은 30세트, [전/후 비교](runs/ax_qg_v1/eval_before_after.md))
+- 학습에 안 쓴 키워드 20 + 기사 10, **30세트 모두 논제 2개**, 학습 데이터 베낌 **0**
+- 판단·생성·검수를 원본 NF4 한 벌 + 어댑터 켜고 끄기로 처리해 **GPU 최대 4.92GiB**(8GB 카드에 들어가는 크기)
+- 서비스 요청 1건당 **1.3~2.3초**(RTX 4090)
+- 검증 손실로 과적합 전 **step 60 선택**(검증 손실 1.505)
+
 서당 메뉴에서 학생이 **분야(카테고리)를 고르고 자연어로 요청**하면, 논술 **논제 2개**를 추천한다.
 "최신 이슈로 추천해 줘" 같은 요청이면 정책브리핑 뉴스를 찾아 기사로 논제를 만들고 출처(제목·부처·날짜·링크)를 붙인다.
 같은 학생의 앞선 요청을 기억해 이어서 추천한다(멀티턴).
 
 - 모델: SKT **A.X 4.0 Light**(7B) 4비트(NF4) + 논제 생성용 **LoRA 어댑터**(1,100행으로 학습, step 60)
 - 작업 마무리: 2026-12-09 (코드 동결). 개발 과정·시행착오는 [`개발과정.md`](개발과정.md).
+
+## 내 역할
+
+| 누가 | 한 일 |
+|---|---|
+| 나 | 문제 정의, 기준선 설계·채점 기준, 뉴스 API 조사·선정, 학습 데이터 1,100행 제작·검토, 필터 기준 결정, 코드 구성, QLoRA 학습·NF4 양자화·평가 실행(서버 166, RTX 4090), 결과 판단과 방향 전환 결정 |
+| AI 도구(Claude Code) | 코드 작성·실행 보조, 일부 품질 판정(개발과정 5장의 모델 비교 판정) |
 
 ## 흐름 (`ft/qg_service.py`의 `QGService.recommend`)
 
@@ -19,6 +33,34 @@
   → 출처는 코드가 붙임. 관련 기사로 2개를 못 채우면 "관련된 최신 뉴스가 적어서, 일반 논제로 추천했어요." + 일반 논제 2개
 ```
 
+```mermaid
+flowchart TD
+    A["학생 요청 + 현재 카테고리"] --> B["① 판단: 어댑터 끔<br/>keyword·category·news·difficulty"]
+    B -->|뉴스 필요| C["② 뉴스 MCP search_news<br/>최근 3일 → 7일 → 14일"]
+    B -->|뉴스 불필요| D["③ 생성: 어댑터 켬<br/>논제 2개"]
+    C -->|관련 기사 있음| D
+    C -->|관련 기사 부족| G["일반 논제로 대체<br/>+ 안내 멘트"]
+    G --> D
+    D --> E["④ 검수: 코드 검사 + 중복 + 원본 A.X"]
+    E --> F["출처(제목·부처·날짜·링크)를 코드가 붙여 응답"]
+```
+
+## 예시 입출력
+
+`runs/ax_qg_v1/service_demo_adapter_latest.jsonl` 첫 줄(실시간 뉴스, 2026-12-09 실행).
+
+- **요청**: 카테고리 `사회`, "최신 이슈에 기반한 논제를 추천해줘"
+- **논제**
+  1. 의사가 부족한 지역에 의사를 의무적으로 배치하는 것은 정당한가?
+  2. 의사가 부족한 지역에 의사를 보내기 위해 의대 정원을 늘려야 하는가?
+- **출처**: 「지역의사지원센터 내년 1월 출범…선발부터 정착까지 전 과정 지원」 · 대한민국 정책브리핑 · 보건복지부 · 2026-12-08
+
+## 학습 손실
+
+![QLoRA 학습·검증 손실](runs/ax_qg_v1/loss_curve.png)
+
+step 60 뒤로 학습 손실은 계속 내려가지만 검증 손실은 다시 올라서(과적합) checkpoint-60을 최종 어댑터로 골랐다. 그림 만들기: `python ft/plot_loss.py`.
+
 - 모델은 **원본 A.X NF4를 한 번만 올리고 어댑터를 켜고 끈다**(판단·검수 = 끔, 생성 = 켬). GPU 최대 4.92GiB(4090에서 측정).
 - 학생별 대화 상태(category·keyword·interests·shown)는 지금 **서버 메모리**에 있다(재시작하면 사라짐).
 
@@ -31,6 +73,8 @@
 | `ft/train_qlora.py` | QLoRA 학습(학습/검증 9:1, 검증 손실 최저 체크포인트 선택) |
 | `ft/merge_quant.py` | 어댑터 병합 후 NF4 저장(merged_nf4, 생성만 따로 돌릴 때) |
 | `ft/eval_gen.py`, `ft/compare_eval.py` | 학습에 안 쓴 키워드 20 + 기사 10세트 생성 시험, 비교표 |
+| `ft/compare_before_after.py` | 파인튜닝 전(원본 NF4)/후(어댑터) 비교표 → `runs/ax_qg_v1/eval_before_after.md` |
+| `ft/plot_loss.py` | 학습·검증 손실 그래프 → `runs/ax_qg_v1/loss_curve.png` |
 | `ft/run_service_demo.py` | 서비스 실행 예(카테고리+키워드 3, 최신 이슈 3, `--latest` 실시간 뉴스) |
 | `ft/run_multiturn_demo.py` | 한 학생 4턴 멀티턴 시험 |
 | `judge.py` | 1단계 판단 프롬프트·파서·코드 규칙(서비스가 import) + 판단 평가 |
@@ -48,7 +92,7 @@
 
 ## 서버 166에 있는 것 (저장소에 없음)
 
-서버 `/home/dgu/josun/question_gen` 기준.
+서버 `~/josun/question_gen` 기준.
 
 | 것 | 위치 | 크기 |
 |---|---|---|
@@ -67,7 +111,7 @@
 > 저장소에는 `news_cache.json`과 뉴스 키(`.env`)가 없어서, 키 없이 받으면 뉴스 기능은 동작하지 않는다(서버 166에서 실행하거나 `.env`에 `POLICY_NEWS_KEY`를 넣어야 함).
 
 ```bash
-cd /home/dgu/josun/question_gen
+cd ~/josun/question_gen
 P=~/miniconda3/envs/llm-torch/bin/python
 
 # 서비스 실행 예 (실시간 뉴스: .env 키 필요, 실패하면 news_cache.json)
@@ -79,6 +123,14 @@ $P ft/train_qlora.py --csv 학습용_논제_통합_1100.csv --out runs/ax_qg_v1 
 $P ft/merge_quant.py --run runs/ax_qg_v1
 $P ft/eval_gen.py --model skt/A.X-4.0-Light --adapter runs/ax_qg_v1/adapter --load-4bit --tag adapter_nf4   # 학습 키워드를 피하려고 CSV를 읽음(기본 경로는 서버 위치, 저장소에서는 --csv data/...)
 $P ft/compare_eval.py runs/ax_qg_v1 bf16 nf4 adapter_nf4
+
+# 파인튜닝 전/후 비교 (기사 10세트를 12-08 시험과 같게 하려고 그때 뉴스 캐시 스냅숏을 씀)
+C=news_cache_bak_20261209.json
+$P ft/eval_gen.py --model skt/A.X-4.0-Light --load-4bit --news-cache $C --tag base_nf4
+$P ft/eval_gen.py --model skt/A.X-4.0-Light --load-4bit --news-cache $C --max-new-tokens 1024 --tag base_nf4_long
+$P ft/eval_gen.py --model skt/A.X-4.0-Light --adapter runs/ax_qg_v1/adapter --load-4bit --news-cache $C --tag adapter_nf4_rerun
+$P ft/compare_before_after.py runs/ax_qg_v1
+$P ft/plot_loss.py
 
 # 판단 평가 (devset + judge_extra)
 $P judge.py --load-4bit
