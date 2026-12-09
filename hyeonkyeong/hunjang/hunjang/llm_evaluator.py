@@ -3,7 +3,7 @@
 항목별로 어디서 점수가 나오나(근거: eval_llm/README.md '항목별로 어떻게 쓰나')
   - 평가 LLM: 단어 사용 · 문장 표현 · 문단 내 구조 · 글 구조의 완결성 · 구조의 일관성 · 주제의 명료성 · 설명의 구체성 · 프롬프트 독해력
   - 맞춤법 API(바른): 문법의 정확성   (교사 라벨이 띄어쓰기 등에서 틀려서 LLM 판정은 쓰지 않는다)
-  - 코드: 분량의 적절성(제시 분량 ±), 사고의 창의성(다른 항목 점수로 계산, creativity_by_rule)
+  - 코드: 분량의 적절성(제시 분량 ±), 사고의 창의성(구성 3항목 점수로 계산, creativity_by_rule)
 
 평가 LLM 호출은 eval_llm/pipeline/app_eval.py 를 다른 프로세스로 돌려 받는다(프롬프트·분리기 모듈 이름이 서버와 섞이지 않게).
 LLM이 안 되면(Ollama 꺼짐 등) 예외를 던진다. 목업으로 바꿀지는 부르는 쪽(service)이 정한다.
@@ -85,15 +85,15 @@ def volume_item(text, topic_text):
 
 
 def creativity_by_rule(scores):
-    """사고의 창의성: 다른 항목 점수로 계산(사용자 확정 3차안). 분량·미평가(None) 항목은 계산에서 뺀다.
-      구성 3항목(글 구조의 완결성·문단 내 구조·구조의 일관성)이 모두 3점이고 표현·내용(창의성 제외) 항목도 모두 3점 → 3점
+    """사고의 창의성: 기본 2점에서 구성 3항목 점수에 따라 ±(사용자 결정 2026-12-10).
+      구성 3항목(글 구조의 완결성·문단 내 구조의 적절성·구조의 일관성)이 모두 3점 → 3점
       그렇지 않으면 구성 3항목 평균 m: m ≥ 1.5 → 2점, 1.0 ≤ m < 1.5 → 1점, m < 1.0 → 0점
-    구성 3항목이 모두 미평가이면 None."""
+    표현·내용·분량 항목은 보지 않는다. 구성 항목 중 미평가(None)는 뺀다. 셋 다 미평가이면 None.
+    (이전 '3차 확정'은 3점에 표현·내용 항목도 모두 3점일 것을 요구했으나, 평가 LLM이 문장 표현을 거의 항상 2점으로 주어 3점이 나올 수 없어 바꿨다)"""
     org = [scores.get(n) for n in STRUCTURE if scores.get(n) is not None]
     if not org:
         return None
-    others = [s for n, s in scores.items() if n not in STRUCTURE and n not in ("분량의 적절성", "사고의 창의성") and s is not None]
-    if all(s == 3 for s in org) and all(s == 3 for s in others):
+    if all(s == 3 for s in org):
         return 3
     m = sum(org) / len(org)
     return 2 if m >= 1.5 else 1 if m >= 1.0 else 0
@@ -132,7 +132,7 @@ def assemble(topic_text, text, topic_id, result, grammar, model):
         by[name] = it
     sc = creativity_by_rule({n: v.get("score") for n, v in by.items()})
     by["사고의 창의성"] = {"이름": "사고의 창의성", "영역": "내용", "유형": "코드", "score": sc, "measured": sc is not None,
-                       "구간상태": "임시", "근거": [], "사유": "다른 항목 점수로 계산(구성 3항목 평균·전 항목 만점 여부)"}
+                       "구간상태": "임시", "근거": [], "사유": "기본 2점에서 구성 3항목 점수로 ±(전부 3점이면 3점, 평균 1.5 미만이면 1점, 1.0 미만이면 0점)"}
     items = [by[n] for n, _ in ITEMS]
     areas = {}
     for it in items:
