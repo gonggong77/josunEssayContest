@@ -264,8 +264,12 @@ async def memo_start(body: MemoStartIn):
     _need("memo")
     if body.mode not in MEMO_MODES:
         raise HTTPException(400, 'mode는 "gwageo" 또는 "seodang"이어야 해요.')
+    if body.session_id in S.memo.sessions:
+        # 이미 있는 세션(앱 재접속·화면 재진입 등)은 새로 만들지 않는다: 쓴 횟수·메모를 그대로 두고 지금 남은 횟수만.
+        # 새로 시작하려면 먼저 submit(메모 삭제)해야 한다.
+        return {"ok": True, "remaining": _remaining(body.session_id), "resumed": True}
     S.memo.start(body.session_id, body.mode, body.problem)
-    return {"ok": True, "remaining": _remaining(body.session_id)}
+    return {"ok": True, "remaining": _remaining(body.session_id), "resumed": False}
 
 
 @app.post("/memo/sessions/{session_id}/ask")

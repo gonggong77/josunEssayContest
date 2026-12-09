@@ -65,14 +65,21 @@ check("문제생성 잘못된 카테고리 → 400", "POST", "/qg/recommend",
 # 3) 메모봇 — 과거시험 세션(5회 제한)
 mid = f"memo_{sid}"
 check("메모봇 세션 시작", "POST", "/memo/sessions", {"session_id": mid, "mode": "gwageo", "problem": PROBLEM},
-      lambda j: j["ok"] and j["remaining"] == 5)
+      lambda j: j["ok"] and j["remaining"] == 5 and not j["resumed"])
 check("메모봇 질문(배경지식)", "POST", f"/memo/sessions/{mid}/ask", {"question": "베른 협약이 뭐야?"},
       lambda j: j["type"] in {"answer", "refuse", "not_found"} and j["text"] and j["remaining"] == 4)
 check("메모봇 질문(거절돼야 함)", "POST", f"/memo/sessions/{mid}/ask", {"question": "서론을 어떻게 시작하면 좋을까?"},
       lambda j: j["type"] == "refuse" and j["remaining"] == 3)
 check("메모봇 메모 목록", "GET", f"/memo/sessions/{mid}/memos", None, lambda j: j["exists"] and j["remaining"] == 3)
+check("메모봇 같은 세션 두 번 시작해도 횟수 유지", "POST", "/memo/sessions",
+      {"session_id": mid, "mode": "gwageo", "problem": PROBLEM}, lambda j: j["ok"] and j["remaining"] == 3 and j["resumed"])
+check("메모봇 다시 시작 뒤에도 메모 그대로", "GET", f"/memo/sessions/{mid}/memos", None,
+      lambda j: j["exists"] and j["remaining"] == 3 and len(j["memos"]) == 1)
 check("메모봇 제출(메모 삭제)", "POST", f"/memo/sessions/{mid}/submit", None, lambda j: j["ok"] and j["deleted"])
 check("메모봇 제출 뒤 메모 없음", "GET", f"/memo/sessions/{mid}/memos", None, lambda j: not j["exists"] and j["memos"] == [])
+check("메모봇 제출 뒤에는 새로 시작(5번)", "POST", "/memo/sessions",
+      {"session_id": mid, "mode": "gwageo", "problem": PROBLEM}, lambda j: j["ok"] and j["remaining"] == 5 and not j["resumed"])
+call("POST", f"/memo/sessions/{mid}/submit")
 auto = f"auto_{sid}"
 check("메모봇 세션 없이 질문(서당 자동 시작)", "POST", f"/memo/sessions/{auto}/ask", {"question": "정약용은 누구야?"},
       lambda j: j["text"] and j["remaining"] is None)
