@@ -5,6 +5,8 @@
     4090$   export MLFLOW_TRACKING_URI=http://localhost:5000
     4090$   pip install -r requirements-train.txt
     4090$   python mlops/train_lora.py --data data/sft/hunjang_tools_v1.jsonl --out out/hunjang-lora-v1
+수업 노트북(RTX 4060 8GB) 같은 작은 GPU에서는 4bit QLoRA로:
+    python mlops/train_lora.py --qlora --max_len 3072 --grad_accum 16
 학습이 끝나면 서빙(4090, OpenAI 호환):
     4090$   vllm serve skt/A.X-4.0-Light --enable-lora --lora-modules hunjang-lora=out/hunjang-lora-v1 \\
               --enable-auto-tool-choice --tool-call-parser hermes --port 8001
@@ -31,6 +33,7 @@ def main():
     ap.add_argument("--max_len", type=int, default=4096)
     ap.add_argument("--batch", type=int, default=1)
     ap.add_argument("--grad_accum", type=int, default=8)
+    ap.add_argument("--qlora", action="store_true", help="4bit로 올려 12GB 이하 GPU에서 학습(3060·4060용)")
     ap.add_argument("--max_steps", type=int, default=-1, help="처음 확인용으로 20 정도")
     ap.add_argument("--val_ratio", type=float, default=0.05)
     ap.add_argument("--seed", type=int, default=42)
@@ -38,9 +41,9 @@ def main():
     a = ap.parse_args()
 
     import torch
-    from datasets import load_dataset
+    from datasets import Dataset
     from peft import LoraConfig
-    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
     from trl import SFTConfig, SFTTrainer
     import mlflow
 
@@ -48,19 +51,30 @@ def main():
     os.environ.setdefault("MLFLOW_EXPERIMENT_NAME", a.실험)
     mlflow.set_experiment(a.실험)
 
-    ds = load_dataset("json", data_files=a.data, split="train").remove_columns(["meta"])
-    # 도구 결과(content) 안의 JSON 문자열과 tools 명세는 그대로 둔다. arguments 는 dict(HF tools 꼴)
-    ds = ds.train_test_split(test_size=a.val_ratio, seed=a.seed)
-
+    # 대화를 미리 글자로 펼친다(datasets가 도구 인자 dict를 한 꼴로 합치며 빈 키를 끼워 넣지 않게).
+    # max_len보다 긴 예시는 자르면 정답(마지막 훈장님 말)이 잘려 나가므로 아예 뺀다.
     tok = AutoTokenizer.from_pretrained(a.base)
-    model = AutoModelForCausalLM.from_pretrained(a.base, torch_dtype=torch.bfloat16, device_map="auto")
+    rows, dropped = [], 0
+    for line in open(a.data, encoding="utf-8"):
+        ex = json.loads(line)
+        text = tok.apply_chat_template(ex["messages"], tools=ex["tools"], tokenize=False)
+        if len(tok(text)["input_ids"]) > a.max_len:
+            dropped += 1
+            continue
+        rows.append({"text": text})
+    print(f"학습 예시 {len(rows)}개 (max_len {a.max_len} 넘어 뺀 것 {dropped}개)")
+    ds = Dataset.from_list(rows).train_test_split(test_size=a.val_ratio, seed=a.seed)
+
+    quant = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.bfloat16,
+                               bnb_4bit_use_double_quant=True) if a.qlora else None
+    model = AutoModelForCausalLM.from_pretrained(a.base, torch_dtype=torch.bfloat16, device_map="auto", quantization_config=quant)
     peft_cfg = LoraConfig(r=a.rank, lora_alpha=a.alpha, lora_dropout=0.05, task_type="CAUSAL_LM",
                           target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"])
     cfg = SFTConfig(output_dir=a.out, num_train_epochs=a.epochs, learning_rate=a.lr, per_device_train_batch_size=a.batch,
                     gradient_accumulation_steps=a.grad_accum, max_length=a.max_len, bf16=True, gradient_checkpointing=True,
                     logging_steps=5, eval_strategy="steps", eval_steps=50, save_strategy="epoch", max_steps=a.max_steps,
-                    lr_scheduler_type="cosine", warmup_ratio=0.03, report_to=["mlflow"], run_name=f"LoRA r{a.rank} {data_sha}",
-                    seed=a.seed)
+                    lr_scheduler_type="cosine", warmup_ratio=0.03, report_to=["mlflow"], run_name=f"{'QLoRA' if a.qlora else 'LoRA'} r{a.rank} {data_sha}",
+                    optim="paged_adamw_8bit" if a.qlora else "adamw_torch", seed=a.seed)
     trainer = SFTTrainer(model=model, args=cfg, train_dataset=ds["train"], eval_dataset=ds["test"],
                          processing_class=tok, peft_config=peft_cfg)
     trainer.train()
@@ -69,7 +83,8 @@ def main():
     run = mlflow.active_run() or mlflow.last_active_run()
     with mlflow.start_run(run_id=run.info.run_id):
         mlflow.log_params({"base_model": a.base, "train_data": a.data, "train_data_sha": data_sha, "lora_rank": a.rank,
-                           "lora_alpha": a.alpha, "n_train": len(ds["train"]), "n_val": len(ds["test"])})
+                           "lora_alpha": a.alpha, "n_train": len(ds["train"]), "n_val": len(ds["test"]),
+                           "qlora": a.qlora, "max_len": a.max_len, "n_dropped": dropped})
         mlflow.set_tags({"종류": "LoRA학습", "역할": "훈장님"})
         (Path(a.out) / "학습정보.json").write_text(json.dumps({"run_id": run.info.run_id, "train_data_sha": data_sha, "base": a.base},
                                                           ensure_ascii=False, indent=1), encoding="utf-8")

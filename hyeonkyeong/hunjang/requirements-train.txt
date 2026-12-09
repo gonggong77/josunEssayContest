@@ -7,3 +7,4 @@ datasets
 accelerate
 mlflow-skinny>=2.20
 pyyaml
+bitsandbytes
