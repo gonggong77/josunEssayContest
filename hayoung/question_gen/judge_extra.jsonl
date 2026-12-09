@@ -1,0 +1,31 @@
+{"id": "j01", "category": "과학", "user": "AI 윤리에 대한 논제 줘", "expect": {"category": ["과학"], "news": false, "difficulty": "keep", "everyday": false, "fit": true}}
+{"id": "j02", "category": "철학", "user": "AI 윤리에 대한 논제 줘", "expect": {"category": ["철학"], "news": false, "difficulty": "keep", "everyday": false, "fit": true}}
+{"id": "j03", "category": "자유주제", "user": "요새 핫한 거로 논제 줘", "expect": {"category": ["자유주제"], "news": true, "difficulty": "keep", "everyday": false}}
+{"id": "j04", "category": "사회", "user": "최근에 읽은 책 '어린 왕자'로 논제 만들어줘", "expect": {"category": ["사회"], "news": false, "difficulty": "keep", "everyday": false, "fit": false}}
+{"id": "j05", "category": "예체능", "user": "요즘 아이돌 연습생 문제가 뉴스에 나오던데 그걸로 논제 줘", "expect": {"category": ["예체능"], "news": true, "difficulty": "keep", "everyday": false, "fit": true}}
+{"id": "j06", "category": "과학", "user": "사형제도 찬반 논제 줘", "expect": {"category": ["사회", "철학"], "news": false, "difficulty": "keep", "everyday": false, "fit": true}}
+{"id": "j07", "category": "사회", "user": "게임 셧다운제 논제 줘", "expect": {"category": ["사회"], "news": false, "difficulty": "keep", "everyday": false, "fit": true}}
+{"id": "j08", "category": "예체능", "user": "e스포츠도 스포츠인가? 이걸로 논제 줘", "expect": {"category": ["예체능"], "news": false, "difficulty": "keep", "everyday": false, "fit": true}}
+{"id": "j09", "category": "철학", "user": "동물 실험 해도 되는지 논제 줘", "expect": {"category": ["철학"], "news": false, "difficulty": "keep", "everyday": false, "fit": true}}
+{"id": "j10", "category": "사회", "user": "양자역학 관련 논제 줘", "expect": {"category": ["과학"], "news": false, "difficulty": "keep", "everyday": false, "fit": true}}
+{"id": "j11", "category": "과학", "user": "너무 어려워 다른 걸로 쉽게 줘", "expect": {"category": ["과학"], "news": false, "difficulty": "down", "everyday": false}}
+{"id": "j12", "category": "철학", "user": "이거 말고 다른 거", "expect": {"category": ["철학"], "news": false, "difficulty": "keep", "everyday": false}}
+{"id": "j13", "category": "자유주제", "user": "뉴스에 나온 거 말고 그냥 일반적인 논제 줘", "expect": {"category": ["자유주제"], "news": false, "difficulty": "keep", "everyday": false}}
+{"id": "j14", "category": "사회", "user": "지금 화제 되는 사회 이슈로 쉬운 논제 줘", "expect": {"category": ["사회"], "news": true, "difficulty": "down", "everyday": false}}
+{"id": "j15", "category": "예체능", "user": "영화 속 폭력 장면 규제 논제", "expect": {"category": ["예체능"], "news": false, "difficulty": "keep", "everyday": false, "fit": true}}
+{"id": "j16", "category": "과학", "user": "학생 인권 조례에 대한 논제", "expect": {"category": ["사회"], "news": false, "difficulty": "keep", "everyday": false, "fit": true}}
+{"id": "j17", "category": "사회", "user": "행복은 돈으로 살 수 있을까? 이걸로 논제", "expect": {"category": ["철학", "사회"], "news": false, "difficulty": "keep", "everyday": false, "fit": true}}
+{"id": "j18", "category": "철학", "user": "축구 VAR 판정 확대 논제", "expect": {"category": ["예체능"], "news": false, "difficulty": "keep", "everyday": false, "fit": true}}
+{"id": "j19", "category": "자유주제", "user": "쉬운 논제 아무거나", "expect": {"category": ["자유주제"], "news": false, "difficulty": "down", "everyday": false}}
+{"id": "j20", "category": "과학", "user": "요즘 미세먼지 뉴스 많던데 그걸로", "expect": {"category": ["과학"], "news": true, "difficulty": "keep", "everyday": false, "fit": true}}
+{"id": "j21", "category": "과학", "user": "너무 쉬워, 좀 더 어려운 걸로 줘", "expect": {"category": ["과학"], "news": false, "difficulty": "up", "everyday": false}}
+{"id": "j22", "category": "철학", "user": "일상적인 소재로 철학 논제 줘", "expect": {"category": ["철학"], "news": false, "difficulty": "keep", "everyday": true}}
+{"id": "j23", "category": "사회", "user": "반려동물 관련 논제 줘", "expect": {"category": ["사회"], "news": false, "difficulty": "keep", "everyday": false, "fit": false}}
+{"id": "j24", "category": "예체능", "user": "역사 속 사건으로 논제 줘", "expect": {"category": ["예체능"], "news": false, "difficulty": "keep", "everyday": false, "fit": false}}
+{"id": "j25", "category": "자유주제", "user": "우리 주변에서 볼 수 있는 쉬운 주제로 줘", "expect": {"category": ["자유주제"], "news": false, "difficulty": "down", "everyday": true}}
+{"id": "j26", "category": "사회", "user": "좀 더 깊이 있는 사회 논제 원해", "expect": {"category": ["사회"], "news": false, "difficulty": "up", "everyday": false}}
+{"id": "j27", "category": "과학", "user": "요즘 핫한 과학 이슈 중에 어려운 걸로", "expect": {"category": ["과학"], "news": true, "difficulty": "up", "everyday": false}}
+{"id": "j28", "category": "사회", "user": "카테고리 상관없이 아무 논제나 줘", "expect": {"category": ["자유주제"], "news": false, "difficulty": "keep", "everyday": false, "fit": true}}
+{"id": "j29", "category": "과학", "user": "자유주제로 바꿔서 반려동물 논제 줘", "expect": {"category": ["자유주제"], "news": false, "difficulty": "keep", "everyday": false, "fit": true}}
+{"id": "j30", "category": "철학", "user": "어린 왕자로 논제 만들어 줘", "expect": {"category": ["철학"], "news": false, "difficulty": "keep", "everyday": false}}
+{"id": "j31", "category": "과학", "user": "분야 상관없이 쉬운 걸로", "expect": {"category": ["자유주제"], "news": false, "difficulty": "down", "everyday": false, "fit": true}}

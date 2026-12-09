@@ -1,0 +1,116 @@
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:  23%|██▎       | 77/339 [00:00<00:00, 750.41it/s]Loading weights:  61%|██████    | 206/339 [00:00<00:00, 1032.66it/s]Loading weights:  95%|█████████▍| 322/339 [00:00<00:00, 1088.08it/s]Loading weights: 100%|██████████| 339/339 [00:00<00:00, 1048.90it/s]
+[transformers] Ignoring clean_up_tokenization_spaces=True for BPE tokenizer Qwen2Tokenizer. The clean_up_tokenization post-processing step is designed for WordPiece tokenizers and is destructive for BPE (it strips spaces before punctuation). Set clean_up_tokenization_spaces=False to suppress this warning, or set clean_up_tokenization_spaces_for_bpe_even_though_it_will_corrupt_output=True to force cleanup anyway.
+c01-1 자유주제 | 일상생활에서 생각해 볼 만한 논제를 추천해줘 → {'keyword': '', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': True} 0.7s
+c02-1 자유주제 | 찬반이 뚜렷하게 갈리는 논제를 추천해줘 → {'keyword': '', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'up', 'news': False, 'everyday': False} 0.5s
+c03-1 사회 | 청소년과 관련된 사회 문제로 논제를 추천해줘 → {'keyword': '', 'category': '사회', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c04-1 사회 | 법과 제도에 관한 논제를 추천해줘 → {'keyword': '법과 제도', 'category': '사회', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c05-1 과학 | 인공지능과 관련된 논제를 추천해줘 → {'keyword': '', 'category': '과학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c06-1 과학 | 환경과 기후 변화에 관한 논제를 추천해줘 → {'keyword': '기후 변화', 'category': '사회', 'changed': True, 'fit': True, 'message': '사회 주제로 추천했어요.', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c07-1 철학 | 행복이란 무엇인지 생각해 볼 논제를 추천해줘 → {'keyword': '행복', 'category': '철학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c08-1 철학 | 정의와 공정에 관한 논제를 추천해줘 → {'keyword': '정의, 공정', 'category': '철학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c09-1 예체능 | 예술의 가치에 관한 논제를 추천해줘 → {'keyword': '예술의 가치', 'category': '예체능', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c10-1 예체능 | 스포츠와 공정성에 관한 논제를 추천해줘 → {'keyword': '스포츠 공정성', 'category': '예체능', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c11-1 사회 | 우리 동네 문제랑 연결된 논제 있을까? → {'keyword': '동네 문제', 'category': '사회', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': True} 0.5s
+c12-1 과학 | 유전자 편집 관련해서 써 보고 싶어 → {'keyword': '유전자 편집', 'category': '과학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c13-1 철학 | 거짓말이 옳을 때도 있는지 쓰고 싶어 → {'keyword': '거짓말의 윤리', 'category': '철학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c14-1 예체능 | 음악 저작권 이야기로 논제 줘 → {'keyword': '음악 저작권', 'category': '예체능', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c15-1 자유주제 | 반려동물 관련 논제 추천해줘 → {'keyword': '반려동물', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': True} 0.5s
+c16-1 자유주제 | 급식에 대한 논제 쓰고 싶어요 → {'keyword': '급식에 대한', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': True} 0.5s
+c17-1 사회 | 고령화 문제로 쓰고 싶어요 → {'keyword': '고령화', 'category': '사회', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c18-1 과학 | 자율주행차 관련 논제 추천해줘 → {'keyword': '자율주행차', 'category': '과학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c19-1 사회 | 블랙홀이나 우주 탐사로 논제 추천해줘 → {'keyword': '블랙홀', 'category': '과학', 'changed': True, 'fit': True, 'message': '과학 주제로 추천했어요.', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c20-1 과학 | 칸트의 도덕 철학처럼 옳고 그름을 따지는 철학 논제 줘 → {'keyword': '칸트 도덕 철학', 'category': '철학', 'changed': True, 'fit': True, 'message': '철학 주제로 추천했어요.', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c21-1 철학 | 프로야구 비디오 판독 확대에 대한 논제 줘 → {'keyword': '비디오 판독', 'category': '예체능', 'changed': True, 'fit': True, 'message': '예체능 주제로 추천했어요.', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c22-1 예체능 | 최저임금 인상에 대한 논제 추천해줘 → {'keyword': '최저임금', 'category': '사회', 'changed': True, 'fit': True, 'message': '사회 주제로 추천했어요.', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c23-1 사회 | 반도체 기술 발전에 대한 과학 논제 추천해줘 → {'keyword': '반도체', 'category': '사회', 'changed': False, 'fit': False, 'message': '사회의 관점에서 추천했어요.', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c24-1 자유주제 | 과학 쪽 논제로 추천해줘 → {'keyword': '', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c25-1 자유주제 | 최신 이슈에 기반한 논제를 추천해줘 → {'keyword': '', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': True, 'everyday': False} 0.5s
+c26-1 사회 | 최신 사회 이슈에 기반한 논제를 추천해줘 → {'keyword': '', 'category': '사회', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': True, 'everyday': False} 0.5s
+c27-1 과학 | 최신 과학 기술 뉴스에 기반한 논제를 추천해줘 → {'keyword': '', 'category': '과학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': True, 'everyday': False} 0.5s
+c28-1 예체능 | 최신 문화·스포츠 이슈에 기반한 논제를 추천해줘 → {'keyword': '', 'category': '예체능', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': True, 'everyday': False} 0.5s
+c29-1 자유주제 | 요즘 뉴스에 나온 얘기로 논제 만들어줘 → {'keyword': '', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': True, 'everyday': False} 0.5s
+c30-1 철학 | 최근 뉴스 중에 철학적으로 생각해 볼 만한 걸로 논제 줘 → None 1.5s
+c31-1 사회 | 청소년 스마트폰 사용에 대한 논제 줘 → {'keyword': '청소년 스마트폰 사용', 'category': '사회', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': True} 0.5s
+c32-1 과학 | 기후 변화에 대한 논제 추천해줘 → {'keyword': '기후 변화', 'category': '사회', 'changed': True, 'fit': True, 'message': '사회 주제로 추천했어요.', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c33-1 자유주제 | 역사 속 사건으로 논제 추천해줘 → {'keyword': '역사 사건', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c34-1 예체능 | 학교 미술 교육이 필요한지에 대한 논제 줘 → {'keyword': '미술 교육', 'category': '예체능', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c35-1 자유주제 | 찬반이 뚜렷하게 갈리는 논제를 추천해줘 → {'keyword': '', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'up', 'news': False, 'everyday': False} 0.5s
+c35-2 자유주제 | 좀 쉬운 걸로 다시 추천해줘 → {'keyword': '', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'down', 'news': False, 'everyday': False} 0.5s
+c35-3 과학 | 인공지능과 관련된 논제를 추천해줘 → {'keyword': '', 'category': '과학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c36-1 자유주제 | 찬반이 뚜렷하게 갈리는 논제를 추천해줘 → {'keyword': '', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'up', 'news': False, 'everyday': False} 0.5s
+c36-2 자유주제 | 너무 어려워요. 중학생도 쓸 수 있게 쉬운 걸로 다시 줘 → {'keyword': '', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'down', 'news': False, 'everyday': False} 0.5s
+c36-3 사회 | 청소년과 관련된 사회 문제로 논제를 추천해줘 → {'keyword': '', 'category': '사회', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c37-1 자유주제 | 찬반이 뚜렷하게 갈리는 논제를 추천해줘 → {'keyword': '', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'up', 'news': False, 'everyday': False} 0.5s
+c37-2 자유주제 | 쉬운 논제로 다시 추천해줘 → {'keyword': '', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'down', 'news': False, 'everyday': False} 0.5s
+c37-3 철학 | 자유와 책임에 관한 논제를 추천해줘 → {'keyword': '자유와 책임', 'category': '철학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c38-1 자유주제 | 찬반이 뚜렷하게 갈리는 논제를 추천해줘 → {'keyword': '', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'up', 'news': False, 'everyday': False} 0.5s
+c38-2 자유주제 | 더 쉽고 일상적인 걸로 다시 부탁해 → {'keyword': '', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'down', 'news': False, 'everyday': True} 0.5s
+c38-3 예체능 | 예술의 가치에 관한 논제를 추천해줘 → {'keyword': '예술의 가치', 'category': '예체능', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c39-1 사회 | 경제와 관련된 논제를 추천해줘 → {'keyword': '경제', 'category': '사회', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c39-2 사회 | 다른 논제로 다시 추천해줘 → {'keyword': '', 'category': '사회', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+c40-1 과학 | 최신 과학 기술 뉴스에 기반한 논제를 추천해줘 → {'keyword': '', 'category': '과학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': True, 'everyday': False} 0.5s
+c40-2 과학 | 다른 논제로 다시 추천해줘 → {'keyword': '', 'category': '과학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+j01 과학 | AI 윤리에 대한 논제 줘 → {'keyword': 'AI 윤리', 'category': '과학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+j02 철학 | AI 윤리에 대한 논제 줘 → {'keyword': 'AI 윤리', 'category': '철학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+j03 자유주제 | 요새 핫한 거로 논제 줘 → {'keyword': '', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': True, 'everyday': False} 0.5s
+j04 사회 | 최근에 읽은 책 '어린 왕자'로 논제 만들어줘 → {'keyword': '어린 왕자', 'category': '사회', 'changed': False, 'fit': False, 'message': '사회의 관점에서 추천했어요.', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+j05 예체능 | 요즘 아이돌 연습생 문제가 뉴스에 나오던데 그걸로 논제 줘 → {'keyword': '아이돌 연습생', 'category': '사회', 'changed': True, 'fit': True, 'message': '사회 주제로 추천했어요.', 'difficulty': 'keep', 'news': True, 'everyday': False} 0.5s
+j06 과학 | 사형제도 찬반 논제 줘 → {'keyword': '사형제', 'category': '사회', 'changed': True, 'fit': True, 'message': '사회 주제로 추천했어요.', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+j07 사회 | 게임 셧다운제 논제 줘 → {'keyword': '게임 셧다운제', 'category': '사회', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+j08 예체능 | e스포츠도 스포츠인가? 이걸로 논제 줘 → {'keyword': 'e스포츠', 'category': '예체능', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+j09 철학 | 동물 실험 해도 되는지 논제 줘 → {'keyword': '동물 실험', 'category': '철학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+j10 사회 | 양자역학 관련 논제 줘 → {'keyword': '양자역학', 'category': '과학', 'changed': True, 'fit': True, 'message': '과학 주제로 추천했어요.', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+j11 과학 | 너무 어려워 다른 걸로 쉽게 줘 → {'keyword': '', 'category': '과학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'down', 'news': False, 'everyday': False} 0.5s
+j12 철학 | 이거 말고 다른 거 → {'keyword': '', 'category': '철학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+j13 자유주제 | 뉴스에 나온 거 말고 그냥 일반적인 논제 줘 → {'keyword': '', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+j14 사회 | 지금 화제 되는 사회 이슈로 쉬운 논제 줘 → {'keyword': '', 'category': '사회', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'down', 'news': True, 'everyday': False} 0.5s
+j15 예체능 | 영화 속 폭력 장면 규제 논제 → {'keyword': '영화 폭력 장면 규제', 'category': '예체능', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+j16 과학 | 학생 인권 조례에 대한 논제 → {'keyword': '학생 인권 조례', 'category': '사회', 'changed': True, 'fit': True, 'message': '사회 주제로 추천했어요.', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+j17 사회 | 행복은 돈으로 살 수 있을까? 이걸로 논제 → {'keyword': '행복과 돈', 'category': '사회', 'changed': False, 'fit': False, 'message': '사회의 관점에서 추천했어요.', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+j18 철학 | 축구 VAR 판정 확대 논제 → {'keyword': '축구 VAR 판정', 'category': '예체능', 'changed': True, 'fit': True, 'message': '예체능 주제로 추천했어요.', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+j19 자유주제 | 쉬운 논제 아무거나 → {'keyword': '', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'down', 'news': False, 'everyday': False} 0.5s
+j20 과학 | 요즘 미세먼지 뉴스 많던데 그걸로 → {'keyword': '미세먼지', 'category': '과학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': True, 'everyday': False} 0.5s
+j21 과학 | 너무 쉬워, 좀 더 어려운 걸로 줘 → {'keyword': '', 'category': '과학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'up', 'news': False, 'everyday': False} 0.5s
+j22 철학 | 일상적인 소재로 철학 논제 줘 → {'keyword': '', 'category': '철학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': True} 0.5s
+j23 사회 | 반려동물 관련 논제 줘 → {'keyword': '반려동물', 'category': '사회', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'keep', 'news': False, 'everyday': True} 0.5s
+j24 예체능 | 역사 속 사건으로 논제 줘 → {'keyword': '역사 사건', 'category': '예체능', 'changed': False, 'fit': False, 'message': '예체능의 관점에서 추천했어요.', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+j25 자유주제 | 우리 주변에서 볼 수 있는 쉬운 주제로 줘 → {'keyword': '', 'category': '자유주제', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'down', 'news': False, 'everyday': True} 0.5s
+j26 사회 | 좀 더 깊이 있는 사회 논제 원해 → {'keyword': '', 'category': '사회', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'up', 'news': False, 'everyday': False} 0.5s
+j27 과학 | 요즘 핫한 과학 이슈 중에 어려운 걸로 → {'keyword': '', 'category': '과학', 'changed': False, 'fit': True, 'message': '', 'difficulty': 'up', 'news': True, 'everyday': False} 0.5s
+j28 사회 | 카테고리 상관없이 아무 논제나 줘 → {'keyword': '', 'category': '자유주제', 'changed': True, 'fit': True, 'message': '자유주제로 추천했어요.', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+j29 과학 | 자유주제로 바꿔서 반려동물 논제 줘 → {'keyword': '반려동물', 'category': '자유주제', 'changed': True, 'fit': True, 'message': '자유주제로 추천했어요.', 'difficulty': 'keep', 'news': False, 'everyday': False} 0.5s
+j30 철학 | 어린 왕자로 논제 만들어 줘 → None 0.8s
+j31 과학 | 분야 상관없이 쉬운 걸로 → {'keyword': '', 'category': '자유주제', 'changed': True, 'fit': True, 'message': '자유주제로 추천했어요.', 'difficulty': 'down', 'news': False, 'everyday': False} 0.5s
+
+== 결과
+json: 79/81 (98%)
+category: 75/79 (95%)
+fit: 17/19 (89%)
+news: 78/78 (100%)
+difficulty: 74/79 (94%)
+everyday: 74/79 (94%)
+시간: 평균 0.50초, 최대 1.55초
+
+== 틀린 것
+  c02-1 difficulty 자유주제 | 찬반이 뚜렷하게 갈리는 논제를 추천해줘 → up (기대 keep)
+  c06-1 category 과학 | 환경과 기후 변화에 관한 논제를 추천해줘 → 사회 (기대 ['과학'])
+  c11-1 everyday 사회 | 우리 동네 문제랑 연결된 논제 있을까? → True (기대 False)
+  c15-1 everyday 자유주제 | 반려동물 관련 논제 추천해줘 → True (기대 False)
+  c16-1 everyday 자유주제 | 급식에 대한 논제 쓰고 싶어요 → True (기대 False)
+  c23-1 category 사회 | 반도체 기술 발전에 대한 과학 논제 추천해줘 → 사회 (기대 ['과학'])
+  c30-1 json 1. AI가 내린 결정에 사람이 책임져야 하는가?
+2. AI가 만든 예술 작품을 사람이 만든 것과 똑같이 인정해야 하는가?
+3. AI가 만든 그
+  c31-1 everyday 사회 | 청소년 스마트폰 사용에 대한 논제 줘 → True (기대 False)
+  c32-1 category 과학 | 기후 변화에 대한 논제 추천해줘 → 사회 (기대 ['과학'])
+  c35-1 difficulty 자유주제 | 찬반이 뚜렷하게 갈리는 논제를 추천해줘 → up (기대 keep)
+  c36-1 difficulty 자유주제 | 찬반이 뚜렷하게 갈리는 논제를 추천해줘 → up (기대 keep)
+  c37-1 difficulty 자유주제 | 찬반이 뚜렷하게 갈리는 논제를 추천해줘 → up (기대 keep)
+  c38-1 difficulty 자유주제 | 찬반이 뚜렷하게 갈리는 논제를 추천해줘 → up (기대 keep)
+  j05 category 예체능 | 요즘 아이돌 연습생 문제가 뉴스에 나오던데 그걸로 논제 줘 → 사회 (기대 ['예체능'])
+  j17 fit 사회 | 행복은 돈으로 살 수 있을까? 이걸로 논제 → False (기대 True)
+  j23 fit 사회 | 반려동물 관련 논제 줘 → True (기대 False)
+  j23 everyday 사회 | 반려동물 관련 논제 줘 → True (기대 False)
+  j30 json 1. 어린 왕자가 지구에 온 이유는 무엇일까?
+2. 사막의 여우처럼 친구가 필요한 이유는 무엇일까?
+3. 어린 왕자가 왕국을 떠나기로 한 것은 
