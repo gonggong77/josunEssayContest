@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+data/hunjang.sqlite3
+data/평가/
+data/판/
+data/sft/
+out/
+mlruns/

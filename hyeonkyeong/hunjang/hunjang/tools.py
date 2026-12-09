@@ -1,0 +1,370 @@
+"""훈장님 에이전트의 도구. 모델이 스스로 골라 부른다(LangGraph tools 노드에서 실행).
+
+handler(args, state, rt) -> (결과 dict, 상태 갱신 dict, 앱으로 넘길지 bool)
+  결과는 모델에게 tool 메시지(JSON)로 돌아간다. error 가 있으면 모델이 읽고 다시 고른다.
+  상태 갱신은 그래프 상태(persona, phase, plan, ui …)에 덮어쓴다.
+  '앱으로 넘김'이 참이면 이번 턴을 끝내고 앱 화면(구성 스승 도식 수업)으로 넘어간다.
+"""
+import json
+import uuid
+
+from . import diagram_key, evaljson, korean_tools, rubric
+from . import diagram_templates as dt
+from . import structure_teacher as st_teacher
+
+# 스승(페르소나)별로 쓸 수 있는 도구
+PERSONA_TOOLS = {
+    "hunjang": ["diagnose", "announce_plan", "ask_student_choice", "call_expression_teacher", "make_diagram_answer_key",
+                "call_structure_teacher", "call_manuscript_teacher", "teach_content", "complete_lesson",
+                "recommend_revision", "report_reevaluation", "end_class"],
+    "expression": ["spellcheck", "dict_lookup", "complete_lesson"],
+}
+
+SPECS = {
+    "diagnose": ("평가 JSON을 읽어 수업 계획을 받는다. mode: required(1점 이하 항목 수업) | choice(학생이 고를 항목 candidates) | perfect(모두 최상). "
+                 "학생이 항목을 고른 뒤에는 selected_items 를 넣어 다시 부른다.",
+                 {"selected_items": {"type": "array", "items": {"type": "string"}, "description": "학생이 고른 항목 이름들(고른 뒤에만)"}}, []),
+    "announce_plan": ("diagnose 의 mode가 required일 때, 부족한 항목과 수업 순서를 학생에게 말한 뒤 부른다. 학생 화면에 [네] 버튼이 뜨고, 학생이 답해야 첫 수업을 시작할 수 있다.", {}, []),
+    "ask_student_choice": ("diagnose 의 mode가 choice일 때, 학생 화면에 고를 항목(candidates)을 칩으로 띄운다.", {}, []),
+    "call_expression_teacher": ("표현 스승에게 수업을 맡긴다(teacher=expression 인 수업). 이 뒤로는 표현 스승이 말한다.",
+                                {"lesson_id": {"type": "string"}}, ["lesson_id"]),
+    "make_diagram_answer_key": ("학생 글을 6유형(요약·설명/비교·대조/원인·영향/비판·반박/문제 해결/주장·논증) 중 하나로 판정하고, "
+                                "그 유형 템플릿의 칸에 글을 배치한 도식 정답지를 만든다(Claude). call_structure_teacher 전에 부른다.", {}, []),
+    "call_structure_teacher": ("구성 스승(이이 선생)에게 도식 수업을 맡긴다(teacher=structure 인 수업). 도식 정답지가 먼저 있어야 한다. 수업은 앱 화면에서 진행된다.",
+                               {"lesson_id": {"type": "string"}}, ["lesson_id"]),
+    "call_manuscript_teacher": ("원고지 스승에게 수업을 맡긴다(teacher=manuscript 인 수업).", {"lesson_id": {"type": "string"}}, ["lesson_id"]),
+    "teach_content": ("훈장님이 직접 가르칠 수업(teacher=hunjang)의 재료(평가 근거, 루브릭 기준)를 받는다. 받은 뒤 학생에게 설명하고 질문한다.",
+                      {"lesson_id": {"type": "string"}}, ["lesson_id"]),
+    "complete_lesson": ("지금 수업을 끝낸다. 표현 스승이 부르면 훈장님께 돌아간다.",
+                        {"lesson_id": {"type": "string"}, "summary": {"type": "string", "description": "학생이 배운 것 한 줄"}}, ["lesson_id"]),
+    "recommend_revision": ("모든 수업이 끝난 뒤 학생에게 글 고치기를 권하는 화면(글 고치기 / 서당 나가기)을 띄운다.", {}, []),
+    "report_reevaluation": ("학생이 고친 글의 재평가 결과를 처음 평가와 견주어 받는다. 이것으로 서당 수업이 끝난다.", {}, []),
+    "end_class": ("서당 수업을 마친다(학생이 나가겠다고 할 때, 또는 모든 항목이 최상일 때).",
+                  {"reason": {"type": "string"}}, []),
+    "spellcheck": ("한국어 글의 맞춤법·띄어쓰기·문법을 검사한다(바른 AI). errors[{origin, revised, 이유, 규정}].",
+                   {"text": {"type": "string"}}, ["text"]),
+    "dict_lookup": ("국어사전(국립국어원 한국어기초사전)에서 낱말의 뜻풀이를 찾는다.",
+                    {"word": {"type": "string"}}, ["word"]),
+}
+
+
+def tool_specs(persona):
+    out = []
+    for name in PERSONA_TOOLS.get(persona, []):
+        desc, props, req = SPECS[name]
+        out.append({"type": "function", "function": {"name": name, "description": desc,
+                                                      "parameters": {"type": "object", "properties": props, "required": req}}})
+    return out
+
+
+# ---------------- 도우미 ----------------
+def _plan_lessons(state):
+    plan = state.get("plan") or {}
+    return plan.get("lessons") or []
+
+
+def _lesson(state, lesson_id):
+    for l in _plan_lessons(state):
+        if l["lesson_id"] == lesson_id:
+            return l
+    return None
+
+
+def _set_status(state, lesson_id, status):
+    plan = json.loads(json.dumps(state.get("plan") or {}))
+    for l in plan.get("lessons", []):
+        if l["lesson_id"] == lesson_id:
+            l["status"] = status
+    return plan
+
+
+def _err(msg, **kw):
+    return {"error": msg, **kw}, {}, False
+
+
+def _remaining(plan):
+    return [l["lesson_id"] for l in (plan or {}).get("lessons", []) if l.get("status") != "done"]
+
+
+def _check_lesson(state, lesson_id, teacher, fallback_ok=False):
+    plan = state.get("plan") or {}
+    if plan.get("mode") == "required" and not plan.get("announced"):
+        return None, "수업 계획을 먼저 학생에게 알리고 announce_plan 을 부른다."
+    if state.get("phase") == "ready":
+        return None, "학생이 아직 수업 시작에 답하지 않았다. 학생의 대답을 기다린다."
+    l = _lesson(state, lesson_id)
+    if l is None:
+        ids = [x["lesson_id"] for x in _plan_lessons(state)]
+        return None, f"수업 {lesson_id!r} 이(가) 없다. 수업 계획의 lesson_id: {ids}. 계획이 없으면 diagnose 를 먼저 부른다."
+    if l.get("status") == "done":
+        return None, f"수업 {lesson_id} 은(는) 이미 끝났다. 남은 수업: {_remaining(state.get('plan'))}"
+    if state.get("active_lesson") and state["active_lesson"] != lesson_id:
+        return None, f"수업 {state['active_lesson']} 이(가) 아직 진행 중이다. complete_lesson 으로 먼저 끝낸다."
+    if l["teacher"] != teacher and not fallback_ok:
+        return None, f"수업 {lesson_id}({', '.join(l['items'])}) 은(는) {rubric.TEACHER_NAME[l['teacher']]} 몫이다."
+    return l, None
+
+
+# ---------------- 도구 ----------------
+def t_diagnose(args, state, rt):
+    ev = state["eval_json"]
+    sel = args.get("selected_items")
+    plan_now = state.get("plan")
+    if plan_now and not plan_now.get("needs_choice") and sel is None:
+        return {"plan": _public_plan(plan_now), "note": "이미 받은 계획이다"}, {}, False
+    try:
+        d = rubric.diagnose(ev, rt.params, selected_items=sel)
+    except ValueError as e:
+        return _err(str(e))
+    for l in d["lessons"]:
+        l["status"] = "pending"
+    upd = {"plan": d}
+    if sel is not None:
+        upd["phase"] = "lesson"
+        upd["ui"] = {"mode": "chat"}
+    return {"plan": _public_plan(d), "한줄평": evaljson.one_liners(ev)}, upd, False
+
+
+def _public_plan(d):
+    keep = ("item", "area", "score", "label")
+    return {"mode": d["mode"], "needs_choice": d.get("needs_choice", False),
+            "targets": [{k: t[k] for k in keep} for t in d.get("targets", [])],
+            "candidates": [{k: t[k] for k in keep} for t in d.get("candidates", [])],
+            "lessons": [{"lesson_id": l["lesson_id"], "teacher": l["teacher"], "items": l["items"], "status": l.get("status", "pending")}
+                        for l in d.get("lessons", [])]}
+
+
+def t_announce_plan(args, state, rt):
+    plan = state.get("plan")
+    if not plan or plan.get("mode") != "required":
+        return _err("announce_plan 은 diagnose 의 mode가 required일 때만 부른다.")
+    if plan.get("announced"):
+        return _err("이미 알렸다.")
+    plan = dict(plan, announced=True)
+    lessons = [{"lesson_id": l["lesson_id"], "teacher_name": rubric.TEACHER_NAME[l["teacher"]], "items": l["items"]} for l in plan["lessons"]]
+    return ({"shown": True, "note": "학생이 답하면 첫 수업을 시작한다."},
+            {"plan": plan, "phase": "ready", "ui": {"mode": "confirm_start", "confirm_label": "네, 배우겠습니다", "lessons": lessons}}, False)
+
+
+def t_ask_student_choice(args, state, rt):
+    plan = state.get("plan")
+    if not plan or plan.get("mode") != "choice" or not plan.get("needs_choice"):
+        return _err("지금은 학생이 항목을 고를 때가 아니다(diagnose 의 mode가 choice이고 아직 고르지 않았을 때만).")
+    cands = [{k: c[k] for k in ("item", "area", "score", "label")} for c in plan["candidates"]]
+    return ({"shown": [c["item"] for c in cands], "note": "학생이 고르면 [선택] 메시지가 온다"},
+            {"phase": "choosing", "ui": {"mode": "choose_items", "candidates": cands}}, False)
+
+
+def t_call_expression_teacher(args, state, rt):
+    l, e = _check_lesson(state, args.get("lesson_id"), "expression")
+    if e:
+        return _err(e)
+    ev = state["eval_json"]
+    return ({"lesson_id": l["lesson_id"], "items": l["items"], "teacher": "표현 스승",
+             "material": [evaljson.item_brief(ev, it) for it in l["items"]],
+             "essay": evaljson.essay_text(ev),
+             "note": "이제부터 표현 스승이 학생에게 직접 말한다."},
+            {"persona": "expression", "active_lesson": l["lesson_id"], "plan": _set_status(state, l["lesson_id"], "active")}, False)
+
+
+def t_make_diagram_answer_key(args, state, rt):
+    if state.get("answer_key"):
+        return {"ok": True, "note": "이미 만든 정답지가 있다", "type_label": state["answer_key"]["type_label"]}, {}, False
+    ev = state["eval_json"]
+    topic, sents = evaljson.topic_text(ev), evaljson.sentences(ev)
+    fail = {"answer_key": None, "answer_key_failed": True}
+    try:
+        key, meta = rt.make_answer_key(topic, sents)
+    except diagram_key.DiagramKeyGenError as e:
+        return ({"ok": False, "error": f"도식 정답지를 만들지 못했다: {e}", "problems": e.problems[:5]},
+                dict(fail, answer_key_meta=_key_meta(e.meta)), False)
+    except Exception as e:  # noqa: BLE001 (네트워크 등)
+        return {"ok": False, "error": f"도식 정답지 생성 실패: {type(e).__name__}: {e}"}, fail, False
+    if key["type"] == dt.UNDECIDABLE:
+        return ({"ok": False, "error": "글의 짜임을 6유형 어디에도 놓을 수 없다(판정 불가)", "reason": key["type_reason"]},
+                dict(fail, answer_key_meta=_key_meta(meta)), False)
+    roles = {}
+    for n in key["nodes"]:
+        roles[n["role_label"]] = roles.get(n["role_label"], 0) + 1
+    return ({"ok": True, "type": key["type"], "type_label": key["type_label"], "type_reason": key["type_reason"],
+             "slots": roles, "missing": [n["role_label"] for n in key["nodes"] if n["missing"]], "tries": meta.get("tries")},
+            {"answer_key": key, "answer_key_meta": _key_meta(meta)}, False)
+
+
+def _key_meta(meta):
+    return {k: meta.get(k) for k in ("backend", "model", "prompt_version", "tries", "notes", "latency_ms", "calls") if k in (meta or {})}
+
+
+def t_call_structure_teacher(args, state, rt):
+    l, e = _check_lesson(state, args.get("lesson_id"), "structure")
+    if e:
+        return _err(e)
+    key = state.get("answer_key")
+    if not key:
+        return _err("도식 정답지가 없다. make_diagram_answer_key 를 먼저 부른다.")
+    try:
+        sess = st_teacher.start_lesson(key, seed=rt.params["모델"]["생성"].get("seed"))
+    except dt.AnswerKeyError as ex:
+        return {"ok": False, "error": f"구성 스승이 정답지를 받지 않았다: {ex}"}, {"answer_key": None, "answer_key_failed": True}, False
+    gid = "g_" + uuid.uuid4().hex[:8]
+    rt.lessons[gid] = {"session": sess, "session_id": state["session_id"], "lesson_id": l["lesson_id"], "ended": False}
+    return ({"started": True, "structure_lesson_id": gid, "type_label": key["type_label"],
+             "note": "학생이 앱에서 도식 수업을 한다. 끝나면 [알림]이 온다."},
+            {"persona": "structure", "phase": "structure_lesson", "active_lesson": l["lesson_id"],
+             "plan": _set_status(state, l["lesson_id"], "active"), "structure_result": None,
+             "ui": {"mode": "structure_lesson", "lesson_id": gid, "view": sess.view()}}, True)
+
+
+def t_call_manuscript_teacher(args, state, rt):
+    l, e = _check_lesson(state, args.get("lesson_id"), "manuscript")
+    if e:
+        return _err(e)
+    # 원고지 스승은 팀원이 구현 중이다. 연결되면 여기서 수업을 시작하고 call_structure_teacher 처럼 앱으로 넘긴다.
+    return {"available": False, "message": "원고지 스승은 아직 준비 중이다. teach_content 로 훈장님이 직접 가르친다."}, {"manuscript_unavailable": True}, False
+
+
+def t_teach_content(args, state, rt):
+    lid = args.get("lesson_id")
+    l0 = _lesson(state, lid)
+    fallback = bool(l0 and ((l0["teacher"] == "structure" and state.get("answer_key_failed"))
+                            or (l0["teacher"] == "manuscript" and state.get("manuscript_unavailable"))))
+    l, e = _check_lesson(state, lid, "hunjang", fallback_ok=fallback)
+    if e:
+        return _err(e)
+    ev = state["eval_json"]
+    mats = []
+    for it in l["items"]:
+        b = evaljson.item_brief(ev, it)
+        b["기준"] = rubric.RUBRIC_TEXT.get(it)
+        b["한줄평"] = evaljson.one_liners(ev).get(rubric.AREA_OF.get(it, ""), "")
+        mats.append(b)
+    return ({"lesson_id": l["lesson_id"], "items": l["items"], "material": mats, "fallback": fallback,
+             "sentences": [{"i": i, "text": t} for i, t in evaljson.sentences(ev)][:40]},
+            {"active_lesson": l["lesson_id"], "plan": _set_status(state, l["lesson_id"], "active")}, False)
+
+
+def t_complete_lesson(args, state, rt):
+    lid = args.get("lesson_id")
+    if not state.get("active_lesson"):
+        return _err(f"진행 중인 수업이 없다. 남은 수업: {_remaining(state.get('plan'))}")
+    if lid != state["active_lesson"]:
+        return _err(f"지금 진행 중인 수업은 {state['active_lesson']} 이다.")
+    l = _lesson(state, lid)
+    if l["teacher"] == "structure" and not state.get("answer_key_failed") and not state.get("structure_result"):
+        return _err("구성 스승 수업이 아직 끝나지 않았다.")
+    plan = _set_status(state, lid, "done")
+    done = list(state.get("done_lessons") or []) + [{"lesson_id": lid, "items": l["items"], "summary": args.get("summary", "")}]
+    rem = _remaining(plan)
+    return ({"completed": lid, "remaining": rem, "all_done": not rem},
+            {"plan": plan, "done_lessons": done, "active_lesson": None, "persona": "hunjang"}, False)
+
+
+def t_recommend_revision(args, state, rt):
+    plan = state.get("plan")
+    if not plan:
+        return _err("수업 계획이 없다. diagnose 를 먼저 부른다.")
+    if plan.get("needs_choice"):
+        return _err("학생이 아직 항목을 고르지 않았다. ask_student_choice 로 보여 주고, 고르면 diagnose(selected_items=...)를 부른다.")
+    if state.get("active_lesson"):
+        return _err(f"수업 {state['active_lesson']} 이(가) 진행 중이다.")
+    rem = _remaining(plan)
+    if rem:
+        return _err(f"아직 남은 수업이 있다: {rem}")
+    return ({"shown": True, "note": "학생 화면에 [글 고치기] [서당 나가기] 버튼이 떴다"},
+            {"phase": "revision_offered", "ui": {"mode": "revision_offer", "essay_text": evaljson.essay_text(state["eval_json"])}}, False)
+
+
+def t_report_reevaluation(args, state, rt):
+    new = state.get("reeval_json")
+    if not new:
+        return _err("재평가 결과가 없다(학생이 고친 글을 내지 않았다).")
+    before = {s["item"]: s for s in rubric.item_scores(state["eval_json"])}
+    after = {s["item"]: s for s in rubric.item_scores(new)}
+    rows = []
+    for name in rubric.ITEM_NAMES:
+        b, a = before.get(name, {}), after.get(name, {})
+        rows.append({"item": name, "before": b.get("label"), "after": a.get("label"),
+                     "change": (a.get("score") or 0) - (b.get("score") or 0) if b.get("measured") and a.get("measured") else None})
+    taught = {it for d in state.get("done_lessons") or [] for it in d["items"]}
+    return ({"items": rows, "taught_items": sorted(taught),
+             "improved": [r["item"] for r in rows if (r["change"] or 0) > 0],
+             "dropped": [r["item"] for r in rows if (r["change"] or 0) < 0],
+             "note": "결과만 알려 주고 마친다. 수업을 다시 열지 않는다."},
+            {"phase": "ended", "ui": {"mode": "reevaluated", "before": rubric.item_scores(state["eval_json"]),
+                                      "after": rubric.item_scores(new), "new_submission_id": state.get("reeval_submission_id")}}, False)
+
+
+def t_end_class(args, state, rt):
+    if state.get("phase") == "ended":
+        return _err("서당은 이미 끝났다.")
+    return {"ended": True}, {"phase": "ended", "ui": {"mode": "ended"}, "persona": "hunjang"}, False
+
+
+def t_spellcheck(args, state, rt):
+    text = args.get("text") or ""
+    if not text.strip():
+        return _err("text 가 비었다")
+    r = korean_tools.spellcheck(text, rt.params["도구"].get("맞춤법", "auto"))
+    r = dict(r, errors=r.get("errors", [])[:12])
+    return r, {}, False
+
+
+def t_dict_lookup(args, state, rt):
+    return korean_tools.dict_lookup(args.get("word", ""), 5, rt.params["도구"].get("사전", "auto")), {}, False
+
+
+HANDLERS = {name[2:]: fn for name, fn in globals().items() if name.startswith("t_")}
+assert set(HANDLERS) == set(SPECS), set(HANDLERS) ^ set(SPECS)
+
+
+def next_hint(state):
+    """도구 결과 끝에 붙이는 '다음 할 일' 한 줄. 작은 모델이 다음 도구를 고르기 쉽게 돕는 안내일 뿐, 실제 선택은 모델이 한다."""
+    phase, plan, active = state.get("phase"), state.get("plan"), state.get("active_lesson")
+    if phase == "ended":
+        return "서당이 끝났다. 짧게 작별 인사만 한다."
+    if phase == "structure_lesson":
+        return "학생이 구성 스승과 도식 수업을 한다. 짧게 안내만 하고 기다린다."
+    if phase == "revision_offered":
+        return "학생이 글을 고치거나 서당을 나가기를 기다린다. 나가겠다고 하면 end_class."
+    if not plan:
+        return "diagnose 를 부른다."
+    if plan["mode"] == "perfect":
+        return "모두 최상이다. 한두 문장으로 칭찬하고 end_class 를 부른다."
+    if plan["mode"] == "required" and not plan.get("announced"):
+        return "부족한 항목과 수업 순서를 학생에게 두세 문장으로 알리고 announce_plan 을 부른다. 그 뒤 학생의 대답을 기다린다."
+    if phase == "ready":
+        return "학생의 대답을 기다린다."
+    if plan.get("needs_choice"):
+        return "ask_student_choice 로 고를 항목을 보여 준다(이미 보여 줬으면 학생의 [선택]을 기다린다)."
+    if active:
+        l = _lesson(state, active)
+        if state.get("persona") == "expression":
+            return f"표현 스승으로서 {l['items'][0]}을(를) 가르친다. 학생이 고쳐 쓰고 확인이 끝나면 complete_lesson(lesson_id='{active}')."
+        if l["teacher"] == "structure" and state.get("structure_result"):
+            return f"구성 스승 수업 결과를 한두 문장으로 짚고 complete_lesson(lesson_id='{active}')."
+        return f"{active} 수업 중이다. 근거를 짚어 설명하고 질문 하나를 한 뒤, 학생이 답하면 complete_lesson(lesson_id='{active}')."
+    rem = [l for l in plan["lessons"] if l.get("status") != "done"]
+    if not rem:
+        return "모든 수업이 끝났다. recommend_revision 을 부른다."
+    l = rem[0]
+    if l["teacher"] == "structure" and not state.get("answer_key") and not state.get("answer_key_failed"):
+        return f"다음 수업 {l['lesson_id']}(구성): make_diagram_answer_key 를 부른다."
+    tool = {"expression": "call_expression_teacher", "structure": "call_structure_teacher",
+            "manuscript": "call_manuscript_teacher", "hunjang": "teach_content"}[l["teacher"]]
+    if (l["teacher"] == "structure" and state.get("answer_key_failed")) or (l["teacher"] == "manuscript" and state.get("manuscript_unavailable")):
+        tool = "teach_content"
+    return f"다음 수업 {l['lesson_id']}({', '.join(l['items'])}): {tool}(lesson_id='{l['lesson_id']}')."
+
+
+def run_tool(name, args, state, rt):
+    persona = state.get("persona", "hunjang")
+    if name not in HANDLERS:
+        return _err(f"없는 도구: {name}")
+    if name not in PERSONA_TOOLS.get(persona, []):
+        return _err(f"{rubric.TEACHER_NAME.get(persona, persona)}은(는) {name} 도구를 쓸 수 없다.")
+    if not isinstance(args, dict):
+        return _err("arguments 가 객체가 아니다")
+    try:
+        return HANDLERS[name](args, state, rt)
+    except Exception as e:  # noqa: BLE001
+        return _err(f"도구 실행 오류: {type(e).__name__}: {e}")

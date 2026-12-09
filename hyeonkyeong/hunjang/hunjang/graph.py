@@ -1,0 +1,150 @@
+"""LangGraph: 에이전트(모델) ⇄ 도구 고리. 흐름을 코드로 고정하지 않고, 매 걸음 모델이 다음 도구를 고른다.
+
+   START → agent ─(도구 호출 있음)→ tools ─(앱으로 넘김 아님)→ agent …
+              └─(도구 호출 없음)→ END        └─(앱으로 넘김: 구성 스승 도식 수업)→ END
+한 턴 = 학생(또는 앱 알림) 메시지 하나 → 훈장님/스승의 말 여러 개.
+"""
+import json
+import operator
+from datetime import datetime, timezone, timedelta
+from typing import Annotated, Any, Optional, TypedDict
+
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, START, StateGraph
+
+from . import config, evaljson, rubric
+from .tools import next_hint, run_tool, tool_specs
+
+KST = timezone(timedelta(hours=9))
+
+
+class State(TypedDict, total=False):
+    messages: Annotated[list, operator.add]   # 내부 대화 기록(speaker 포함)
+    session_id: str
+    persona: str              # hunjang | expression | structure | manuscript
+    phase: str                # ready | lesson | choosing | structure_lesson | revision_offered | ended
+    plan: Optional[dict]
+    active_lesson: Optional[str]
+    done_lessons: list
+    ui: dict
+    eval_json: dict
+    reeval_json: Optional[dict]
+    reeval_submission_id: Optional[str]
+    answer_key: Optional[dict]
+    answer_key_meta: Optional[dict]
+    answer_key_failed: bool
+    manuscript_unavailable: bool
+    structure_result: Optional[dict]
+    steps: int                # 이번 턴에 모델을 부른 횟수
+    yielded: bool
+    trace: Annotated[list, operator.add]      # 골든셋 검사·학습 데이터용 기록(도구 호출, 오류, 지연)
+
+
+def now():
+    return datetime.now(KST).isoformat(timespec="seconds")
+
+
+def system_prompt(persona, state, params):
+    v = params["프롬프트"]["버전"]
+    name = "expression" if persona == "expression" else "hunjang"
+    base = config.load_prompt(name, v)
+    ev = state["eval_json"]
+    scores = ", ".join(f"{s['item']}={s['label']}" for s in rubric.item_scores(ev) if s["measured"])
+    ctx = [f"\n[오늘 학생의 글]\n논제: {evaljson.topic_text(ev)[:400]}",
+           "문장:\n" + "\n".join(f"{i}. {t}" for i, t in evaljson.sentences(ev)[:40]),
+           f"\n[평가 요약] {scores}",
+           f"[지금 상태] phase={state.get('phase')}, 진행 중 수업={state.get('active_lesson')}"]
+    plan = state.get("plan")
+    if plan and plan.get("lessons"):
+        ctx.append("[수업 계획] " + "; ".join(f"{l['lesson_id']}:{l['teacher']}:{'/'.join(l['items'])}:{l.get('status')}" for l in plan["lessons"]))
+    return base + "\n".join(ctx)
+
+
+def model_messages(state, params):
+    persona = state.get("persona", "hunjang")
+    msgs = [{"role": "system", "content": system_prompt(persona, state, params)}]
+    answered = {m["tool_call_id"] for m in state["messages"] if m["role"] == "tool"}
+    for m in state["messages"]:
+        if m["role"] == "assistant":
+            calls = [c for c in m.get("tool_calls") or [] if c["id"] in answered]   # 걸음 한도로 실행 못 한 호출은 뺀다
+            if not calls and not (m.get("content") or "").strip():
+                continue
+            msgs.append({"role": "assistant", "content": m.get("content") or "", "tool_calls": calls})
+        elif m["role"] == "tool":
+            msgs.append({"role": "tool", "content": m["content"], "tool_call_id": m["tool_call_id"], "name": m["name"]})
+        elif m["role"] == "user":
+            msgs.append({"role": "user", "content": m["content"]})
+        # role=event(앱 화면용 말풍선: 구성 스승 마무리 멘트 등)는 모델에 보내지 않는다
+    return msgs
+
+
+def build_graph(rt, checkpointer=None):
+    params = rt.params
+    max_steps = params["모델"].get("최대_도구_걸음", 12)
+
+    def agent(state: State):
+        persona = state.get("persona", "hunjang")
+        speak_as = persona if persona in ("hunjang", "expression") else "hunjang"
+        st = dict(state, persona=speak_as)
+        tools = tool_specs(speak_as)
+        out = rt.llm.chat(model_messages(st, params), tools, persona=speak_as, history=state["messages"])
+        n = len(state["messages"])
+        msg = {"id": f"m_{n + 1:04d}", "role": "assistant", "speaker": speak_as, "content": (out.get("content") or "").strip(),
+               "tool_calls": out.get("tool_calls") or [], "ts": now(),
+               "_snap": {"phase": state.get("phase"), "active_lesson": state.get("active_lesson"), "plan": state.get("plan")}}
+        tr = {"kind": "llm", "persona": speak_as, "latency_ms": rt.llm.last_latency_ms,
+              "tool_calls": [c["name"] for c in msg["tool_calls"]]}
+        return {"messages": [msg], "steps": state.get("steps", 0) + 1, "persona": speak_as, "trace": [tr]}
+
+    def tools(state: State):
+        last = state["messages"][-1]
+        cur = dict(state)
+        new_msgs, traces, yielded = [], [], False
+        n = len(state["messages"])
+        updates = {}
+        for c in last.get("tool_calls") or []:
+            res, upd, y = run_tool(c["name"], c.get("arguments") or {}, cur, rt)
+            cur.update(upd)
+            updates.update(upd)
+            yielded = yielded or y
+            if isinstance(res, dict) and name_ok(c["name"]):
+                res = dict(res, next=next_hint(cur))
+            n += 1
+            new_msgs.append({"id": f"m_{n:04d}", "role": "tool", "name": c["name"], "tool_call_id": c["id"],
+                             "content": json.dumps(res, ensure_ascii=False, default=str), "ts": now()})
+            traces.append({"kind": "tool", "name": c["name"], "args": c.get("arguments"), "persona": state.get("persona"),
+                           "error": res.get("error") if isinstance(res, dict) else None})
+            if y:
+                break
+        return dict(updates, messages=new_msgs, trace=traces, yielded=yielded)
+
+    def name_ok(name):
+        return name not in ("spellcheck", "dict_lookup")   # 검사 도구 결과에는 '다음 할 일'을 붙이지 않는다
+
+    def after_agent(state: State):
+        last = state["messages"][-1]
+        if not last.get("tool_calls") or state.get("steps", 0) >= max_steps:
+            return END
+        # 같은 도구를 같은 인자로 이번 턴에 3번째 부르면(모델이 맴돔) 턴을 끝낸다
+        turn = []
+        for m in reversed(state["messages"]):
+            if m["role"] == "user":
+                break
+            if m["role"] == "assistant":
+                turn += [json.dumps([c["name"], c.get("arguments")], ensure_ascii=False, sort_keys=True) for c in m.get("tool_calls") or []]
+        if any(turn.count(x) >= 3 for x in set(turn)):
+            return END
+        return "tools"
+
+    def after_tools(state: State):
+        if state.get("yielded"):
+            return END
+        return "agent"
+
+    g = StateGraph(State)
+    g.add_node("agent", agent)
+    g.add_node("tools", tools)
+    g.add_edge(START, "agent")
+    g.add_conditional_edges("agent", after_agent, ["tools", END])
+    g.add_conditional_edges("tools", after_tools, ["agent", END])
+    return g.compile(checkpointer=checkpointer or InMemorySaver())
