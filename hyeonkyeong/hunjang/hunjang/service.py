@@ -1,13 +1,17 @@
 """서당 세션 관리: 앱 요청 → 그래프 한 턴 → 앱 응답(TurnResponse). API(api/app.py)와 골든셋 검사가 같이 쓴다."""
+import logging
+import os
 import threading
 import uuid
 from pathlib import Path
 
-from . import config, diagram_key, evaljson, mock_evaluator, rubric
+from . import config, diagram_key, evaljson, llm_evaluator, mock_evaluator, rubric
 from . import structure_teacher as st_teacher
 from .graph import build_graph, now
 from .history import History
 from .llm import make_llm
+
+log = logging.getLogger("hunjang")
 
 
 class ServiceError(Exception):
@@ -48,11 +52,23 @@ class Runtime:
                 "prompt_hash": config.file_hash(config.PROMPTS / f"diagram_key_{c['프롬프트']}.txt")}
 
     # ---------- 답안 ----------
+    def _evaluate(self, topic, text):
+        """평가 JSON이 없을 때 서버가 만든다. params 평가.backend 또는 환경 변수 HUNJANG_EVALUATOR: mock | llm.
+        llm 이 실패하면(Ollama 꺼짐 등) 목업으로 대신하고 evaluator 에 "mock(llm 실패)"를 적는다."""
+        backend = os.environ.get("HUNJANG_EVALUATOR") or (self.params.get("평가") or {}).get("backend", "mock")
+        tid = topic.get("id") or "T-mock"
+        if backend == "llm":
+            try:
+                return llm_evaluator.evaluate(topic.get("text", ""), text, tid, self.params), "llm"
+            except Exception as e:  # noqa: BLE001  평가가 안 돼도 앱 흐름은 이어지게 한다
+                log.error("평가 LLM 실패, 목업으로 대신: %s", e)
+                return mock_evaluator.evaluate(topic.get("text", ""), text, tid), "mock(llm 실패)"
+        return mock_evaluator.evaluate(topic.get("text", ""), text, tid), "mock"
+
     def submit(self, student_id, source, input_method, topic, text, eval_json=None, parent_id=None):
         evaluator = "given"
         if eval_json is None:
-            eval_json = mock_evaluator.evaluate(topic.get("text", ""), text, topic.get("id") or "T-mock")
-            evaluator = "mock"
+            eval_json, evaluator = self._evaluate(topic, text)
         probs = evaljson.validate(eval_json)
         if probs:
             raise ServiceError(422, "평가 JSON 형식 오류: " + "; ".join(probs[:5]))

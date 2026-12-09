@@ -1,0 +1,160 @@
+"""평가 LLM 평가기: 파인튜닝한 A.X 4.0 Light(Ollama)로 평가 JSON을 만든다. 형식은 hyeonkyeong/평가JSON예시.json.
+
+항목별로 어디서 점수가 나오나(근거: eval_llm/README.md '항목별로 어떻게 쓰나')
+  - 평가 LLM: 단어 사용 · 문장 표현 · 문단 내 구조 · 글 구조의 완결성 · 구조의 일관성 · 주제의 명료성 · 설명의 구체성 · 프롬프트 독해력
+  - 맞춤법 API(바른): 문법의 정확성   (교사 라벨이 띄어쓰기 등에서 틀려서 LLM 판정은 쓰지 않는다)
+  - 코드: 분량의 적절성(제시 분량 ±), 사고의 창의성(다른 항목 점수로 계산, creativity_by_rule)
+
+평가 LLM 호출은 eval_llm/pipeline/app_eval.py 를 다른 프로세스로 돌려 받는다(프롬프트·분리기 모듈 이름이 서버와 섞이지 않게).
+LLM이 안 되면(Ollama 꺼짐 등) 예외를 던진다. 목업으로 바꿀지는 부르는 쪽(service)이 정한다.
+"""
+import json
+import re
+import subprocess
+import sys
+import urllib.request
+from fractions import Fraction as F
+
+from . import config, korean_tools
+from .rubric import ITEMS
+
+PIPELINE_DIR = config.REPO / "eval_llm" / "pipeline"
+CACHE_DIR = config.ROOT / "data" / "평가" / "eval_llm_cache"      # data/평가/ 는 .gitignore
+SCORE_NAMES = {n for n, _ in ITEMS}
+STRUCTURE = ("글 구조의 완결성", "문단 내 구조의 적절성", "구조의 일관성")
+
+
+class LLMEvalError(RuntimeError):
+    pass
+
+
+def settings(params):
+    s = dict((params or {}).get("평가") or {})
+    s.setdefault("model", "ax4light-ft-main150:q4_k_m")
+    s.setdefault("python", None)
+    s.setdefault("timeout_sec", 1800)
+    return s
+
+
+def check_ollama(model, url="http://127.0.0.1:11434"):
+    """Ollama가 켜져 있고 모델이 올라와 있는지 본다. 아니면 LLMEvalError.
+    (평가 코드는 호출 오류를 '판정 실패'로 삼켜서, 미리 보지 않으면 전 항목이 조용히 실패한다)"""
+    try:
+        with urllib.request.urlopen(url + "/api/tags", timeout=5) as r:
+            names = {m.get("name") for m in json.loads(r.read()).get("models", [])}
+    except Exception as e:  # noqa: BLE001
+        raise LLMEvalError(f"Ollama에 연결할 수 없음({url}): {type(e).__name__}") from e
+    if model not in names:
+        raise LLMEvalError(f"Ollama에 모델 '{model}' 이 없음. eval_llm/README.md 대로 만들어 올려야 함")
+
+
+def run_pipeline(task, text, model, python=None, timeout=1800):
+    """app_eval.py 를 돌려 평가 LLM 결과를 받는다. 실패하면 LLMEvalError."""
+    check_ollama(model)
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    req = json.dumps({"task": task, "text": text, "model": model, "cache_dir": str(CACHE_DIR)}, ensure_ascii=False)
+    try:
+        p = subprocess.run([python or sys.executable, "-X", "utf8", str(PIPELINE_DIR / "app_eval.py")], input=req.encode("utf8"),
+                           capture_output=True, timeout=timeout, cwd=str(PIPELINE_DIR))
+    except subprocess.TimeoutExpired as e:
+        raise LLMEvalError(f"평가 LLM 시간 초과({timeout}초)") from e
+    if p.returncode != 0:
+        raise LLMEvalError("평가 LLM 실행 실패: " + p.stderr.decode("utf8", "replace")[-400:])
+    try:
+        return json.loads(p.stdout.decode("utf8"))
+    except ValueError as e:
+        raise LLMEvalError("평가 LLM 출력을 읽을 수 없음: " + p.stdout.decode("utf8", "replace")[:200]) from e
+
+
+def grammar_score(err, total):
+    """eval_llm/pipeline pipeline_v7.grammar_score 와 같은 구간(오류 문장 비율)."""
+    if total <= 0:
+        return None
+    e = F(err, total)
+    return 3 if e == 0 else 2 if e < F(1, 10) else 1 if e <= F(3, 10) else 0
+
+
+def volume_item(text, topic_text):
+    m = re.search(r"(\d{3,4})\s*자", topic_text or "")
+    target = int(m.group(1)) if m else 800
+    chars = len(text)
+    diff = (chars - target) / target
+    sc = 3 if abs(diff) <= 0.1 else 2 if abs(diff) <= 0.2 else 1 if abs(diff) <= 0.3 else 0
+    return {"이름": "분량의 적절성", "영역": "구성", "score": sc, "measured": True, "구간상태": "임시", "근거": [],
+            "글자수": chars, "제시분량": target, "차이": round(diff, 2)}
+
+
+def creativity_by_rule(scores):
+    """사고의 창의성: 다른 항목 점수로 계산(사용자 확정 3차안). 분량·미평가(None) 항목은 계산에서 뺀다.
+      구성 3항목(글 구조의 완결성·문단 내 구조·구조의 일관성)이 모두 3점이고 표현·내용(창의성 제외) 항목도 모두 3점 → 3점
+      그렇지 않으면 구성 3항목 평균 m: m ≥ 1.5 → 2점, 1.0 ≤ m < 1.5 → 1점, m < 1.0 → 0점
+    구성 3항목이 모두 미평가이면 None."""
+    org = [scores.get(n) for n in STRUCTURE if scores.get(n) is not None]
+    if not org:
+        return None
+    others = [s for n, s in scores.items() if n not in STRUCTURE and n not in ("분량의 적절성", "사고의 창의성") and s is not None]
+    if all(s == 3 for s in org) and all(s == 3 for s in others):
+        return 3
+    m = sum(org) / len(org)
+    return 2 if m >= 1.5 else 1 if m >= 1.0 else 0
+
+
+def grammar_item(text):
+    sc = korean_tools.spellcheck(text, "auto")
+    if not sc.get("ok"):
+        return {"이름": "문법의 정확성", "영역": "표현", "score": None, "measured": False, "구간상태": "임시",
+                "사유": "맞춤법 검사 실패: " + "; ".join(sc.get("notes", [])), "근거": []}
+    total = max(1, sc.get("total_sentences") or 1)
+    err = sc.get("error_sentences", 0)
+    src = "바른AI" if sc.get("backend") == "bareun" else "목업"
+    return {"이름": "문법의 정확성", "영역": "표현", "유형": "A", "score": grammar_score(err, total), "measured": True,
+            "ratio": round(err / total, 4), "구간상태": "임시", "맞춤법": sc.get("backend"),
+            "근거": [{"문장": e["sentence"] + 1, "인용": e["origin"], "판정": "오류", "이유": e["이유"], "출처": src, "범주": e.get("category"),
+                    "규정": e["규정"]} for e in sc["errors"][:5]]}
+
+
+def assemble(topic_text, text, topic_id, result, grammar, model):
+    """app_eval 결과 + 맞춤법 + 코드 규칙 → 평가 JSON."""
+    llm_items = result["항목"]
+    by = {"문법의 정확성": grammar, "분량의 적절성": volume_item(text, topic_text)}
+    for name, area in ITEMS:
+        if name in by or name == "사고의 창의성":
+            continue
+        it = dict(llm_items.get(name) or {})
+        it.setdefault("이름", name)
+        it["영역"] = area
+        it.setdefault("구간상태", "임시")
+        if it.get("score") is None:
+            it["score"], it["measured"] = None, False
+        else:
+            it["measured"] = True
+        it.pop("초", None)
+        by[name] = it
+    sc = creativity_by_rule({n: v.get("score") for n, v in by.items()})
+    by["사고의 창의성"] = {"이름": "사고의 창의성", "영역": "내용", "유형": "코드", "score": sc, "measured": sc is not None,
+                       "구간상태": "임시", "근거": [], "사유": "다른 항목 점수로 계산(구성 3항목 평균·전 항목 만점 여부)"}
+    items = [by[n] for n, _ in ITEMS]
+    areas = {}
+    for it in items:
+        if it.get("measured") and it["score"] is not None:
+            areas.setdefault(it["영역"], []).append(it["score"])
+    sents = result["문장"]
+    return {
+        "schema_version": "0.1",
+        "논제": {"id": topic_id, "text": topic_text},
+        "답안": {"text": text, "글자수": len(text), "문장": [{"i": i, "text": s} for i, s in enumerate(sents, 1)]},
+        "측정조건": {"모델": model, "프롬프트": result.get("프롬프트버전"), "평가기": "llm", "맞춤법": grammar.get("맞춤법"),
+                 "문장분리": "tools/split_sentences.py", "LLM호출": result.get("호출"), "LLM초": result.get("초")},
+        "항목": items,
+        "영역": {a: {"평균": round(sum(v) / len(v), 2)} for a, v in areas.items()},
+        "한줄평": {"전반": "평가 LLM(파인튜닝한 A.X 4.0 Light)이 항목별로 매긴 점수입니다."},
+    }
+
+
+def evaluate(topic_text, text, topic_id="T-llm", params=None):
+    st = settings(params)
+    result = run_pipeline(topic_text, text, st["model"], st["python"], st["timeout_sec"])
+    judged = [v for v in result["항목"].values() if v.get("score") is not None]
+    if not judged:
+        raise LLMEvalError("평가 LLM이 어떤 항목도 판정하지 못함(모델 응답 오류)")
+    return assemble(topic_text, text, topic_id, result, grammar_item(text), st["model"])

@@ -14,7 +14,7 @@ React + TypeScript(Vite) 화면을 Capacitor로 감싼 안드로이드 앱입니
 | 기능 | 지금 | 붙이는 곳 |
 |---|---|---|
 | 훈장님 에이전트·재평가·답안 이력 | **훈장님 서버 API v1**(`hyeonkyeong/hunjang/API.md`) 호출. 설정에서 "휴대폰 목업"을 고르면 서버 없이 대본으로 동작 | `src/api/http.ts` |
-| 평가 LLM | 서버 목업 평가기 / 휴대폰 목업(`평가JSON예시.json` 기반) | 서버 `POST /submissions`의 `eval_json` |
+| 평가 LLM | 서버 목업 평가기(기본) 또는 **파인튜닝한 평가 LLM**(서버를 `HUNJANG_EVALUATOR=llm`으로 켬, `eval_llm/README.md`) / 휴대폰 목업(`평가JSON예시.json` 기반) | 서버 `POST /submissions` (제출·재평가는 제한 시간 30분) |
 | 구성 스승 도식 수업 | 서버 `/lessons` (휴대폰 목업은 노트북 규칙을 TS로 옮긴 `src/api/local/diagram.ts`) | - |
 | 문제생성 LLM·메모봇·OCR·상위 % | 교체 가능한 목업 | `src/api/services.ts` 함수 안만 바꾸면 됨 |
 | 과거시험 논제 | 목업 1개 | `src/data/sample.ts`의 `WEEKLY_CHAEKMUN`(책문 72종) |

@@ -8,6 +8,8 @@ export class ApiError extends Error {
   constructor(status: number, message: string) { super(message); this.status = status; }
 }
 
+const EVAL_TIMEOUT_MS = 30 * 60 * 1000;
+
 async function call<T>(method: string, path: string, body?: unknown, timeoutMs = 120000): Promise<T> {
   const base = getConfig().serverUrl.replace(/\/+$/, '');
   const ctrl = new AbortController();
@@ -31,7 +33,8 @@ async function call<T>(method: string, path: string, body?: unknown, timeoutMs =
 
 export const httpBackend: Backend = {
   async health() { try { return !!(await call<{ ok: boolean }>('GET', '/health', undefined, 5000)).ok; } catch { return false; } },
-  submit: req => call('POST', '/submissions', req),
+  // 평가 LLM이 글 한 편을 평가하는 데 몇 분 걸릴 수 있어 제출·재평가는 제한 시간을 길게 둔다
+  submit: req => call('POST', '/submissions', req, EVAL_TIMEOUT_MS),
   async listSubmissions(sid) { return (await call<{ submissions: SubmissionSummary[] }>('GET', `/students/${encodeURIComponent(sid)}/submissions`)).submissions; },
   async getSubmission(id) {
     const d = await call<Record<string, unknown>>('GET', `/submissions/${id}`);
@@ -42,7 +45,7 @@ export const httpBackend: Backend = {
   startSession: submissionId => call('POST', '/seodang/sessions', { submission_id: submissionId }),
   getSession: id => call('GET', `/seodang/sessions/${id}`),
   sendMessage: (id, text, selected) => call('POST', `/seodang/sessions/${id}/messages`, selected ? { text, selected_items: selected } : { text }),
-  revision: (id, text) => call('POST', `/seodang/sessions/${id}/revision`, { text, eval_json: null }),
+  revision: (id, text) => call('POST', `/seodang/sessions/${id}/revision`, { text, eval_json: null }, EVAL_TIMEOUT_MS),
   leave: id => call('POST', `/seodang/sessions/${id}/leave`, {}),
   getLesson: id => call('GET', `/lessons/${id}`),
   lessonAction: (id, op) => call('POST', `/lessons/${id}/actions`, { op: op.op, args: op.args ?? {} }),

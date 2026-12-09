@@ -1,0 +1,82 @@
+"""평가 LLM 평가기: 평가 JSON 조립·창의성 코드 규칙·실패 시 목업 대체. 실제 LLM(Ollama)은 부르지 않는다."""
+import pytest
+
+from hunjang import config, evaljson, llm_evaluator as L
+from hunjang.rubric import ITEMS
+from hunjang.service import Runtime
+
+TOPIC = "인공지능 시대에 필요한 능력에 대한 자신의 견해를 서술하시오. (800자 내외)"
+TEXT = "인공지능이 발전하고 있다. 그래서 판단력이 중요하다. 따라서 우리는 판단력을 길러야 한다."
+
+
+def fake_result(scores):
+    names = ["단어 사용의 적절성", "문장 표현의 적절성", "문단 내 구조의 적절성", "글 구조의 완결성", "구조의 일관성",
+             "주제의 명료성", "설명의 구체성", "프롬프트 독해력"]
+    items = {n: {"이름": n, "score": scores.get(n, 3), "measured": scores.get(n, 3) is not None, "근거": [], "초": 1.0} for n in names}
+    items["문법의 정확성"] = {"이름": "문법의 정확성", "score": None, "measured": False, "사유": "앱 서버가 따로 계산"}
+    items["사고의 창의성"] = {"이름": "사고의 창의성", "score": None, "measured": False, "사유": "앱 서버가 따로 계산"}
+    return {"항목": items, "문장": ["인공지능이 발전하고 있다.", "그래서 판단력이 중요하다.", "따라서 우리는 판단력을 길러야 한다."],
+            "문단수": 1, "프롬프트버전": "pipeline_v7@test", "호출": 24, "캐시": 0, "초": 5.0}
+
+
+@pytest.fixture
+def patched(monkeypatch):
+    monkeypatch.setattr(L.korean_tools, "spellcheck", lambda text, mode="auto": {
+        "ok": True, "errors": [], "error_sentences": 0, "total_sentences": 3, "backend": "mock"})
+    return monkeypatch
+
+
+def test_assemble_passes_validation_and_rubric_order(patched):
+    ev = L.assemble(TOPIC, TEXT, "T1", fake_result({}), L.grammar_item(TEXT), "m")
+    assert evaljson.validate(ev) == []
+    assert [i["이름"] for i in ev["항목"]] == [n for n, _ in ITEMS]
+    assert ev["측정조건"]["평가기"] == "llm"
+    assert [s["i"] for s in ev["답안"]["문장"]] == [1, 2, 3]
+
+
+def test_failed_item_is_unmeasured_not_zero(patched):
+    ev = L.assemble(TOPIC, TEXT, "T1", fake_result({"주제의 명료성": None}), L.grammar_item(TEXT), "m")
+    it = evaljson.item(ev, "주제의 명료성")
+    assert it["score"] is None and it["measured"] is False
+    assert evaljson.validate(ev) == []
+
+
+@pytest.mark.parametrize("scores,expect", [
+    ({"글 구조의 완결성": 3, "문단 내 구조의 적절성": 3, "구조의 일관성": 3, "단어": 3}, 3),       # 전 항목 만점
+    ({"글 구조의 완결성": 3, "문단 내 구조의 적절성": 3, "구조의 일관성": 3, "단어": 2}, 2),       # 구성 만점이어도 다른 항목이 만점 아님
+    ({"글 구조의 완결성": 2, "문단 내 구조의 적절성": 1, "구조의 일관성": 2}, 2),                   # m=1.67
+    ({"글 구조의 완결성": 1, "문단 내 구조의 적절성": 1, "구조의 일관성": 2}, 1),                   # m=1.33
+    ({"글 구조의 완결성": 1, "문단 내 구조의 적절성": 0, "구조의 일관성": 1}, 0),                   # m=0.67
+    ({"글 구조의 완결성": 2, "문단 내 구조의 적절성": None, "구조의 일관성": 1}, 2),                # 미평가는 뺀다(m=1.5)
+    ({"글 구조의 완결성": None, "문단 내 구조의 적절성": None, "구조의 일관성": None}, None),
+    ({"글 구조의 완결성": 3, "분량의 적절성": 0, "문단 내 구조의 적절성": 3, "구조의 일관성": 3}, 3),  # 분량은 안 본다
+])
+def test_creativity_rule(scores, expect):
+    assert L.creativity_by_rule(scores) == expect
+
+
+def test_grammar_score_bands():
+    assert [L.grammar_score(e, 20) for e in (0, 1, 2, 6, 7)] == [3, 2, 1, 1, 0]
+
+
+def test_llm_backend_used_and_fallback_to_mock(monkeypatch):
+    rt = Runtime(config.load_params(overrides={"모델.backend": "mock"}), db_path=":memory:")
+    monkeypatch.setenv("HUNJANG_EVALUATOR", "llm")
+    monkeypatch.setattr(L.korean_tools, "spellcheck", lambda text, mode="auto": {
+        "ok": True, "errors": [], "error_sentences": 0, "total_sentences": 3, "backend": "mock"})
+    monkeypatch.setattr(L, "run_pipeline", lambda *a, **k: fake_result({}))
+    r = rt.submit("s1", "gwageo", "typed", {"id": "T1", "text": TOPIC}, TEXT)
+    assert r["evaluator"] == "llm"
+
+    def boom(*a, **k):
+        raise L.LLMEvalError("Ollama 꺼짐")
+    monkeypatch.setattr(L, "run_pipeline", boom)
+    r = rt.submit("s1", "gwageo", "typed", {"id": "T1", "text": TOPIC}, TEXT)
+    assert r["evaluator"] == "mock(llm 실패)"      # 평가가 안 돼도 앱 흐름은 이어진다
+    assert evaljson.validate(r["eval_json"]) == []
+
+
+def test_default_backend_is_mock(monkeypatch):
+    monkeypatch.delenv("HUNJANG_EVALUATOR", raising=False)
+    rt = Runtime(config.load_params(overrides={"모델.backend": "mock"}), db_path=":memory:")
+    assert rt.submit("s2", "gwageo", "typed", {"id": "T1", "text": TOPIC}, TEXT)["evaluator"] == "mock"

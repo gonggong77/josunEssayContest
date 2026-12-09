@@ -19,6 +19,12 @@
     seed: 7
   최대_도구_걸음: 12           # 한 턴에 에이전트가 도구를 부를 수 있는 최대 횟수(무한 반복 방지)
 
+평가:                         # 답안을 낼 때 eval_json 이 없으면 서버가 평가 JSON을 만든다
+  backend: mock               # mock(규칙 기반 목업) | llm(파인튜닝한 평가 LLM, Ollama). 환경 변수 HUNJANG_EVALUATOR가 우선
+  model: ax4light-ft-main150:q4_k_m   # Ollama 모델 이름 (eval_llm/README.md 로 만든다)
+  timeout_sec: 1800           # 글 한 편 평가 제한 시간(글 한 편에 약 1~5분, 장비에 따라)
+  python: null                # 평가 LLM 실행에 쓸 파이썬(null이면 서버와 같은 파이썬). kiwipiepy가 있어야 함
+
 프롬프트:
   버전: v2                    # prompts/hunjang_v1.txt, prompts/expression_v1.txt
 

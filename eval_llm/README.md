@@ -33,6 +33,7 @@
 eval_llm/
 ├─ adapter/            LoRA 어댑터 (adapter_model.safetensors 161MB, Git LFS)
 ├─ pipeline/           평가 프롬프트·점수 코드 (모델이 이 프롬프트로 학습됨 → 글자 그대로 써야 함)
+│  ├─ app_eval.py      훈장님 서버가 부르는 실행기(JSON 입력 → 평가 결과)
 │  ├─ eval_test/       pipeline_v7.py(프롬프트·검사·점수), run_v7.py(시험 실행), metrics_v4.py(지표)
 │  └─ tools/           structure_judge.py(3-5), split_sentences.py(문장 분리), mattr.py
 ├─ scripts/            학습·병합 코드, Ollama Modelfile, 학습/검증 분할 코드
@@ -59,7 +60,19 @@ ollama create ax4light-ft-main150:q4_k_m -f Modelfile
 - Ollama 옵션: `format: json`, `num_ctx: 8192`, `num_predict: 2500`. 나머지 호출 규칙(온도, 판정 횟수, 검사)은 `pipeline_v7.py`의 `LLM` 클래스 그대로.
 - 프롬프트 버전은 `pipeline_v7@b8e7325c7295+split@527c1c0512ef`다(문장 분리기까지 포함한 해시). 프롬프트나 문장 분리기를 바꾸면 이 모델의 점수를 믿을 수 없다.
 
-**3. 이 모델이 학습하지 않은 것**
+**3. 훈장님 서버에서 켜기** (연결 코드: `hyeonkyeong/hunjang/hunjang/llm_evaluator.py`)
+```bash
+ollama list                                   # ax4light-ft-main150:q4_k_m 이 보여야 함
+cd hyeonkyeong/hunjang
+HUNJANG_EVALUATOR=llm uvicorn api.app:app --host 0.0.0.0 --port 8000    # 또는 params.yaml 의 평가.backend: llm
+```
+- 앱이 답안을 내면(`POST /submissions`, `eval_json: null`) 서버가 평가 LLM으로 평가 JSON을 만든다. 응답의 `evaluator`가 `llm`이면 평가 LLM, `mock`이면 규칙 기반 목업이다.
+- Ollama가 꺼져 있거나 모델이 없으면 `mock(llm 실패)`로 목업이 대신하고 서버 로그에 이유가 남는다.
+- 글 한 편에 이 PC(RTX 4060 8GB)에서 약 3분, 서버(RTX 4090)에서 약 1분이 걸린다. 앱의 제출 제한 시간은 30분으로 늘려 두었다.
+- 항목별 점수 출처: 평가 LLM 8개, 맞춤법 API(바른) 1개(문법), 코드 2개(분량, 사고의 창의성).
+- 같은 글을 시험 때(서버 RTX 4090)와 이 PC(RTX 4060)에서 돌리면 8개 항목 중 7개가 같은 점수였다(1편으로 확인). 장비가 달라 숫자 계산이 조금 달라서 한두 항목이 다를 수 있다.
+
+**4. 이 모델이 학습하지 않은 것**
 - 문법(맞춤법): 바른 API를 쓴다.
 - 구조 다양성(3-3, 문장 표현의 한 부분), 창의성(3-10): 학습 대상이 아니다. 프롬프팅 결과 그대로이며 점수가 거의 한 가지로 나온다.
 

@@ -6,7 +6,7 @@
 - 모든 요청·응답은 JSON(UTF-8). 필드 이름은 한국어 대신 영문 snake_case를 씁니다(평가 JSON 안쪽은 평가 LLM 형식 그대로).
 - 인증 없음(MVP). 학생은 `student_id` 문자열로 구분합니다.
 - 오류 응답: `{"detail": "한국어 설명"}` + HTTP 상태 코드(400 잘못된 요청, 403 허용 안 됨, 404 없음, 409 지금 상태에서 할 수 없음, 422 형식 오류).
-- 평가 LLM이 아직 없으므로, 답안을 낼 때 `eval_json`을 비우면 서버의 **목업 평가기**가 평가 JSON을 만듭니다. 평가 LLM이 생기면 같은 자리에 진짜 평가 JSON을 넣으면 됩니다.
+- 답안을 낼 때 `eval_json`을 비우면 서버가 평가 JSON을 만듭니다. 기본은 **목업 평가기**이고, `HUNJANG_EVALUATOR=llm`(또는 `params.yaml`의 `평가.backend: llm`)으로 켜면 **파인튜닝한 평가 LLM**(`eval_llm/`)이 평가합니다. 응답의 `evaluator`는 `llm` / `mock` / `mock(llm 실패)` / `given`(직접 넣음)입니다. 평가 LLM은 글 한 편에 몇 분 걸립니다.
 
 ---
 
