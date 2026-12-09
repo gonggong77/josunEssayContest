@@ -1,0 +1,52 @@
+# hayoung/ 아래에만 적용. 올리지 않는 것: 키, 모델·체크포인트, 데이터, 백업, 캐시, 큰 결과.
+
+# 키·환경
+.env
+.env.*
+*.env
+**/.venv/
+**/.venv_*/
+
+# 캐시
+__pycache__/
+*.pyc
+.cache/
+.ipynb_checkpoints/
+
+# 모델·어댑터·체크포인트 (서버 166에만 둠, README 참고)
+**/adapter/
+**/ckpt/
+**/checkpoint-*/
+**/merged_*/
+**/models/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.gguf
+*.onnx
+
+# 데이터 (AI Hub 원본·묶음, 학습용 CSV, 뉴스 원문 캐시)
+**/13.한국어글자체/
+*.npz
+*.zip
+학습용_논제_*.csv
+!question_gen/data/학습용_논제_통합_1100.csv
+news_cache.json
+news_pool_*.json
+**/runs/**/train.jsonl
+**/runs/**/val.jsonl
+
+# 백업·이전 판
+*_bak*
+*_v2e*
+*_k5*
+backup_*/
+
+# 큰 결과(원시 출력). 요약(*_summary.json, *.md)은 올림
+**/runs/**/eval_*.jsonl
+**/runs/**/judge_*.jsonl
+results_v*.jsonl
+cmp_*.jsonl
+train_*.jsonl
+*.out
