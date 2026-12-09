@@ -38,6 +38,20 @@ def load_params(path=None, overrides=None):
     return params
 
 
+def env(name):
+    """환경 변수 → 없으면 저장소 루트 .env 에서 읽는다(키 값은 로그에 남기지 않는다)."""
+    v = os.environ.get(name)
+    if v:
+        return v
+    p = REPO / ".env"
+    if p.exists():
+        for line in open(p, encoding="utf-8-sig"):
+            k, sep, val = line.partition("=")
+            if sep and k.strip() == name:
+                return val.strip().strip('"').strip("'") or None
+    return None
+
+
 def params_hash(params):
     return hashlib.sha256(json.dumps(params, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
 
@@ -45,6 +59,11 @@ def params_hash(params):
 def load_prompt(name, version):
     """prompts/{name}_{version}.txt"""
     return (PROMPTS / f"{name}_{version}.txt").read_text(encoding="utf-8")
+
+
+def file_hash(path):
+    p = Path(path)
+    return hashlib.sha256(p.read_bytes()).hexdigest()[:12] if p.exists() else None
 
 
 def prompt_hash(version):

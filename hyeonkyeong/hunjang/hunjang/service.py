@@ -3,8 +3,8 @@ import threading
 import uuid
 from pathlib import Path
 
-from . import config, evaljson, mock_evaluator, rubric
-from . import gusung_bridge as gb
+from . import config, diagram_key, evaljson, mock_evaluator, rubric
+from . import structure_teacher as st_teacher
 from .graph import build_graph, now
 from .history import History
 from .llm import make_llm
@@ -37,8 +37,15 @@ class Runtime:
         return {"hunjang_version": p.get("판이름"), "prompt_version": p["프롬프트"]["버전"],
                 "prompt_hash": config.prompt_hash(p["프롬프트"]["버전"]), "llm_backend": m["backend"], "tool_mode": m.get("tool_mode"),
                 "model": getattr(self.llm, "model", None), "adapter": m.get("adapter"), "params_hash": config.params_hash(p),
+                "diagram_key": self._diagram_version(),
                 "registry": {"name": p["추적"]["등록이름"], "alias": p.get("_registry_alias"), "version": p.get("_registry_version"),
                              "run_id": p.get("_registry_run")}}
+
+    def _diagram_version(self):
+        c = diagram_key.settings(self.params)
+        b = diagram_key.resolve_backend(self.params)
+        return {"backend": b, "model": c["model"] if b == "claude" else None, "prompt_version": c["프롬프트"],
+                "prompt_hash": config.file_hash(config.PROMPTS / f"diagram_key_{c['프롬프트']}.txt")}
 
     # ---------- 답안 ----------
     def submit(self, student_id, source, input_method, topic, text, eval_json=None, parent_id=None):
@@ -141,17 +148,21 @@ class Runtime:
         return r
 
     # ---------- 구성 스승 도식 수업 ----------
+    def make_answer_key(self, topic, sentences):
+        """도식 정답지 생성(Claude Sonnet 또는 목업). tools.make_diagram_answer_key 가 부른다."""
+        return diagram_key.make_answer_key(topic, sentences, self.params)
+
     def lesson_view(self, gid):
         g = self.lessons.get(gid)
         if not g:
             raise ServiceError(404, "없는 도식 수업입니다.")
         return {"lesson_id": gid, "session_id": g["session_id"], "teacher_name": "이이 선생", "ended": g["ended"],
-                "view": self._view(g), "shapes": {k: v for k, v in SHAPES.items()},
-                "result": gb.result_json(g["session"].result)}
+                "view": self._view(g), "result": st_teacher.result_json(g["session"].result),
+                "answer_key": g["session"].key if g["ended"] else None}   # 끝난 뒤에만 정답지 전체(문장 번호·칸 밖 내용 포함)
 
     @staticmethod
     def _view(g):
-        v = gb.view_json(g["session"])
+        v = g["session"].view()
         v["can_build"] = g["session"].hints_used in g["session"].FREE_BUILD_STAGES and not g["ended"]
         return v
 
@@ -162,30 +173,31 @@ class Runtime:
         if g["ended"]:
             raise ServiceError(409, "이미 끝난 도식 수업입니다.")
         s = g["session"]
-        ops = {"place_shape": ("shape",), "remove_piece": ("pid",), "put_text": ("pid", "text"), "clear_text": ("pid",),
+        ops = {"place_slot": ("role",), "remove_piece": ("pid",), "put_text": ("pid", "text"), "clear_text": ("pid",),
                "connect": ("a", "b"), "disconnect": ("a", "b"), "submit": (), "give_up": ()}
         if op not in ops:
             raise ServiceError(400, f"없는 조작: {op}")
-        _, _, LessonError = gb.errors()
         try:
             out = getattr(s, op)(*[(args or {}).get(k) for k in ops[op]])
-        except LessonError as e:
+        except st_teacher.LessonError as e:
             return {"ok": False, "result": None, "view": self._view(g), "ended": False, "error": str(e), "turn": None}
         except KeyError as e:
             return {"ok": False, "result": None, "view": self._view(g), "ended": False, "error": f"없는 조각: {e}", "turn": None}
-        result = {"pid": out} if op == "place_shape" else (
-            {k: (gb.result_json(v) if k == "result" else v) for k, v in out.items()} if isinstance(out, dict) else None)
+        result = {"pid": out} if op == "place_slot" else (
+            {k: (st_teacher.result_json(v) if k == "result" else v) for k, v in out.items()} if isinstance(out, dict) else None)
         resp = {"ok": True, "result": result, "view": self._view(g), "ended": s.result is not None, "error": None, "turn": None}
         if s.result is not None:
             g["ended"] = True
-            r = gb.result_json(s.result)
+            resp["answer_key"] = s.key
+            r = st_teacher.result_json(s.result)
             sid_ = g["session_id"]
             st = self._state(sid_)
             n = len(st["messages"])
             closing = {"id": f"m_{n + 1:04d}", "role": "event", "speaker": "structure", "content": r["message"], "ts": now()}
             resp["turn"] = self._turn(
-                sid_, f"[알림] 구성 스승 수업 끝: ending={r['ending']}, 힌트 {r['hints_used']}번, 제출 {r['attempts']}번, "
-                      f"학생이 스스로 맞힘={r['solved_by_student']}. 결과를 짚어 주고 complete_lesson 으로 이 수업을 끝낸다.",
+                sid_, f"[알림] 구성 스승 수업 끝: 유형={s.key['type_label']}, ending={r['ending']}, 힌트 {r['hints_used']}번, "
+                      f"제출 {r['attempts']}번, 학생이 스스로 맞힘={r['solved_by_student']}, "
+                      f"글에 없던 칸={', '.join(r['missing_roles']) or '없음'}. 결과를 짚어 주고 complete_lesson 으로 이 수업을 끝낸다.",
                 extra={"persona": "hunjang", "phase": "lesson", "structure_result": r, "ui": {"mode": "chat"}},
                 event_msgs=[closing])
         return resp
@@ -208,6 +220,3 @@ class Runtime:
                                                      "status": l.get("status", "pending")} for l in plan.get("lessons", [])]}
         return {"session_id": session_id, "phase": st.get("phase"), "persona": st.get("persona"), "messages": out,
                 "ui": st.get("ui") or {"mode": "chat"}, "lesson_plan": lp, "scores": rubric.item_scores(st["eval_json"])}
-
-
-SHAPES = {"terminal": "단말", "rect": "사각형(주장)", "parallelogram": "평행사변형(근거)", "hexagon": "육각형(전제)", "diamond": "마름모(반론)"}

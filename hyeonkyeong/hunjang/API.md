@@ -148,7 +148,13 @@
 
 ## 5. 구성 스승 도식 수업
 
-`ui.mode = structure_lesson`이 오면 앱은 도식 수업 화면을 엽니다. 이 수업은 LLM 없이 규칙으로 돌아갑니다(`구성스승_도식수업.ipynb`).
+`ui.mode = structure_lesson`이 오면 앱은 도식 수업 화면을 엽니다.
+
+**흐름**: 훈장님이 `make_diagram_answer_key` 도구로 Claude(Sonnet, `params.yaml` `도식정답지`)에게 학생 글을 맡김 → Claude가 글을 **6유형**(요약·설명 / 비교·대조 / 원인·영향 분석 / 비판·반박 / 문제 해결 / 주장·논증) 중 하나로 판정하고 그 유형 템플릿의 **칸**에 글을 배치한 **도식 정답지**를 냄(코드가 템플릿 규칙으로 검사, 어긋나면 고쳐 내게 함) → 훈장님이 `call_structure_teacher`로 정답지를 구성 스승에게 넘김 → 구성 스승(이이 선생)이 그 정답지로 퍼즐 수업(LLM 없이 규칙, `hunjang/structure_teacher.py`) → 끝나면 훈장님에게 복귀.
+정답지를 만들지 못했거나 '판정 불가'(주제와 무관한 글 등)면 훈장님이 직접 가르칩니다(`teach_content`).
+
+**수업 규칙**: 처음엔 유형과 '처음 주어지는 칸'(예: 주장·논증형의 필자 입장, 문제 해결형의 문제 상황)만 보입니다. 학생은 칸을 놓고(`place_slot`) 보기 글귀를 넣고(`put_text`) 칸끼리 잇습니다(`connect`). 막히면 "잘 모르겠어요"(`give_up`): 힌트1 남은 칸 50% / 힌트2 칸·이음 100%(글귀는 빔) / 힌트3 글귀 50% / 힌트4 전부 공개 후 끝. 힌트로 넘어가도 맞게 놓은 조각은 남습니다. 오답 안내는 없습니다.
+학생 글에 없는 필수 칸(예: 결론이 없는 글)은 퍼즐에서 빠지고 `view.missing`으로 따로 옵니다. 흐리게 보여 주세요.
 
 ### `GET /lessons/{lesson_id}` 현재 도식
 ```json
@@ -159,31 +165,53 @@
   "ended": false,
   "view": {
     "stage": 0,
-    "instruction": "글의 처음과 끝만 보이오. 그 사이를 도형과 글귀로 채워, 이 글의 짜임을 완성해 보시오.",
+    "type": "argument",
+    "type_label": "주장·논증형",
+    "relation": "해당 없음",
+    "instruction": "이 글은 '주장·논증형'의 짜임이오. 처음 주어진 칸을 실마리로, … 흐리게 보이는 칸은 자네 글에 없는 자리요. …",
+    "slots": [
+      {"role": "background", "label": "배경·문제 제기", "anchor": false, "links_to": []},
+      {"role": "stance", "label": "필자 입장", "anchor": true, "links_to": []},
+      {"role": "reason", "label": "근거", "anchor": false, "links_to": ["stance"]},
+      {"role": "support", "label": "뒷받침(사례·자료·설명)", "anchor": false, "links_to": ["reason"]},
+      {"role": "objection", "label": "예상 반론·한계", "anchor": false, "links_to": []},
+      {"role": "response", "label": "대응", "anchor": false, "links_to": ["objection"]},
+      {"role": "conclusion", "label": "결론", "anchor": false, "links_to": []},
+      {"role": "proposal", "label": "제안·바람", "anchor": false, "links_to": []}
+    ],
     "pieces": [
-      {"pid": "q", "shape": "terminal", "text": "문제: 인공지능 시대 필요한 능력?", "shape_locked": true, "text_locked": true},
-      {"pid": "z", "shape": "terminal", "text": "결론: 판단력이 필요하다", "shape_locked": true, "text_locked": true}
+      {"pid": "n2", "role": "stance", "role_label": "필자 입장", "text": "숙제를 줄여야 한다고 생각한다", "tag": null,
+       "role_locked": true, "text_locked": true}
     ],
     "edges": [],
-    "options": ["근거: …", "주장: …"],
+    "options": ["숙제가 많으면 쉬는 시간이 사라진다", "학교에서 숙제를 없애야 하는가라는 물음", "…"],
+    "missing": [{"role": "conclusion", "role_label": "결론"}],
     "can_build": true
   },
-  "shapes": {"terminal": "단말", "rect": "사각형(주장)", "parallelogram": "평행사변형(근거)", "hexagon": "육각형(전제)", "diamond": "마름모(반론)"}
+  "result": null,
+  "answer_key": null
 }
 ```
-`view` 필드는 노트북 `LessonSession.view()` 그대로입니다(`stage` 0~4 = 힌트 단계, `options` = 아직 안 쓴 보기 글귀, `edges` = `[{"from", "to", "locked"}]`).
+- `stage`: 0~4 = 힌트 단계. `can_build`: 칸 놓기·잇기가 되는 단계(0, 1)인지.
+- `slots`: 이 유형에서 놓을 수 있는 칸 목록(템플릿 순서). `anchor`: 처음부터 주어지는 칸. `links_to`: 이 칸을 이을 수 있는 칸(이음 방향은 `from`이 `to`에 딸리거나 `to`를 겨냥함. 예: 근거 → 필자 입장, 반박 → 상대 논거, 해결 방안 → 원인).
+- `pieces`: 화면의 칸. `role_locked`/`text_locked`: 주어진 칸·글귀(지울 수 없음). `tag`: 글귀가 놓인 칸의 꼬리표(반박의 한계/모순/허점/전제 오류, 비교의 공통점/차이점 등).
+- `options`: 아직 놓지 않은 보기 글귀(섞인 순서). `edges`: `[{"from", "to", "locked"}]`.
+- `relation`: 요약·설명형만 특성 간 관계(병렬/위계/순서).
+- `answer_key`: 수업이 끝난 뒤에만 정답지 전체(칸마다 근거 문장 번호 `sentences`, 칸 밖 내용 `outside`, 판정 이유 `type_reason`). 끝난 뒤 "내 글의 어느 문장이 어느 칸인지" 보여 줄 때 씁니다.
+
+6유형의 칸 전체는 `hunjang/diagram_templates.py`의 `TEMPLATES`에 있습니다.
 
 ### `POST /lessons/{lesson_id}/actions` 학생 조작
 ```json
-{"op": "place_shape", "args": {"shape": "rect"}}
+{"op": "place_slot", "args": {"role": "reason"}}
 ```
 | op | args | 설명 |
 |---|---|---|
-| `place_shape` | `shape` | 도형 놓기. 응답 `result.pid`에 새 조각 id |
-| `remove_piece` | `pid` | 내가 놓은 도형 지우기 |
-| `put_text` | `pid`, `text` | 보기 글귀를 도형에 넣기 |
+| `place_slot` | `role` | 칸 놓기(`view.slots`의 `role`). 응답 `result.pid`에 새 조각 id |
+| `remove_piece` | `pid` | 내가 놓은 칸 지우기 |
+| `put_text` | `pid`, `text` | 보기 글귀를 칸에 넣기 |
 | `clear_text` | `pid` | 글귀 빼기 |
-| `connect` / `disconnect` | `a`, `b` | 화살표 a→b 잇기/끊기 |
+| `connect` / `disconnect` | `a`, `b` | 칸 a를 칸 b에 잇기/끊기. 템플릿이 허용하지 않는 칸끼리는 `ok: false` |
 | `submit` | - | 제출. 틀려도 안내 없음(시도 무제한) |
 | `give_up` | - | "잘 모르겠어요" → 다음 힌트. 힌트 4에서 끝 |
 
@@ -192,13 +220,13 @@
 {"ok": true, "result": {"pid": "stu1"}, "view": {…}, "ended": false, "error": null, "turn": null}
 ```
 - 할 수 없는 조작이면 `ok: false`, `error`: 한국어 이유(HTTP 200, 화면은 그대로).
-- 수업이 끝나면(`ended: true`) 서버가 결과(`ending`, `hints_used`, `attempts`, `message`=이이 선생 마무리 멘트)를 훈장님에게 넘기고, 훈장님이 이어서 말한 `TurnResponse`를 `turn`에 담아 돌려줍니다. 앱은 마무리 멘트를 보여 준 뒤 채팅 화면으로 돌아가 `turn.messages`를 붙입니다.
+- 수업이 끝나면(`ended: true`) `answer_key`(정답지 전체)가 함께 오고, 서버가 결과(`ending`, `hints_used`, `attempts`, `type`, `missing_roles`, `message`=이이 선생 마무리 멘트)를 훈장님에게 넘깁니다. 훈장님이 이어서 말한 `TurnResponse`를 `turn`에 담아 돌려줍니다. 앱은 마무리 멘트를 보여 준 뒤 채팅 화면으로 돌아가 `turn.messages`를 붙입니다.
 
 ---
 
 ## 6. 기타
 
 - `GET /health` → `{"ok": true}`
-- `GET /version` → 지금 서버의 훈장님 "판"(계보): `{"hunjang_version": "hunjang-v1", "prompt_version": "v1", "llm_backend": "mock", "model": "…", "adapter": null, "params_hash": "…", "registry": {"name": "hunjang", "alias": "champion", "version": null}}`
+- `GET /version` → 지금 서버의 훈장님 "판"(계보): `{"hunjang_version": "hunjang-v1", "prompt_version": "v1", "llm_backend": "mock", "model": "…", "adapter": null, "params_hash": "…", "diagram_key": {"backend": "claude", "model": "claude-sonnet-5-5", "prompt_version": "v1", "prompt_hash": "…"}, "registry": {"name": "hunjang", "alias": "champion", "version": null}}`
 - `POST /mock/evaluate` `{"topic_text", "text"}` → 목업 평가 JSON(앱 개발·시연용)
 - 개발 중에는 `http://<서버>:8000/docs`에서 모든 API를 눌러 볼 수 있습니다(FastAPI 자동 문서).

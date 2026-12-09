@@ -31,8 +31,17 @@
 도구:
   맞춤법: auto                # auto(키가 있으면 바른 AI, 없으면 목업) | api | mock
   사전: auto                  # auto(tools/krdict_cache.json이 있으면 그것, 없으면 목업) | cache | mock
-  도식정답지_방식: direct      # 구성스승 노트북 make_answer_key의 style (direct | summary)
-  도식정답지_최대시도: 3
+
+도식정답지:                   # 훈장님이 Claude에게 시켜 만드는 6유형 도식 정답지(hunjang/diagram_key.py)
+  backend: auto               # auto(훈장님 모델이 mock이거나 키가 없으면 mock, 아니면 claude) | claude | mock. 환경 변수 HUNJANG_DIAGRAM_BACKEND가 우선
+  model: claude-sonnet-5-5
+  effort: medium              # low | medium | high (Sonnet 5.5 기본은 high)
+  max_tokens: 16000
+  최대시도: 3                  # 템플릿 규칙에 어긋나면 문제 목록을 주고 다시 내게 하는 횟수
+  프롬프트: v1                 # prompts/diagram_key_v1.txt
+  키_환경변수: CLAUDE_API_KEY  # 환경 변수 또는 저장소 루트 .env
+  fallbacks: default          # 모델이 거절(refusal)하면 서버가 다른 모델로 이어 처리(server-side fallback). 끄려면 null
+  timeout_s: 180
 
 평가기:
   backend: mock               # mock(평가 LLM이 생기기 전 임시) | given(앱이 평가 JSON을 넘김)

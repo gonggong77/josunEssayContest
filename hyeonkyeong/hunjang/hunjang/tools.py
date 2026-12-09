@@ -8,8 +8,9 @@ handler(args, state, rt) -> (결과 dict, 상태 갱신 dict, 앱으로 넘길�
 import json
 import uuid
 
-from . import evaljson, korean_tools, rubric
-from . import gusung_bridge as gb
+from . import diagram_key, evaljson, korean_tools, rubric
+from . import diagram_templates as dt
+from . import structure_teacher as st_teacher
 
 # 스승(페르소나)별로 쓸 수 있는 도구
 PERSONA_TOOLS = {
@@ -27,7 +28,8 @@ SPECS = {
     "ask_student_choice": ("diagnose 의 mode가 choice일 때, 학생 화면에 고를 항목(candidates)을 칩으로 띄운다.", {}, []),
     "call_expression_teacher": ("표현 스승에게 수업을 맡긴다(teacher=expression 인 수업). 이 뒤로는 표현 스승이 말한다.",
                                 {"lesson_id": {"type": "string"}}, ["lesson_id"]),
-    "make_diagram_answer_key": ("학생 글을 구성 스승용 도식 정답지(주장·근거·전제·반론·결론과 화살표)로 바꾼다. call_structure_teacher 전에 부른다.", {}, []),
+    "make_diagram_answer_key": ("학생 글을 6유형(요약·설명/비교·대조/원인·영향/비판·반박/문제 해결/주장·논증) 중 하나로 판정하고, "
+                                "그 유형 템플릿의 칸에 글을 배치한 도식 정답지를 만든다(Claude). call_structure_teacher 전에 부른다.", {}, []),
     "call_structure_teacher": ("구성 스승(이이 선생)에게 도식 수업을 맡긴다(teacher=structure 인 수업). 도식 정답지가 먼저 있어야 한다. 수업은 앱 화면에서 진행된다.",
                                {"lesson_id": {"type": "string"}}, ["lesson_id"]),
     "call_manuscript_teacher": ("원고지 스승에게 수업을 맡긴다(teacher=manuscript 인 수업).", {"lesson_id": {"type": "string"}}, ["lesson_id"]),
@@ -166,23 +168,31 @@ def t_call_expression_teacher(args, state, rt):
 
 
 def t_make_diagram_answer_key(args, state, rt):
+    if state.get("answer_key"):
+        return {"ok": True, "note": "이미 만든 정답지가 있다", "type_label": state["answer_key"]["type_label"]}, {}, False
     ev = state["eval_json"]
     topic, sents = evaljson.topic_text(ev), evaljson.sentences(ev)
-    tcfg = rt.params["도구"]
-    AnswerKeyError, AnswerKeyGenError, _ = gb.errors()
+    fail = {"answer_key": None, "answer_key_failed": True}
     try:
-        key, meta = gb.make_answer_key(rt.llm.complete, topic, sents, style=tcfg.get("도식정답지_방식", "direct"),
-                                       max_tries=tcfg.get("도식정답지_최대시도", 3))
-    except AnswerKeyGenError as e:
-        return {"ok": False, "error": "도식 정답지를 만들지 못했다", "problems": e.problems[:5]}, {"answer_key": None, "answer_key_failed": True}, False
-    except Exception as e:  # noqa: BLE001 (모델 서버 연결 실패 등)
-        return {"ok": False, "error": f"도식 정답지 생성 실패: {type(e).__name__}: {e}"}, {"answer_key": None, "answer_key_failed": True}, False
-    kinds = {}
+        key, meta = rt.make_answer_key(topic, sents)
+    except diagram_key.DiagramKeyGenError as e:
+        return ({"ok": False, "error": f"도식 정답지를 만들지 못했다: {e}", "problems": e.problems[:5]},
+                dict(fail, answer_key_meta=_key_meta(e.meta)), False)
+    except Exception as e:  # noqa: BLE001 (네트워크 등)
+        return {"ok": False, "error": f"도식 정답지 생성 실패: {type(e).__name__}: {e}"}, fail, False
+    if key["type"] == dt.UNDECIDABLE:
+        return ({"ok": False, "error": "글의 짜임을 6유형 어디에도 놓을 수 없다(판정 불가)", "reason": key["type_reason"]},
+                dict(fail, answer_key_meta=_key_meta(meta)), False)
+    roles = {}
     for n in key["nodes"]:
-        kinds[n["type"]] = kinds.get(n["type"], 0) + 1
-    return ({"ok": True, "nodes": len(key["nodes"]), "kinds": kinds, "has_conclusion": kinds.get("end", 0) > 0,
-             "tries": meta.get("tries"), "notes": meta.get("notes", [])},
-            {"answer_key": key, "answer_key_meta": {k: meta.get(k) for k in ("tries", "notes", "uncovered", "sources")}}, False)
+        roles[n["role_label"]] = roles.get(n["role_label"], 0) + 1
+    return ({"ok": True, "type": key["type"], "type_label": key["type_label"], "type_reason": key["type_reason"],
+             "slots": roles, "missing": [n["role_label"] for n in key["nodes"] if n["missing"]], "tries": meta.get("tries")},
+            {"answer_key": key, "answer_key_meta": _key_meta(meta)}, False)
+
+
+def _key_meta(meta):
+    return {k: meta.get(k) for k in ("backend", "model", "prompt_version", "tries", "notes", "latency_ms", "calls") if k in (meta or {})}
 
 
 def t_call_structure_teacher(args, state, rt):
@@ -193,15 +203,16 @@ def t_call_structure_teacher(args, state, rt):
     if not key:
         return _err("도식 정답지가 없다. make_diagram_answer_key 를 먼저 부른다.")
     try:
-        sess = gb.start_lesson(key, seed=rt.params["모델"]["생성"].get("seed"))
-    except Exception as ex:  # noqa: BLE001
-        return _err(f"구성 스승이 정답지를 받지 않았다: {ex}")
+        sess = st_teacher.start_lesson(key, seed=rt.params["모델"]["생성"].get("seed"))
+    except dt.AnswerKeyError as ex:
+        return {"ok": False, "error": f"구성 스승이 정답지를 받지 않았다: {ex}"}, {"answer_key": None, "answer_key_failed": True}, False
     gid = "g_" + uuid.uuid4().hex[:8]
     rt.lessons[gid] = {"session": sess, "session_id": state["session_id"], "lesson_id": l["lesson_id"], "ended": False}
-    return ({"started": True, "structure_lesson_id": gid, "note": "학생이 앱에서 도식 수업을 한다. 끝나면 [알림]이 온다."},
+    return ({"started": True, "structure_lesson_id": gid, "type_label": key["type_label"],
+             "note": "학생이 앱에서 도식 수업을 한다. 끝나면 [알림]이 온다."},
             {"persona": "structure", "phase": "structure_lesson", "active_lesson": l["lesson_id"],
              "plan": _set_status(state, l["lesson_id"], "active"), "structure_result": None,
-             "ui": {"mode": "structure_lesson", "lesson_id": gid, "view": gb.view_json(sess)}}, True)
+             "ui": {"mode": "structure_lesson", "lesson_id": gid, "view": sess.view()}}, True)
 
 
 def t_call_manuscript_teacher(args, state, rt):

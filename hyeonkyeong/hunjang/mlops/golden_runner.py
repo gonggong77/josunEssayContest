@@ -10,8 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from hunjang import gusung_bridge as gb  # noqa: E402
 from hunjang import korean_tools  # noqa: E402
+from hunjang import structure_teacher as st_teacher  # noqa: E402
 
 TEACHER_TOOL = {"expression": "call_expression_teacher", "structure": "call_structure_teacher", "hunjang": "teach_content",
                 "manuscript": "call_manuscript_teacher"}
@@ -32,18 +32,18 @@ def _quoted_sentence(msg):
     return m.group(1) if m else None
 
 
-def _build_correct(sess, key):
-    """구성 스승 노트북 build_correct 와 같다: 정답 도식을 처음부터 놓는다."""
-    pid_of = {n["id"]: n["id"] for n in key["nodes"] if n["type"] in ("start", "end")}
-    shape = gb.ns()["NODE_SHAPE"]
+def _build_correct(sess, key, given):
+    """정답 도식을 처음부터 놓는다. given: 처음부터 주어진 칸 id(앵커). 답안에 없는(missing) 칸은 퍼즐에 없다."""
+    pid_of = {nid: nid for nid in given}
     for n in key["nodes"]:
-        if n["type"] in ("start", "end"):
+        if n["missing"] or n["id"] in given:
             continue
-        pid = sess["place"](shape[n["type"]])
+        pid = sess["place"](n["role"])
         sess["text"](pid, n["text"])
         pid_of[n["id"]] = pid
     for e in key["edges"]:
-        sess["connect"](pid_of[e["from"]], pid_of[e["to"]])
+        if e["from"] in pid_of and e["to"] in pid_of:
+            sess["connect"](pid_of[e["from"]], pid_of[e["to"]])
 
 
 def run_case(rt, case, max_turns=15):
@@ -72,10 +72,11 @@ def run_case(rt, case, max_turns=15):
                 if script.get("structure") == "solve":
                     st = rt._state(sid)
                     act = lambda op, **a: rt.lesson_action(gid, op, a)  # noqa: E731
-                    sess = {"place": lambda s: act("place_shape", shape=s)["result"]["pid"],
+                    sess = {"place": lambda s: act("place_slot", role=s)["result"]["pid"],
                             "text": lambda p, t: act("put_text", pid=p, text=t),
                             "connect": lambda a, b: act("connect", a=a, b=b)}
-                    _build_correct(sess, st["answer_key"])
+                    given = [p["pid"] for p in r["ui"]["view"]["pieces"]]
+                    _build_correct(sess, st["answer_key"], given)
                     out = rt.lesson_action(gid, "submit", {})
                     if not out["ended"]:
                         for _ in range(4):
@@ -170,11 +171,11 @@ def check_case(case, run):
     else:
         res["맞춤법_일치"] = {"pass": None}
 
-    # 4 도식 정답지 형식: 구성 수업이면 넘긴 정답지가 구성 스승 노트북의 검증을 통과한다
+    # 4 도식 정답지 형식: 구성 수업이면 넘긴 정답지가 6유형 템플릿 검증을 통과하고 구성 스승이 받는다
     if any(l["teacher"] == "structure" for l in exp["lessons"]):
         key = st.get("answer_key")
         try:
-            gb.ns()["validate_answer_key"](key) if key else None
+            st_teacher.start_lesson(key) if key else None
             ok4 = key is not None
             why = None if key else "정답지 없음"
         except Exception as e:  # noqa: BLE001

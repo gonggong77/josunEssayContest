@@ -23,7 +23,7 @@ Ollama의 A.X로 돌리려면 `$env:HUNJANG_BACKEND="ollama"`를 붙여 서버�
 
 1. 답안(작성·촬영) → 평가 JSON → **그 뒤에** 훈장님 첫 등장(인사 + `diagnose`).
 2. 1점 이하 항목마다 수업 한 번씩. 없으면 2점 이하 항목을 칩으로 보여 주고 학생이 고른 것만.
-3. 스승 배정: 문법의 정확성·단어 사용의 적절성 → **표현 스승**(같은 모델이 페르소나·프롬프트를 바꿔 말하고, 맞춤법·사전 도구로 가르침. 앱에는 `speaker: expression`) / 문단 내 구조의 적절성·글 구조의 완결성 → 훈장님이 **도식 정답지**를 만들어 **구성 스승**(노트북, 규칙 기반)에 넘김 / 원고지 → 자리만(준비 중이면 훈장님이 직접) / 나머지 7개 → **훈장님 직접**(평가 근거를 짚고 질문 하나 → 학생 답 → 짧은 피드백).
+3. 스승 배정: 문법의 정확성·단어 사용의 적절성 → **표현 스승**(같은 모델이 페르소나·프롬프트를 바꿔 말하고, 맞춤법·사전 도구로 가르침. 앱에는 `speaker: expression`) / 문단 내 구조의 적절성·글 구조의 완결성 → 훈장님이 Claude Sonnet에게 시켜 학생 글을 **6유형**(요약·설명/비교·대조/원인·영향/비판·반박/문제 해결/주장·논증) 중 하나로 판정하고 그 유형 템플릿의 칸에 배치한 **도식 정답지**를 만들어 **구성 스승**(규칙 기반 퍼즐 수업)에 넘김. 정답지를 못 만들거나 판정 불가면 훈장님이 직접 / 원고지 → 자리만(준비 중이면 훈장님이 직접) / 나머지 7개 → **훈장님 직접**(평가 근거를 짚고 질문 하나 → 학생 답 → 짧은 피드백).
 4. 스승 수업이 끝나면 항상 훈장님에게 돌아옵니다.
 5. 모든 수업 뒤 글 고치기 권유(강제 X) → 고친 글 재평가 시 결과만 보여 주고 끝. 원본·수정본 모두 이력에 저장. 과거시험 답안은 서당에 못 가져감(403).
 
@@ -43,7 +43,9 @@ Ollama의 A.X로 돌리려면 `$env:HUNJANG_BACKEND="ollama"`를 붙여 서버�
 | `hunjang/graph.py` | LangGraph 그래프 |
 | `hunjang/llm.py` | 모델 호출부(mock / ollama / openai, native·prompted 도구 호출) |
 | `hunjang/mock_policy.py` | 목업 모델(규칙을 지키는 본보기 훈장님. 학습 데이터 씨앗) |
-| `hunjang/gusung_bridge.py` | `구성스승_도식수업.ipynb` 셀을 그대로 불러 씀(노트북이 원본, 고치지 않음) |
+| `hunjang/diagram_templates.py` | 도식 정답지 6유형 템플릿(칸·개수·이음 규칙), 정답지 검증, Claude 응답 JSON 스키마 |
+| `hunjang/diagram_key.py`, `prompts/diagram_key_v1.txt` | 도식 정답지 생성: 훈장님 → Claude Sonnet(`params.yaml` `도식정답지`, 키 `.env`의 `CLAUDE_API_KEY`). 규칙에 어긋나면 문제 목록을 주고 다시 받음. 훈장님 모델이 mock이면 목업 |
+| `hunjang/structure_teacher.py` | 구성 스승(이이 선생): 6유형 정답지로 하는 퍼즐 수업(힌트 4단계). 옛 `구성스승_도식수업.ipynb`의 수업 방식을 칸 체계로 옮김(노트북은 그대로 둠) |
 | `hunjang/korean_tools.py` | 저장소 `tools/spellcheck.py`(바른 AI)·사전 캐시 재사용. 키·캐시가 없으면 목업 |
 | `hunjang/service.py`, `hunjang/history.py` | 세션·도식 수업·답안 제출 이력(SQLite `data/hunjang.sqlite3`) |
 | `api/app.py` | FastAPI 서버 |
