@@ -1,0 +1,50 @@
+# 훈장님 "판" 설정: 실험 설정은 전부 여기에 적는다(코드는 건드리지 않는다). 수업 킷 params.yaml과 같은 원칙.
+판이름: hunjang-v1            # /version, MLflow 실행 이름표에 쓰인다
+
+모델:
+  backend: mock               # mock | ollama | openai   (mock = GPU 없이 흐름 전체를 도는 규칙 기반 목업)
+  tool_mode: native           # native(서버의 tools 기능) | prompted(<tool_call> 태그를 프롬프트로 가르침. A.X가 tools를 못 받을 때)
+  ollama:
+    url: http://127.0.0.1:11434
+    model: cookieshake/a.x-4.0-light-imatrix:q4_k_m   # 구성스승 노트북과 같은 모델
+    num_ctx: 8192
+  openai:                     # 4090의 vLLM(OpenAI 호환). LoRA 어댑터 이름을 model에 쓴다
+    url: http://127.0.0.1:8001/v1
+    model: hunjang-lora       # vLLM --lora-modules hunjang-lora=/path/to/adapter
+    api_key: EMPTY
+  adapter: null               # 학습한 LoRA 어댑터 판(MLflow 실행 id 등). 계보 기록용
+  생성:
+    temperature: 0.3
+    max_tokens: 700
+    seed: 7
+  최대_도구_걸음: 12           # 한 턴에 에이전트가 도구를 부를 수 있는 최대 횟수(무한 반복 방지)
+
+프롬프트:
+  버전: v1                    # prompts/hunjang_v1.txt, prompts/expression_v1.txt
+
+진단:
+  필수_수업_최대점수: 1        # 이 점수 이하 항목은 반드시 수업(0~3점)
+  선택_수업_최대점수: 2        # 필수 항목이 없으면 이 점수 이하 항목을 학생이 고른다
+  구성_항목_한번에: true       # 구성 스승 항목 둘이 모두 부족하면 도식 수업 한 번으로 둘 다 끝난 것으로 본다(가안)
+  모두_최상일_때: 칭찬_후_종료  # (가안, 미정) 모든 항목이 3점이면 칭찬하고 수업 없이 마친다
+
+도구:
+  맞춤법: auto                # auto(키가 있으면 바른 AI, 없으면 목업) | api | mock
+  사전: auto                  # auto(tools/krdict_cache.json이 있으면 그것, 없으면 목업) | cache | mock
+  도식정답지_방식: direct      # 구성스승 노트북 make_answer_key의 style (direct | summary)
+  도식정답지_최대시도: 3
+
+평가기:
+  backend: mock               # mock(평가 LLM이 생기기 전 임시) | given(앱이 평가 JSON을 넘김)
+
+저장:
+  이력_DB: data/hunjang.sqlite3
+
+추적:
+  서버: http://localhost:5000  # 수업 노트북 MLflow. 4090에서는 ssh -R 5000:localhost:5000 터널로 같은 주소
+  실험이름: hunjang-훈장님
+  등록이름: hunjang            # 레지스트리 이름은 영문
+  골든셋: mlops/golden/golden_v0.json
+  통과기준:
+    자동체크_통과율: 0.8
+    말투_평균: 3.5
