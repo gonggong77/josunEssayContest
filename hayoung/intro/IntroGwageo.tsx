@@ -378,8 +378,8 @@ export default function IntroGwageo({ onFinish }: Props) {
         <div className="ig-hong">
           <p>壯元及第</p>
         </div>
-        <h2>글솜씨가 늘어 장원급제!</h2>
-        <p className="ig-s">이제 내 차례예요. 첫 논제를 받으러 가 볼까요?</p>
+        <h2>글솜씨가 늘어<br />장원급제!</h2>
+        <p className="ig-s">이제 내 차례예요.<br />논제를 받으러 가 볼까요?</p>
         <button className="ig-go" type="button" onClick={onFinish}>
           시작하기
         </button>
