@@ -1,0 +1,3 @@
+# 원본 두 파일은 받은 그대로(CRLF·BOM 포함) 보관한다: 줄바꿈 변환 안 함
+chaekmun_typed.csv -text
+chaekmun_typed.json -text
