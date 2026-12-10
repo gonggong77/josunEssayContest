@@ -41,8 +41,9 @@ SPECS = {
     "report_reevaluation": ("학생이 고친 글의 재평가 결과를 처음 평가와 견주어 받는다. 이것으로 서당 수업이 끝난다.", {}, []),
     "end_class": ("서당 수업을 마친다(학생이 나가겠다고 할 때, 또는 모든 항목이 최상일 때).",
                   {"reason": {"type": "string"}}, []),
-    "spellcheck": ("한국어 글의 맞춤법·띄어쓰기·문법을 검사한다(바른 AI). errors[{origin, revised, 이유, 규정}].",
-                   {"text": {"type": "string"}}, ["text"]),
+    "spellcheck": ("학생 글의 맞춤법·띄어쓰기·문법을 검사한다(바른 AI). 글은 서버가 원문 그대로 넣으니 옮겨 적지 않는다. "
+                   "target: essay(서당에 낸 글 전체) | answer(학생이 방금 고쳐 쓴 문장). errors[{origin, revised, 이유, 규정}].",
+                   {"target": {"type": "string", "enum": ["essay", "answer"]}}, ["target"]),
     "dict_lookup": ("국어사전(국립국어원 한국어기초사전)에서 낱말의 뜻풀이를 찾는다.",
                     {"word": {"type": "string"}}, ["word"]),
 }
@@ -55,6 +56,9 @@ def tool_specs(persona):
         out.append({"type": "function", "function": {"name": name, "description": desc,
                                                       "parameters": {"type": "object", "properties": props, "required": req}}})
     return out
+
+
+VOLUME = "분량의 적절성"
 
 
 # ---------------- 도우미 ----------------
@@ -143,7 +147,7 @@ def t_announce_plan(args, state, rt):
     plan = dict(plan, announced=True)
     lessons = [{"lesson_id": l["lesson_id"], "teacher_name": rubric.TEACHER_NAME[l["teacher"]], "items": l["items"]} for l in plan["lessons"]]
     return ({"shown": True, "note": "학생이 답하면 첫 수업을 시작한다."},
-            {"plan": plan, "phase": "ready", "ui": {"mode": "confirm_start", "confirm_label": "네, 배우겠습니다", "lessons": lessons}}, False)
+            {"plan": plan, "phase": "ready", "ui": {"mode": "confirm_start", "confirm_label": "네, 배우겠습니다", "lessons": lessons}}, True)
 
 
 def t_ask_student_choice(args, state, rt):
@@ -152,7 +156,7 @@ def t_ask_student_choice(args, state, rt):
         return _err("지금은 학생이 항목을 고를 때가 아니다(diagnose 의 mode가 choice이고 아직 고르지 않았을 때만).")
     cands = [{k: c[k] for k in ("item", "area", "score", "label")} for c in plan["candidates"]]
     return ({"shown": [c["item"] for c in cands], "note": "학생이 고르면 [선택] 메시지가 온다"},
-            {"phase": "choosing", "ui": {"mode": "choose_items", "candidates": cands}}, False)
+            {"phase": "choosing", "ui": {"mode": "choose_items", "candidates": cands}}, True)
 
 
 def t_call_expression_teacher(args, state, rt):
@@ -238,6 +242,12 @@ def t_teach_content(args, state, rt):
         b["기준"] = rubric.RUBRIC_TEXT.get(it)
         b["한줄평"] = evaljson.one_liners(ev).get(rubric.AREA_OF.get(it, ""), "")
         mats.append(b)
+    if l["items"] == [VOLUME]:   # 분량은 수업하지 않고 짧게 훈수만 한다
+        m = mats[0]
+        n, goal = m.get("글자수"), m.get("제시분량")
+        how = "짧았다" if n and goal and n < goal else "길었다" if n and goal else "맞지 않았다"
+        return ({"lesson_id": l["lesson_id"], "items": l["items"], "글자수": n, "제시분량": goal, "판단": f"제시 분량보다 {how}"},
+                {"active_lesson": l["lesson_id"], "plan": _set_status(state, l["lesson_id"], "active")}, False)
     return ({"lesson_id": l["lesson_id"], "items": l["items"], "material": mats, "fallback": fallback,
              "sentences": [{"i": i, "text": t} for i, t in evaljson.sentences(ev)][:40]},
             {"active_lesson": l["lesson_id"], "plan": _set_status(state, l["lesson_id"], "active")}, False)
@@ -271,7 +281,7 @@ def t_recommend_revision(args, state, rt):
     if rem:
         return _err(f"아직 남은 수업이 있다: {rem}")
     return ({"shown": True, "note": "학생 화면에 [글 고치기] [서당 나가기] 버튼이 떴다"},
-            {"phase": "revision_offered", "ui": {"mode": "revision_offer", "essay_text": evaljson.essay_text(state["eval_json"])}}, False)
+            {"phase": "revision_offered", "ui": {"mode": "revision_offer", "essay_text": evaljson.essay_text(state["eval_json"])}}, True)
 
 
 def t_report_reevaluation(args, state, rt):
@@ -297,13 +307,18 @@ def t_report_reevaluation(args, state, rt):
 def t_end_class(args, state, rt):
     if state.get("phase") == "ended":
         return _err("서당은 이미 끝났다.")
-    return {"ended": True}, {"phase": "ended", "ui": {"mode": "ended"}, "persona": "hunjang"}, False
+    return {"ended": True}, {"phase": "ended", "ui": {"mode": "ended"}, "persona": "hunjang"}, True
 
 
 def t_spellcheck(args, state, rt):
-    text = args.get("text") or ""
+    # 모델이 글을 옮겨 적으면 OCR 원문이 바뀌므로(예: '본적이'→'본이') 저장된 원문을 서버가 직접 넣는다
+    if args.get("target") == "answer":
+        text = next((m["content"] for m in reversed(state.get("messages") or [])
+                     if m["role"] == "user" and not m["content"].startswith("[")), "")
+    else:
+        text = evaljson.essay_text(state["eval_json"])
     if not text.strip():
-        return _err("text 가 비었다")
+        return _err("검사할 글이 없다(학생이 아직 고쳐 쓰지 않았다)")
     r = korean_tools.spellcheck(text, rt.params["도구"].get("맞춤법", "auto"))
     r = dict(r, errors=r.get("errors", [])[:12])
     return r, {}, False
@@ -339,9 +354,13 @@ def next_hint(state):
     if active:
         l = _lesson(state, active)
         if state.get("persona") == "expression":
-            return f"표현 스승으로서 {l['items'][0]}을(를) 가르친다. 학생이 고쳐 쓰고 확인이 끝나면 complete_lesson(lesson_id='{active}')."
+            return (f"표현 스승으로서 {l['items'][0]}을(를) 가르친다. 학생이 고쳐 쓰면 spellcheck(target='answer')로 확인하고 "
+                    f"complete_lesson(lesson_id='{active}').")
         if l["teacher"] == "structure" and state.get("structure_result"):
             return f"구성 스승 수업 결과를 한두 문장으로 짚고 complete_lesson(lesson_id='{active}')."
+        if l["items"] == [VOLUME]:
+            return (f"분량은 질문하지 않는다. 글자 수와 제시 분량을 견주어 너무 짧았다(길었다)고 한 문장, 다음부터 분량을 지켜 쓰라고 "
+                    f"한 문장 말하고 바로 complete_lesson(lesson_id='{active}').")
         return f"{active} 수업 중이다. 근거를 짚어 설명하고 질문 하나를 한 뒤, 학생이 답하면 complete_lesson(lesson_id='{active}')."
     rem = [l for l in plan["lessons"] if l.get("status") != "done"]
     if not rem:

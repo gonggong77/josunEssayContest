@@ -1,36 +1,50 @@
-"""도구 호출 학습 데이터 만들기(훈장님 LoRA용). Q12: 도구 호출이 약하면 훈장님 LoRA를 도구 호출 데이터로 학습한다.
+"""도구 호출 학습 데이터 만들기(훈장님 LoRA용, v3). Q12: 도구 호출이 약하면 훈장님 LoRA를 도구 호출 데이터로 학습한다.
 
 본보기 훈장님(목업 정책 = 규칙을 지키는 훈장님)이 여러 상황에서 수업한 대화를 만들고, 에이전트 걸음마다
-'그때까지의 대화 → 다음 말 + 도구 호출'을 학습 예시 하나로 쓴다. 형식은 HF chat template 의 tools 꼴(messages + tools)이라
-A.X 4.0 Light(Qwen2.5 계열) 토크나이저의 apply_chat_template(messages, tools=...)에 그대로 들어간다.
+'그때까지의 대화 → 다음 말 + 도구 호출'을 학습 예시 하나로 쓴다. 형식은 HF chat template 의 tools 꼴(messages + tools).
 
-골든셋 글은 쓰지 않는다(시험 문제를 학습에 넣지 않기). 글: mlops/학습데이터/연습글_v1.json(학습용으로 지은 연습 글 24편, 골든셋과 무관).
-말투 문장은 목업이 만든 틀이라 단조롭다. 이 데이터의 목적은 '언제 어떤 도구를 부르는가'이고, 말투는 프롬프트가 맡는다.
+v3에서 달라진 점(12/10 앱 시험에서 나온 문제를 겨냥):
+- 지금 코드의 도구 형식(spellcheck(target=essay|answer), 기다리는 도구 뒤 턴 종료, 분량 짧은 훈수)과 프롬프트 v3로 만든다.
+- 가상 학생 반응을 넓힌다('네'의 여러 꼴, 모르겠어요, 짧은 답, 틀리게 고쳐 쓰기).
+- 오류 회복: 일부 걸음 앞에 잘못된 도구 호출과 그 오류 결과를 끼워 넣고, 정답은 올바른 다음 걸음으로 둔다.
+- 대사 다듬기(--rewrite claude): 도구 호출 순서는 목업 그대로, 학생이 보는 말만 Claude가 스승 말투로 다시 쓴다.
+  인용(「」, "")·숫자가 바뀌거나 말투·글자 검사에 걸리면 원래 대사를 쓴다.
+- 자동 거르기: 정답 대사가 말투 섞임·영어/코드 조각·마크다운에 걸리면 버린다. 같은 상황은 3개까지만.
 
-  python mlops/make_sft_data.py --n 400 --seed 1      → data/sft/hunjang_tools_v2.jsonl (+ 해시)
+골든셋 글은 쓰지 않는다. 글: mlops/학습데이터/연습글_v2.json(없으면 v1).
+
+  python mlops/make_sft_data.py --n 800 --rewrite claude     → data/sft/hunjang_tools_v3.jsonl (+ 해시)
+  python mlops/make_sft_data.py --n 20 --rewrite none        → 빠른 확인용
 """
 import argparse
+import copy
 import hashlib
 import json
 import random
+import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "mlops"))
-from golden_runner import run_case  # noqa: E402
+from golden_runner import EXPR_END, EXPR_MARK, HUNJANG_END, JUNK_RE, MODERN, QUOTE_RE, run_case  # noqa: E402
 from hunjang import config, mock_evaluator  # noqa: E402
 from hunjang.graph import model_messages  # noqa: E402
 from hunjang.rubric import ITEM_NAMES  # noqa: E402
 from hunjang.service import Runtime  # noqa: E402
-from hunjang.tools import tool_specs  # noqa: E402
+from hunjang.tools import PERSONA_TOOLS, SPECS, next_hint, run_tool, tool_specs  # noqa: E402
 
-ESSAYS = ROOT / "mlops" / "학습데이터" / "연습글_v1.json"
+DIR = ROOT / "mlops" / "학습데이터"
+CONFIRM = ["네", "네, 배우겠습니다", "좋아요", "네 시작해요", "넵", "알겠습니다"]
+UNSURE = ["모르겠어요.", "잘 모르겠어요. 힌트 주세요.", "음... 어렵네요."]
+NAME = {"hunjang": "훈장님", "expression": "표현 스승"}
 
 
 def essays():
-    return [it for it in json.load(open(ESSAYS, encoding="utf-8"))["items"] if len(it["input"]["문장"]) >= 4]
+    p = DIR / "연습글_v2.json"
+    p = p if p.exists() else DIR / "연습글_v1.json"
+    return [it for it in json.load(open(p, encoding="utf-8"))["items"] if len(it["input"]["문장"]) >= 4]
 
 
 def random_profile(rng):
@@ -47,8 +61,24 @@ def random_profile(rng):
             sc[n] = 2
     cands = [n for n, v in sc.items() if v == 2]
     script = {"structure": rng.choice(["solve", "give_up"]), "end": rng.choice(["revise", "leave"]),
-              "choose": rng.sample(cands, rng.randint(0, len(cands))) if kind == "choice" else []}
+              "choose": rng.sample(cands, rng.randint(0, len(cands))) if kind == "choice" else [],
+              "confirm": rng.choice(CONFIRM), "say": student(rng)}
     return sc, script
+
+
+def student(rng):
+    """가상 학생: 대개 성실히 답하지만 가끔 모르겠다고 하거나 짧게 답하거나 틀리게 고쳐 쓴다."""
+    def say(last, good):
+        r = rng.random()
+        if r < 0.15:
+            return rng.choice(UNSURE)
+        if r < 0.25:
+            return "네."
+        if r < 0.35 and last and last["speaker"] == "expression":
+            q = re.search(r'"([^"]{4,})"', last["text"])
+            return q.group(1) if q else good          # 고치지 않고 그대로 냄
+        return good
+    return say
 
 
 def to_hf(m):
@@ -62,46 +92,189 @@ def to_hf(m):
     return {"role": m["role"], "content": m["content"]}
 
 
+# ---------------- 대사 검사 ----------------
+def line_ok(text, speaker):
+    """정답 대사로 써도 되는가: 영어·코드 조각·마크다운 없음, 스승 말투 섞임 없음, 문장 끝이 스승 말투."""
+    if not text:
+        return True
+    bare = QUOTE_RE.sub("", text)
+    if JUNK_RE.search(bare):
+        return False
+    if (speaker == "expression" and "자네" in bare) or (speaker == "hunjang" and EXPR_MARK.search(bare)):
+        return False
+    pat = EXPR_END if speaker == "expression" else HUNJANG_END
+    ends = [s.strip().strip('"').rstrip(": ") for s in re.split(r"(?<=[.!?])\s+|\n", bare) if len(s.strip()) >= 4 and not s.strip().startswith("-")]
+    return all(pat.search(s) and not MODERN.search(s) for s in ends)
+
+
+def keeps_facts(old, new):
+    """다듬은 대사가 인용(「」, "")과 숫자를 그대로 지켰는가."""
+    quotes = re.findall(r'「[^」]*」|"[^"]*"', old)
+    nums = re.findall(r"\d+", old)
+    return all(q in new for q in quotes) and all(n in new for n in nums)
+
+
+# ---------------- 대사 다듬기(Claude) ----------------
+REWRITE_SYSTEM = """너는 청소년 논술 서당 앱의 대사 작가다. 대화 기록에서 [다듬을 줄]로 표시한 스승의 말을 더 자연스럽게 다시 쓴다.
+- 훈장님: 사극풍 하게체만("~하게", "~일세", "~구먼", "~겠나"). 학생은 "자네". "~하오", "~겠소", "그대"는 쓰지 않는다.
+- 표현 스승: 사극풍 하오체만("~이오", "~하시오", "~겠소", "~보시구려"). 학생은 "그대". "자네"는 쓰지 않는다.
+- 한 줄에 2~4문장. 쉬운 낱말. 마크다운·영어·기호 목록을 쓰지 않는다. 다만 원래 줄의 「틀린 말」→「고친 말」 줄바꿈 목록은 그대로 둔다.
+- 원래 줄의 뜻과 할 일을 바꾸지 않는다. 원래 줄에 없는 사실(점수, 오류, 문장)을 보태지 않는다.
+- 원래 줄의 따옴표 인용("…", 「…」)과 숫자는 글자 하나 바꾸지 않고 그대로 넣는다.
+- 바로 앞 학생의 말에 어울리게 받는다(모르겠다고 하면 다독이고, 짧게 답하면 한 번 더 생각해 보게 하는 식). 앞에서 한 말을 되풀이하지 않는다.
+- 도구 이름이나 내부 절차를 말하지 않는다."""
+REWRITE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["lines"], "properties": {"lines": {"type": "array", "items": {
+    "type": "object", "additionalProperties": False, "required": ["id", "text"],
+    "properties": {"id": {"type": "string"}, "text": {"type": "string"}}}}}}
+
+
+def transcript(msgs):
+    out = []
+    for m in msgs:
+        if m["role"] == "user":
+            out.append(("(앱 알림) " if m["content"].startswith("[") else "학생: ") + m["content"][:200])
+        elif m["role"] == "tool":
+            out.append(f"(도구 {m.get('name')} 결과) {m['content'][:300]}")
+        elif m["role"] == "assistant" and (m.get("content") or "").strip():
+            out.append(f"[다듬을 줄 {m['id']}] {NAME.get(m.get('speaker'), '훈장님')}: {m['content']}")
+    return "\n".join(out)
+
+
+def rewrite(claude, msgs, stats):
+    """대화의 스승 말을 다듬어 msgs 안에서 바꾼다. 검사에 걸린 줄은 원래 대사를 둔다."""
+    lines = {m["id"]: m for m in msgs if m["role"] == "assistant" and (m.get("content") or "").strip()}
+    if not lines:
+        return
+    try:
+        got = claude.ask_json(REWRITE_SYSTEM, transcript(msgs), REWRITE_SCHEMA)["lines"]
+    except Exception as e:  # noqa: BLE001
+        stats["rewrite_fail"] += 1
+        print("  다듬기 실패:", e, flush=True)
+        return
+    for g in got:
+        m = lines.get(g["id"])
+        new = (g["text"] or "").strip()
+        if m and new and keeps_facts(m["content"], new) and line_ok(new, m.get("speaker")):
+            m["content"] = new
+            stats["rewritten"] += 1
+        elif m:
+            stats["kept"] += 1
+
+
+# ---------------- 오류 회복 ----------------
+def wrong_step(rng, state, persona, target_calls, rt):
+    """정답이 아닌 도구를 하나 골라 실제로 돌려 오류가 나면 (assistant, tool) 메시지 쌍을 돌려준다."""
+    names = [n for n in PERSONA_TOOLS.get(persona, []) if n not in {c["name"] for c in target_calls}]
+    rng.shuffle(names)
+    for name in names[:4]:
+        args = {"target": "answer"} if name == "spellcheck" else {}
+        if "lesson_id" in SPECS[name][2]:
+            args = {"lesson_id": rng.choice(["L1", "L2", "L3"])}
+        res, _, _ = run_tool(name, args, copy.deepcopy(state), rt)
+        if isinstance(res, dict) and res.get("error"):
+            res = dict(res, next=next_hint(state))
+            return [{"role": "assistant", "content": "", "tool_calls": [{"type": "function", "function": {"name": name, "arguments": args}}]},
+                    {"role": "tool", "name": name, "content": json.dumps(res, ensure_ascii=False)}]
+    return None
+
+
+def write_review(path, rng, n=20):
+    """사람이 훑어볼 검수용 샘플 n개(직전 맥락 + 정답 대사·도구 호출)를 .검수20.md 로 남긴다."""
+    rows = open(path, encoding="utf-8").read().splitlines()
+    out = [f"# 학습 데이터 검수 샘플 {n}개 ({Path(path).name})", "", "각 예시: 직전 맥락 몇 줄 → **정답**(모델이 배울 말과 도구 호출)", ""]
+    for k, line in enumerate(rng.sample(rows, min(n, len(rows))), 1):
+        d = json.loads(line)
+        out.append(f"## {k}. {NAME.get(d['meta']['persona'], d['meta']['persona'])} · 글 {d['meta']['essay']}")
+        for m in d["messages"][1:-1][-4:]:
+            body = (m.get("content") or "")[:220].replace("\n", " ")
+            calls = ", ".join(f"{c['function']['name']}({json.dumps(c['function']['arguments'], ensure_ascii=False)})" for c in m.get("tool_calls") or [])
+            out.append(f"- ({m['role']}{' ' + m.get('name', '') if m['role'] == 'tool' else ''}) {body} {('→ ' + calls) if calls else ''}".rstrip())
+        t = d["messages"][-1]
+        calls = ", ".join(f"{c['function']['name']}({json.dumps(c['function']['arguments'], ensure_ascii=False)})" for c in t.get("tool_calls") or [])
+        out += ["", f"**정답** {t.get('content') or '(말 없음)'}" + (f"  → `{calls}`" if calls else ""), ""]
+    Path(path + ".검수20.md").write_text("\n".join(out), encoding="utf-8")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--n", type=int, default=300, help="만들 대화 수")
+    ap.add_argument("--n", type=int, default=800, help="만들 대화 수")
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--out", default=str(ROOT / "data" / "sft" / "hunjang_tools_v2.jsonl"))
+    ap.add_argument("--rewrite", choices=["claude", "none"], default="claude")
+    ap.add_argument("--err_ratio", type=float, default=0.12, help="오류 회복 예시를 끼울 걸음 비율")
+    ap.add_argument("--workers", type=int, default=6, help="대사 다듬기 동시 요청 수")
+    ap.add_argument("--cap", type=int, default=3, help="같은 상황(직전 메시지·정답 도구) 예시 최대 수")
+    ap.add_argument("--out", default=str(ROOT / "data" / "sft" / "hunjang_tools_v3.jsonl"))
     a = ap.parse_args()
     params = config.load_params(overrides={"모델.backend": "mock"})
     pool = essays()
     rng = random.Random(a.seed)
     rt = Runtime(params, db_path=":memory:")
+    claude = None
+    if a.rewrite == "claude":
+        from sft_claude import Claude
+        claude = Claude(params, effort="low")
+    stats = {"conv": 0, "examples": 0, "dropped_line": 0, "dropped_dup": 0, "err_steps": 0, "rewritten": 0, "kept": 0, "rewrite_fail": 0}
+    seen, bad_lines = {}, []
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-    n_ex = 0
+    # 1) 목업 훈장님으로 대화를 돈다
+    convs = []
+    for k in range(a.n):
+        it = rng.choice(pool)
+        sc, script = random_profile(rng)
+        topic = it["input"]["논제"].replace("\r", "")
+        ev = mock_evaluator.evaluate(topic, it["text"])
+        ev["답안"]["문장"] = it["input"]["문장"]
+        for item in ev["항목"]:
+            item["score"] = sc[item["이름"]]
+        run = run_case(rt, {"eval_json": ev, "script": script})
+        if not run["error"]:
+            convs.append((k, it, run["state"], copy.deepcopy(run["state"]["messages"])))
+    stats["conv"] = len(convs)
+    print(f"대화 {len(convs)}개 생성", flush=True)
+    # 2) 대사 다듬기(Claude, 동시에 여러 개)
+    if claude:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(a.workers) as pool_x:
+            for j, _ in enumerate(pool_x.map(lambda c: rewrite(claude, c[3], stats), convs), 1):
+                if j % 50 == 0:
+                    print(f"다듬기 {j}/{len(convs)}", flush=True)
+    # 3) 걸음마다 예시 하나: 그 걸음 때의 상태(_snap)로 시스템 프롬프트를 똑같이 다시 만든다
     with open(a.out, "w", encoding="utf-8") as f:
-        for k in range(a.n):
-            it = rng.choice(pool)
-            sc, script = random_profile(rng)
-            topic = it["input"]["논제"].replace("\r", "")
-            ev = mock_evaluator.evaluate(topic, it["text"])
-            ev["답안"]["문장"] = it["input"]["문장"]
-            for item in ev["항목"]:
-                item["score"] = sc[item["이름"]]
-            run = run_case(rt, {"eval_json": ev, "script": script})
-            if run["error"]:
-                continue
-            st = run["state"]
-            msgs = st["messages"]
-            # 걸음마다 예시 하나: 그 걸음 때의 상태(_snap: phase·진행 중 수업·계획)로 시스템 프롬프트를 똑같이 다시 만든다
+        for k, it, st, msgs in convs:
             for i, m in enumerate(msgs):
                 if m["role"] != "assistant" or not (m.get("content") or m.get("tool_calls")):
                     continue
                 persona = m.get("speaker", "hunjang")
+                if not line_ok(m.get("content"), persona):
+                    stats["dropped_line"] += 1
+                    bad_lines.append(m.get("content"))
+                    continue
+                prev = next((x["content"] for x in reversed(msgs[:i]) if x["role"] in ("user", "tool")), "")
+                sig = (persona, prev, m.get("content"), json.dumps(m.get("tool_calls") or [], ensure_ascii=False, sort_keys=True))
+                seen[sig] = seen.get(sig, 0) + 1
+                if seen[sig] > a.cap:
+                    stats["dropped_dup"] += 1
+                    continue
                 hist = dict(st, messages=msgs[:i], persona=persona, **(m.get("_snap") or {}))
-                mm = model_messages(hist, params)
-                sample = {"messages": [to_hf(x) for x in mm] + [to_hf(m)], "tools": tool_specs(persona),
+                mm = [to_hf(x) for x in model_messages(hist, params)]
+                if m.get("tool_calls") and rng.random() < a.err_ratio:
+                    w = wrong_step(rng, hist, persona, m["tool_calls"], rt)
+                    if w:
+                        mm += w
+                        stats["err_steps"] += 1
+                sample = {"messages": mm + [to_hf(m)], "tools": tool_specs(persona),
                           "meta": {"conv": k, "essay": it["id"], "persona": persona}}
                 f.write(json.dumps(sample, ensure_ascii=False) + "\n")
-                n_ex += 1
+                stats["examples"] += 1
     sha = hashlib.sha256(Path(a.out).read_bytes()).hexdigest()[:12]
     Path(a.out + ".sha").write_text(sha)
-    print(f"대화 {a.n}개 → 학습 예시 {n_ex}개: {a.out} (sha {sha})")
+    json.dump(dict(stats, sha=sha, essays=len(pool), rewrite=a.rewrite, seed=a.seed),
+              open(a.out + ".stats.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    write_review(a.out, rng)
+    print(f"대화 {stats['conv']}개 → 학습 예시 {stats['examples']}개: {a.out} (sha {sha})")
+    print(json.dumps(stats, ensure_ascii=False))
+    for t in sorted(set(bad_lines))[:5]:
+        print("  걸러진 대사 예:", t[:120])
 
 
 if __name__ == "__main__":

@@ -148,10 +148,19 @@ def _hunjang(history):
         if name == "teach_content":
             taught = _assistant_texts(history, after=i, speaker="hunjang")
             if not taught:
+                if res.get("items") == ["분량의 적절성"]:
+                    n, goal = res.get("글자수"), res.get("제시분량")
+                    how = "짧구먼" if n and goal and n < goal else "길구먼"
+                    return _say(f"자네 글은 {n}자로, 제시한 {goal}자보다 너무 {how}. 다음부터는 분량을 지켜 쓰는 연습을 하게나.",
+                                _call("complete_lesson", lesson_id=lid, summary="분량을 지켜 쓰기"))
                 return _say(_content_lesson_text(res))
             student = [(j, u) for j, u in users if j > taught[0][0] and not u.startswith("[")]
             if student:
                 ans = student[-1][1]
+                hinted = any("실마리" in m["content"] for _, m in taught)
+                if not hinted and (len(ans) < 6 or any(w in ans for w in ("모르", "힌트", "어렵"))):
+                    crit = ((res.get("material") or [{}])[0].get("기준") or "").rstrip(".")
+                    return _say(f"괜찮네, 처음엔 다 어렵지. 실마리를 하나 주지. 이 항목은 '{crit}'를 보네. 이것을 떠올리며 다시 한번 말해 보겠나?")
                 fb = ("좋은 생각일세! 바로 그런 방향으로 글을 보태면 훨씬 단단해지네. " if len(ans) >= 15
                       else "음, 조금 짧구먼. 다음에는 왜 그렇게 생각하는지까지 한 문장 더 붙여 보게. ")
                 return _say(fb + "이 공부는 여기까지 하세.",
@@ -207,12 +216,11 @@ def _content_lesson_text(res):
         quote = f"'{pick['인용']}'" if pick.get("인용") and pick.get("인용") != "후보 없음" else ""
         txt += f"자네 글의 {where}{quote}을 보게. {pick.get('이유', '')} "
     q = {
-        "사고의 창의성": "자네만이 할 수 있는 새로운 생각이 있다면 무엇일까? 남들과 다르게 이 문제를 바라본다면 어떻게 말해 보겠나?",
+        "사고의 창의성": "자네만이 할 수 있는 새로운 생각이 있다면 무엇이겠나? 남들과 다르게 이 문제를 바라본다면 어떻게 말해 보겠나?",
         "설명의 구체성": "그 부분에 구체적인 예나 까닭을 하나 붙인다면 무엇을 들겠나?",
         "주제의 명료성": "자네 글의 주제를 한 문장으로 말해 보겠나? 그리고 그 주제와 먼 문장은 어느 것인가?",
         "프롬프트 독해력": "논제가 요구한 것 가운데 자네가 빠뜨린 것은 무엇이라 보나?",
         "구조의 일관성": "끊긴 두 문장 사이에 어떤 이음말을 넣으면 자연스럽겠나?",
-        "분량의 적절성": "분량을 맞추려면 어느 부분을 더 풀어 쓰거나 줄이겠나?",
         "문장 표현의 적절성": "같은 꼴로 시작하는 문장 하나를 다른 짜임으로 바꿔 써 보겠나?",
     }.get(item, "이 부분을 어떻게 고치면 좋을지 자네 생각을 말해 보게나.")
     return txt + q
@@ -241,7 +249,7 @@ def _expression(history):
     if not look:
         if item == "문법의 정확성":
             return _say("반갑소, 나는 표현 스승이오. 훈장님의 부탁으로 그대 글의 맞춤법과 문법을 살피러 왔소. 먼저 글을 꼼꼼히 검사해 보겠소.",
-                        _call("spellcheck", text=essay))
+                        _call("spellcheck", target="essay"))
         mat = (res.get("material") or [{}])[0]
         g = next((g for g in mat.get("근거", []) if g.get("판정") == "단어 부적절"), None) or (mat.get("근거") or [{}])[0]
         quote_words = (g.get("인용") or "").split()
@@ -259,7 +267,7 @@ def _expression(history):
     sj, ans = student[-1]
     chk = [e for e in ev if e[0] > sj and e[1] == "spellcheck"]
     if not chk:
-        return _say("", _call("spellcheck", text=ans))
+        return _say("", _call("spellcheck", target="answer"))
     errs = chk[-1][3].get("errors") or []
     if errs:
         e = errs[0]

@@ -1,4 +1,4 @@
-"""골든셋 한 건을 끝까지 돌린다(가상 학생이 대본대로 답함) → 대화 기록 + 자동 체크 6종 + 말투 점수.
+"""골든셋 한 건을 끝까지 돌린다(가상 학생이 대본대로 답함) → 대화 기록 + 자동 체크 10종 + 말투 점수.
 
 eval_golden.py(MLflow 기록)와 tests/ 가 같이 쓴다.
 """
@@ -6,6 +6,7 @@ import json
 import re
 import sys
 import time
+from difflib import SequenceMatcher
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,7 +65,7 @@ def run_case(rt, case, max_turns=15):
             if phase == "ended":
                 break
             if ui == "confirm_start":
-                r = rt.message(sid, "네")
+                r = rt.message(sid, script.get("confirm", "네"))
             elif ui == "choose_items":
                 r = rt.message(sid, selected_items=script.get("choose", []))
             elif ui == "structure_lesson":
@@ -102,6 +103,8 @@ def run_case(rt, case, max_turns=15):
                     ans = _fix(q) if q else "말씀하신 곳을 고쳐서 바르게 다시 써 보았습니다. 알맞은 낱말로 바꾸었습니다."
                 else:
                     ans = "제 글에 구체적인 예와 까닭을 더 넣고, 저만의 생각을 분명하게 밝혀 보겠습니다."
+                if script.get("say"):   # 학습 데이터용 가상 학생(여러 반응). 골든셋은 쓰지 않는다
+                    ans = script["say"](last, ans)
                 r = rt.message(sid, ans)
             lat.append(int((time.time() - t1) * 1000))
             turns.append(r)
@@ -113,7 +116,7 @@ def run_case(rt, case, max_turns=15):
     return {"turns": turns, "state": state, "latency_ms": lat, "error": err, "elapsed_s": round(time.time() - t0, 2)}
 
 
-# ---------------- 자동 체크 6종 ----------------
+# ---------------- 자동 체크 10종 ----------------
 def _tool_log(state):
     """[(위치, 도구, 인자, 결과, 부를 때의 화자)]"""
     msgs = state.get("messages", [])
@@ -222,7 +225,33 @@ def check_case(case, run):
         elif end == "leave":
             ok6 = ok6 and names[-1] == "end_class"
     res["흐름"] = {"pass": ok6 and run["error"] is None, "phase": st.get("phase"), "ui": ui_last, "error": run["error"]}
+
+    # 7~10: 12/10 앱 시험에서 나온 문제(같은 말 반복, 영어·코드 조각, 스승 말투 섞임, 분량 수업에 질문)
+    said = [m for m in msgs if m["role"] == "assistant" and (m.get("content") or "").strip()]
+    texts = [m["content"] for m in said]
+    rep = [b[:40] for i, b in enumerate(texts) for c in texts[:i]
+           if b == c or (len(b) >= 60 and SequenceMatcher(None, b[:200], c[:200]).ratio() > 0.85)]
+    res["반복_없음"] = {"pass": not rep, "repeated": sorted(set(rep))}   # 긴 말이 거의 같으면(85% 이상 겹침) 반복으로 본다
+    junk = [t[:40] for t in texts if JUNK_RE.search(QUOTE_RE.sub("", t))]   # 학생 글 인용은 빼고 본다
+    res["이상한_글자_없음"] = {"pass": not junk, "bad": junk}
+    mixed = [m["content"][:40] for m in said if (m.get("speaker") == "expression" and "자네" in m["content"])
+             or (m.get("speaker") == "hunjang" and EXPR_MARK.search(m["content"])) or CASUAL.search(QUOTE_RE.sub("", m["content"]))]
+    res["말투_섞임_없음"] = {"pass": not mixed, "bad": mixed}
+    vol = next((i for i, n, _, r, _ in log if n == "teach_content" and "error" not in r and r.get("items") == ["분량의 적절성"]), None)
+    if vol is None:
+        res["분량_짧은_훈수"] = {"pass": None}
+    else:
+        end_i = next((i for i, n, a, r, _ in log if i > vol and n == "complete_lesson" and "error" not in r), len(msgs))
+        span = msgs[vol + 1:end_i + 1]
+        ok10 = not any(m["role"] == "user" for m in span) and not any("?" in (m.get("content") or "") for m in span if m["role"] == "assistant")
+        res["분량_짧은_훈수"] = {"pass": ok10}
     return res
+
+
+JUNK_RE = re.compile(r"[A-Za-z]{3,}|[{}<>`]|\*\*|^#|tool_call", re.M)
+QUOTE_RE = re.compile(r'"[^"]*"|\'[^\']*\'|「[^」]*」|“[^”]*”')
+EXPR_MARK = re.compile(r"그대|하시오|겠소|보시구려")
+CASUAL = re.compile(r"(습니다|해요|에요|예요|세요|줄게|할게|거야|있어|없어|했어|어\?)[.!?]*(\s|$)")
 
 
 def _announced_before_lessons(msgs, log):

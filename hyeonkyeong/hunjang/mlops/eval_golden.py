@@ -25,7 +25,8 @@ from golden_runner import check_case, run_case, tone_score  # noqa: E402
 from hunjang import config  # noqa: E402
 from hunjang.service import Runtime  # noqa: E402
 
-CHECKS = ["진단_정확도", "스승_연결", "맞춤법_일치", "도식_정답지_형식", "표현스승_페르소나", "흐름"]
+CHECKS = ["진단_정확도", "스승_연결", "맞춤법_일치", "도식_정답지_형식", "표현스승_페르소나", "흐름",
+          "반복_없음", "이상한_글자_없음", "말투_섞임_없음", "분량_짧은_훈수"]
 
 
 def judge_tone(url, model, state):

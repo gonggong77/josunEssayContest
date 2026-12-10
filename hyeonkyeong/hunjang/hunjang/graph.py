@@ -89,7 +89,10 @@ def build_graph(rt, checkpointer=None):
         tools = tool_specs(speak_as)
         out = rt.llm.chat(model_messages(st, params), tools, persona=speak_as, history=state["messages"])
         n = len(state["messages"])
-        msg = {"id": f"m_{n + 1:04d}", "role": "assistant", "speaker": speak_as, "content": (out.get("content") or "").strip(),
+        text = (out.get("content") or "").strip()
+        if any(m["role"] == "assistant" and m.get("content") == text for m in state["messages"]):
+            text = ""   # 앞서 한 말을 되풀이하면(작은 모델에서 잦음) 말풍선을 다시 내보내지 않는다
+        msg = {"id": f"m_{n + 1:04d}", "role": "assistant", "speaker": speak_as, "content": text,
                "tool_calls": out.get("tool_calls") or [], "ts": now(),
                "_snap": {"phase": state.get("phase"), "active_lesson": state.get("active_lesson"), "plan": state.get("plan")}}
         tr = {"kind": "llm", "persona": speak_as, "latency_ms": rt.llm.last_latency_ms,
