@@ -1,0 +1,242 @@
+/* 과거길 인트로 (원본: intro_gwageo.html)
+   한지 #efe3c6, 먹 #2b2620, 고을 붉은색 #b23a2a, 산 #5d6b45, 물 #4f7a8c / Gowun Batang + Gowun Dodum
+   앱 전역 CSS와 겹치지 않게 클래스는 모두 ig- 로 시작하거나 .ig-root 안에서만 쓴다.
+   글꼴(Google Fonts)은 IntroGwageo.tsx가 <link>로 넣는다. 못 받으면 시스템 글꼴로 보인다. */
+
+.ig-root {
+  --ig-paper: #efe3c6;
+  --ig-ink: #2b2620;
+  --ig-red: #b23a2a;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: hidden;
+  background: var(--ig-paper);
+  color: var(--ig-ink);
+  font: 16px/1.55 'Gowun Dodum', system-ui, sans-serif;
+}
+.ig-root *,
+.ig-root *::before,
+.ig-root *::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.ig-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ig-ttl {
+  font-family: 'Gowun Batang', serif;
+  font-weight: 700;
+}
+
+/* 단계 설명 */
+.ig-cap {
+  position: absolute;
+  left: 16px;
+  right: 96px;
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  min-height: 66px;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.25s, transform 0.25s;
+}
+.ig-cap.on {
+  opacity: 1;
+  transform: none;
+}
+.ig-cap b {
+  display: block;
+  font-family: 'Gowun Batang', serif;
+  font-size: 19px;
+  line-height: 1.2;
+}
+.ig-cap small {
+  display: block;
+  color: var(--ig-red);
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+.ig-cap span {
+  font-size: 14px;
+  line-height: 1.4;
+  display: block;
+  white-space: pre-line;
+}
+.ig-cap,
+.ig-fin {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+.ig-root .ig-skip {
+  position: absolute;
+  right: 14px;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  min-width: 64px;
+  height: 44px;
+  border: 1.5px solid var(--ig-ink);
+  background: rgba(239, 227, 198, 0.85);
+  color: var(--ig-ink);
+  border-radius: 8px;
+  font: 700 14px 'Gowun Dodum', sans-serif;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.ig-root .ig-skip[hidden] {
+  display: none;
+}
+.ig-root button:focus-visible {
+  outline: 3px solid var(--ig-red);
+  outline-offset: 2px;
+}
+
+/* 유생 걸음 */
+.ig-legL,
+.ig-legR {
+  transform-origin: 0 -4px;
+}
+.ig-hero.walking .ig-legL {
+  animation: ig-sw 0.32s ease-in-out infinite alternate;
+}
+.ig-hero.walking .ig-legR {
+  animation: ig-sw 0.32s ease-in-out infinite alternate-reverse;
+}
+@keyframes ig-sw {
+  from {
+    transform: rotate(-24deg);
+  }
+  to {
+    transform: rotate(24deg);
+  }
+}
+
+/* 고을 */
+.ig-st .disc {
+  fill: var(--ig-paper);
+  transition: fill 0.3s;
+}
+.ig-st .ic {
+  stroke: var(--ig-ink);
+  transition: stroke 0.3s;
+}
+.ig-st.on .disc {
+  fill: var(--ig-red);
+}
+.ig-st.on .ic {
+  stroke: #fff6e4;
+}
+.ig-st .lbl {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.ig-st.on .lbl {
+  opacity: 1;
+}
+.ig-st .ring {
+  fill: none;
+  stroke: var(--ig-red);
+  stroke-width: 2;
+  opacity: 0;
+}
+.ig-st.on .ring {
+  animation: ig-ring 0.7s ease-out;
+}
+@keyframes ig-ring {
+  from {
+    opacity: 0.9;
+    r: 18px;
+  }
+  to {
+    opacity: 0;
+    r: 34px;
+  }
+}
+
+/* 장원급제 화면 */
+.ig-fin {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  background: rgba(239, 227, 198, 0.78);
+  backdrop-filter: blur(1.5px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s;
+}
+.ig-fin.on {
+  opacity: 1;
+  pointer-events: auto;
+  transition-delay: 0.45s;
+}
+.ig-hong {
+  width: 120px;
+  height: 178px;
+  background: linear-gradient(160deg, #c9483a, #a2302a);
+  border: 3px solid #7d221c;
+  border-radius: 4px;
+  box-shadow: 0 10px 24px rgba(80, 20, 10, 0.35), inset 0 0 0 5px rgba(255, 230, 200, 0.25);
+  display: grid;
+  place-items: center;
+  transform: scale(0.6) rotate(-6deg);
+  transition: transform 0.55s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.ig-fin.on .ig-hong {
+  transform: scale(1) rotate(-2deg);
+}
+.ig-hong p {
+  margin: 0;
+  writing-mode: vertical-rl;
+  font: 700 32px/1 'Noto Serif KR', serif;
+  color: #26180f;
+  letter-spacing: 0.08em;
+}
+.ig-fin h2 {
+  margin: 4px 0 0;
+  font: 700 clamp(24px, 7vw, 30px) / 1.15 'Gowun Batang', serif;
+  text-wrap: balance;
+}
+.ig-fin p.ig-s {
+  margin: 0;
+  font-size: 15px;
+}
+.ig-root .ig-go {
+  height: 48px;
+  padding: 0 30px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--ig-ink);
+  color: #fff6e4;
+  font: 700 16px 'Gowun Dodum', sans-serif;
+  cursor: pointer;
+}
+.ig-root .ig-again {
+  background: none;
+  border: 0;
+  color: var(--ig-ink);
+  text-decoration: underline;
+  font: 14px 'Gowun Dodum', sans-serif;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ig-hero.walking .ig-legL,
+  .ig-hero.walking .ig-legR,
+  .ig-st.on .ring {
+    animation: none;
+  }
+  .ig-hong,
+  .ig-cap,
+  .ig-fin {
+    transition: none;
+  }
+}
