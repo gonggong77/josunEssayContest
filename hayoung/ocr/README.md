@@ -2,7 +2,7 @@
 
 ## 최종 결론
 
-서비스 OCR은 **KoHandOCR**이다(`hayoung/server/kohand_ocr.py`, [PR #7](https://github.com/gonggong77/josunEssayContest/pull/7). 이 문서를 쓸 때 PR #7은 아직 머지 전이다).
+서비스 OCR은 **KoHandOCR**이다([`hayoung/server/kohand_ocr.py`](../server/kohand_ocr.py), [PR #7](https://github.com/gonggong77/josunEssayContest/pull/7)에서 교체).
 KoHandOCR은 공식 PP-OCRv5_mobile_det(글줄 찾기)와 한국어 손글씨로 추가 학습한 PP-OCRv5_server_rec(글자 읽기)를 묶은 일반 OCR이다.
 맞춤법 교정·사전·언어 모델 같은 후처리는 넣지 않고, 글상자를 줄 순서로 다시 잇고 겹친 상자의 중복 글자만 거른다.
 
@@ -15,9 +15,13 @@ KoHandOCR은 공식 PP-OCRv5_mobile_det(글줄 찾기)와 한국어 손글씨로
 | 한 장당 시간 | **0.34~0.41초** | 1.79초 |
 | GPU 메모리 | **최대 2.3GB** | 7.16GiB |
 
-> 출처: KoHandOCR은 PR #7의 `hayoung/server/README.md`(서버 166에서 `eval_ocr_t3.py`로 채점).
-> A.X는 [`page/results/report.md`](page/results/report.md)(틀린 곳), 서버 166 `~/josun/ocr_test/results/compare2.md`(CER·시간, `service_t3/` 채점), `axvl_nf4.summary.json`(GPU 최대값).
+> 출처: KoHandOCR은 [`hayoung/server/README.md`](../server/README.md)(서버 166에서 [`eval_ocr_t3.py`](../server/eval_ocr_t3.py)로 채점).
+> A.X는 [`page/results/report.md`](page/results/report.md)(틀린 곳), [`results/compare2.md`](results/compare2.md)(CER·시간, `service_t3/` 채점), `page/results/axvl_nf4.summary.json`(GPU 최대값).
 > 채점 방법은 모두 `page/analyze.py`와 같다.
+
+![KoHandOCR과 A.X VL 비교](docs/kohand_vs_axvl.png)
+
+> 값은 위 표와 같다. KoHandOCR의 시간 막대는 범위(0.34~0.41초)의 큰 값까지 그렸다. 그래프는 [`page/make_chart_kohand.py`](page/make_chart_kohand.py)로 만든다.
 
 글자 정확도는 A.X와 거의 같으면서, 학생이 틀리게 쓴 글자를 **그대로 옮기는 비율이 8/20 → 16/20**으로 올랐다.
 속도는 약 4~5배 빠르고 GPU는 약 3분의 1만 쓴다.
@@ -43,7 +47,7 @@ A.X가 고쳐 읽은 10곳과, 같은 곳을 KoHandOCR이 읽은 결과:
 | T3_5 | 치는 게 **낳다** | 낫다 | 고쳐 버림 | 그대로 |
 | T3_5 | 바**램** | 바람 | 고쳐 버림 | 고쳐 버림 |
 
-> 출처: 서버 166 `~/josun/ocr_test/results/compare2.md`의 "틀린 곳별 결과"(저장소에는 없음). A.X 열은 `page/results/service_t3/`를 같은 방법으로 채점한 값이다.
+> 출처: [`results/compare2.md`](results/compare2.md)의 "틀린 곳별 결과". A.X 열은 `page/results/service_t3/`를 같은 방법으로 채점한 값이다.
 
 ## 모델 선정 과정
 
@@ -66,7 +70,7 @@ A.X VL은 지시문을 바꿔도 틀린 글자를 고쳐 읽는 일이 줄지 �
 | 한 장당 시간 | 0.28초 (GPU) | 0.94초 (CPU) | 0.50초 (GPU) | 1.79초 (GPU) |
 | GPU 메모리 | 2.3GiB | 0 (CPU) | 9.6GiB | 7.16GiB |
 
-> 출처: 서버 166 `~/josun/ocr_test/results/compare2.md`(저장소에는 없음). GPU는 nvidia-smi로 잰 프로세스 최대값이고 Paddle이 미리 잡아 두는 몫이 포함된다.
+> 출처: [`results/compare2.md`](results/compare2.md). GPU는 nvidia-smi로 잰 프로세스 최대값이고 Paddle이 미리 잡아 두는 몫이 포함된다.
 > A.X는 `axvl_nf4.summary.json`의 최대값. 이 표의 KoHandOCR은 서비스 코드의 중복 거르기를 넣기 전 값이다(서비스는 1.4%).
 
 - **KoHandOCR**([gaebalja626/KoHandOCR](https://huggingface.co/gaebalja626/KoHandOCR)): 정확도가 A.X와 비슷하고 틀린 곳을 가장 많이 그대로 옮겼다. 그래서 골랐다.
@@ -79,7 +83,7 @@ A.X VL은 지시문을 바꿔도 틀린 글자를 고쳐 읽는 일이 줄지 �
 ### 이전 단계: VLM 후보 비교와 A.X 4.0 VL Light 선택 (12.09)
 
 아래는 KoHandOCR로 바꾸기 전, VLM으로 OCR을 만들던 단계의 기록이다. A.X VL 코드(`page/ocr_service.py`)는 지우지 않았고,
-서비스 서버에서 `OCR_ENGINE=axvl`로 다시 쓸 수 있다(PR #7).
+서비스 서버에서 `OCR_ENGINE=axvl`로 다시 쓸 수 있다.
 
 #### 당시 핵심 성과
 
@@ -103,7 +107,7 @@ A.X VL은 지시문을 바꿔도 틀린 글자를 고쳐 읽는 일이 줄지 �
 
 | 누가 | 한 일 |
 |---|---|
-| **나** | **방향 결정**: 원고지 칸 분류 방식에서 빈 종이 사진 방식으로 방향을 바꿨다.<br>**요구사항 정의**: 서비스 흐름(밖에서 쓴 글 → OCR → 확인·수정 → 평가 LLM)에 맞춰 OCR 요구사항을 정했다. 핵심은 맞춤법을 고치지 않고 보이는 그대로 읽는 것이다.<br>**후보·기준 결정**: 후보 모델과 평가 기준(CER, 속도, 4비트 전후 GPU 메모리)을 정했다.<br>**데이터**: AI Hub 한국어 손글씨 데이터를 확보했다.<br>**시험 답안 제작**: 시험용 손글씨 답안 5장을 직접 쓰고 찍었다. 맞춤법을 일부러 틀리게 넣었고, 정답 글과 틀린 곳 목록도 정리했다.<br>**몰래 고침 대응**: 맞춤법 몰래 고침 문제를 발견했다. 지시문은 한 번만 조정하고 추가 학습은 하지 않으며, 알려진 한계로 기록하기로 정했다.<br>**시험 범위 결정**: 시험 시간을 줄이려고 약한 후보(VARCO)의 4비트 시험을 생략했다.<br>**화면 단순화**: 확인·수정 화면을 우선 직접 고쳐 쓰는 방식으로 단순화하기로 했다.<br>**최종 모델 선택**: A.X 4.0 VL Light 4비트를 골랐다.<br>**검토**: 방향과 기준은 AI 도구의 제안을 검토해 내가 결정했다. |
+| **나** | **방향 결정**: 원고지 칸 분류 방식에서 빈 종이 사진 방식으로 방향을 바꿨다.<br>**요구사항 정의**: 서비스 흐름(밖에서 쓴 글 → OCR → 확인·수정 → 평가 LLM)에 맞춰 OCR 요구사항을 정했다. 핵심은 맞춤법을 고치지 않고 보이는 그대로 읽는 것이다.<br>**후보·기준 결정**: 후보 모델과 평가 기준(CER, 속도, 4비트 전후 GPU 메모리)을 정했다.<br>**데이터**: AI Hub 한국어 손글씨 데이터를 확보했다.<br>**시험 답안 제작**: 시험용 손글씨 답안 5장을 직접 쓰고 찍었다. 맞춤법을 일부러 틀리게 넣었고, 정답 글과 틀린 곳 목록도 정리했다.<br>**몰래 고침 대응**: 맞춤법 몰래 고침 문제를 발견했다. 지시문은 한 번만 조정하고 추가 학습은 하지 않으며, 알려진 한계로 기록하기로 정했다.<br>**시험 범위 결정**: 시험 시간을 줄이려고 약한 후보(VARCO)의 4비트 시험을 생략했다.<br>**화면 단순화**: 확인·수정 화면을 우선 직접 고쳐 쓰는 방식으로 단순화하기로 했다.<br>**최종 모델 선택**: A.X 4.0 VL Light 4비트를 골랐다. (12.09 당시, 이후 KoHandOCR로 교체)<br>**검토**: 방향과 기준은 AI 도구의 제안을 검토해 내가 결정했다. |
 | 팀원 | 없음. 평가 LLM은 팀원 담당 모듈이다. 이 작업은 그 입력 JSON을 만든다. |
 | AI 도구 (Claude Code) | 코드 작성, 데이터 합성, 모델 내려받기와 평가 실행, 문제 원인 분석 보조(A.X 속도, 폭주) |
 
