@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/backend';
 import { getConfig, setConfig, type AppConfig } from '../api/config';
 import type { SubmissionSummary } from '../api/types';
-import { gradeOf, GRADE_INFO } from '../api/services';
+import { aiHealth, gradeOf, GRADE_INFO } from '../api/services';
 import Wongoji from '../components/Wongoji';
 import { MemoBar, MemoTab, useMemos, ago } from '../components/Memo';
 import { Dialog, ErrorBox, Loading, Screen, Seal, Sheet } from '../components/ui';
@@ -143,6 +143,7 @@ export function Others() {
 export function Settings() {
   const [c, setC] = useState<AppConfig>(getConfig());
   const [health, setHealth] = useState<string | null>(null);
+  const [aiStatus, setAiStatus] = useState<string | null>(null);
   const [reset, setReset] = useState(false);
   const upd = (p: Partial<AppConfig>) => { const n = { ...c, ...p }; setC(n); setConfig(n); };
   const check = async () => {
@@ -152,6 +153,14 @@ export function Settings() {
       const v = await r.json();
       setHealth(`연결됨 · ${v.hunjang_version ?? ''} · ${v.llm_backend ?? ''} ${v.model ?? ''}`);
     } catch { setHealth('연결 실패 · 주소와 서버가 켜져 있는지 확인하세요'); }
+  };
+  const checkAi = async () => {
+    setAiStatus('확인 중…');
+    try {
+      const h = await aiHealth();
+      const name: Record<string, string> = { qg: '문제생성', memo: '메모봇', ocr: 'OCR' };
+      setAiStatus(`연결됨 · ${Object.entries(h.models).map(([k, m]) => `${name[k] ?? k} ${m.loaded ? '✓' : '✗'}`).join(' · ')}`);
+    } catch { setAiStatus('연결 실패 · 주소와 AI 서버가 켜져 있는지 확인하세요'); }
   };
   const field = { width: '100%', border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px', background: '#fffdf8', marginTop: 4 } as const;
   return (
@@ -169,6 +178,10 @@ export function Settings() {
         <div className="small muted">에뮬레이터에서 이 PC의 서버는 http://10.0.2.2:8000, 실제 폰은 서버 PC의 IP 주소를 넣으세요.</div>
         <button className="btn light sm" onClick={check}>서버 연결 확인</button>
         {health && <div className="small">{health}</div>}
+        <label>AI 서버 주소<input style={field} value={c.aiServerUrl} onChange={e => upd({ aiServerUrl: e.target.value.trim() })} placeholder="http://210.94.172.166:8001" /></label>
+        <div className="small muted">문제생성·메모봇·OCR을 부르는 서버예요. 서버 모드에서만 써요.</div>
+        <button className="btn light sm" onClick={checkAi}>AI 서버 연결 확인</button>
+        {aiStatus && <div className="small">{aiStatus}</div>}
       </div>
       <div className="card list" style={{ marginTop: 12 }}>
         <label>이름(훈장님이 부르는 이름)<input style={field} value={c.studentName} onChange={e => upd({ studentName: e.target.value })} /></label>

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Wongoji from '../components/Wongoji';
 import { MemoBar, MemoTab, useMemos } from '../components/Memo';
+import { memoSessionId } from '../api/services';
 import { Dialog, Screen, Sheet } from '../components/ui';
 import { getDraft, setDraft, type Draft } from '../store';
 
@@ -12,7 +13,8 @@ export default function Write() {
   const [confirm, setConfirm] = useState(false);
   const [showTopic, setShowTopic] = useState(false);
   const [leave, setLeave] = useState(false);
-  const memo = useMemos();
+  // 답안 화면이 열리면 메모봇 세션 시작(이 답안 기준 id, 과거시험은 5회 제한)
+  const memo = useMemos(d ? { id: memoSessionId(d.source, d.topic.id), mode: d.source === 'gwageo' ? 'gwageo' : 'seodang', problem: d.topic.text } : null);
   useEffect(() => { if (!d) nav('/', { replace: true }); }, [d, nav]);
   useEffect(() => { if (!d) return; const t = setTimeout(() => setDraft(d), 400); return () => clearTimeout(t); }, [d]);
   if (!d) return null;

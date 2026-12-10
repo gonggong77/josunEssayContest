@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { runOcr } from '../api/services';
+import { getConfig } from '../api/config';
 import type { Topic } from '../api/types';
 import { SAMPLE_TOPIC } from '../data/sample';
 import Wongoji from '../components/Wongoji';
@@ -17,6 +18,7 @@ export default function Ocr() {
   const [img, setImg] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [unc, setUnc] = useState<number[]>([]);
+  const [err, setErr] = useState<string | null>(null);
   const [topicText, setTopicText] = useState(st.topic?.text ?? SAMPLE_TOPIC.text);
   const fileCam = useRef<HTMLInputElement>(null);
   const fileAlbum = useRef<HTMLInputElement>(null);
@@ -25,10 +27,16 @@ export default function Ocr() {
     if (!f) return;
     setImg(URL.createObjectURL(f));
     setStage('reading');
-    const r = await runOcr(f);
-    setText(r.text);
-    setUnc(r.uncertain);
-    setStage('check');
+    setErr(null);
+    try {
+      const r = await runOcr(f, st.topic?.text);
+      setText(r.text);
+      setUnc(r.uncertain);
+      setStage('check');
+    } catch (e) {
+      setErr((e as Error).message); // 예: 종이 전체가 잘 보이게 다시 찍어 주세요
+      setStage('shoot');
+    }
   };
   const submit = () => {
     const topic: Topic = st.topic ?? { id: `ocr-${Date.now()}`, text: topicText, length: Number(topicText.match(/(\d{3,4})자/)?.[1] ?? 800) };
@@ -42,7 +50,7 @@ export default function Ocr() {
         bottom={<button className="btn dark" onClick={submit}>원고지로 옮기고 계속하기</button>}>
         <div className="card row" style={{ alignItems: 'center', padding: 10 }}>
           {img && <img src={img} style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 8, flex: 'none' }} />}
-          <div><b className="small">{kind} 1장 · {text.replace(/\s/g, '').length}자 인식</b><div className="small muted">OCR 목업 결과 · 실제 OCR 모델 연결 시 사진 내용으로 바뀜</div></div>
+          <div><b className="small">{kind} 1장 · {text.replace(/\s/g, '').length}자 인식</b>{getConfig().mode !== 'server' && <div className="small muted">OCR 목업 결과 · 실제 OCR 모델 연결 시 사진 내용으로 바뀜</div>}</div>
           <button className="chip" style={{ flex: 'none' }} onClick={() => setStage('shoot')}>다시 찍기</button>
         </div>
         <div className="notice" style={{ margin: '10px 0' }}>빨갛게 표시된 글자는 읽기가 자신 없는 곳이에요. 읽기가 틀린 글자만 고치세요. 평가는 원래 답안 그대로 해요.</div>
@@ -74,6 +82,12 @@ export default function Ocr() {
           <span key={`${v}${h}`} style={{ position: 'absolute', [String(v).toLowerCase()]: 8, [String(h).toLowerCase()]: 8, width: 22, height: 22, [`border${v}`]: '3px solid var(--red)', [`border${h}`]: '3px solid var(--red)' }} />
         ))}
       </div>
+      {err && stage === 'shoot' && (
+        <div className="notice" style={{ marginTop: 14 }}>
+          {err}
+          <div><button className="chip" style={{ marginTop: 8 }} onClick={() => { setErr(null); fileCam.current?.click(); }}>다시 찍기</button></div>
+        </div>
+      )}
       {stage === 'reading' ? (
         <div className="card" style={{ marginTop: 14 }}>
           <b>글자를 읽는 중이에요</b>

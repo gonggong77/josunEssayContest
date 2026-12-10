@@ -1,37 +1,52 @@
 // 메모봇: 답안 화면 아래 질문창 + 옆 '메모' 탭. 싱글턴(1문 1답), 답안을 내면 메모는 지워진다.
-import { useState } from 'react';
-import { askMemo } from '../api/services';
+// 답안 화면이 열리면 메모봇 세션을 시작한다(과거시험 5회 제한, 서당 제한 없음). session을 안 주면 기본 세션(서당 규칙).
+import { useEffect, useState } from 'react';
+import { askMemo, startMemo, type MemoMode } from '../api/services';
+import { getConfig } from '../api/config';
 import { getMemos, setMemos, type MemoItem } from '../store';
 import { Portal, Sheet } from './ui';
 
-export function useMemos() {
+export interface MemoSession { id: string; mode: MemoMode; problem: string }
+
+export function useMemos(session?: MemoSession | null) {
   const [memos, set] = useState<MemoItem[]>(getMemos());
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const sessionId = session?.id ?? `${getConfig().studentId}:memo`;
+  useEffect(() => {
+    if (!session) return;
+    startMemo(session.id, session.mode, session.problem).then(r => setRemaining(r.remaining)).catch(() => {});
+  }, [session?.id]); // eslint-disable-line
   const add = (m: MemoItem) => { const next = [m, ...memos]; set(next); setMemos(next); };
-  return { memos, add };
+  return { memos, add, sessionId, remaining, setRemaining };
 }
 
-export function MemoBar({ memos, add }: ReturnType<typeof useMemos>) {
+export function MemoBar({ memos, add, sessionId, remaining, setRemaining }: ReturnType<typeof useMemos>) {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
-  const [answer, setAnswer] = useState<MemoItem | null>(null);
+  const [answer, setAnswer] = useState<(MemoItem & { keep: boolean }) | null>(null);
+  const used = remaining === 0; // 과거시험 5번을 다 씀
   const ask = async () => {
-    if (!q.trim() || busy) return;
+    if (!q.trim() || busy || used) return;
     setBusy(true);
-    const r = await askMemo(q.trim());
-    const m: MemoItem = { ...r, at: new Date().toISOString() };
-    if (!r.refused) add(m);
-    setAnswer(m);
-    setQ('');
-    setBusy(false);
+    try {
+      const r = await askMemo(sessionId, q.trim());
+      const m: MemoItem = { id: r.id, q: r.q, a: r.a, refused: r.refused, at: new Date().toISOString() };
+      if (r.keep) add(m);
+      setRemaining(r.remaining);
+      setAnswer({ ...m, keep: r.keep });
+      setQ('');
+    } catch (e) {
+      setAnswer({ id: `err_${Date.now()}`, q: q.trim(), a: (e as Error).message, refused: true, keep: false, at: new Date().toISOString() });
+    } finally { setBusy(false); }
   };
   return (
     <>
       <div className="inputbar">
         <span className="avatar av-hunjang" style={{ background: 'var(--red-soft)', color: 'var(--red)' }}>메</span>
-        <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && ask()} placeholder="메모봇에게 배경지식 묻기 (예: 책문이 뭐야?)" />
-        <button className="send" disabled={!q.trim() || busy} onClick={ask}>{busy ? '…' : '↑'}</button>
+        <input value={q} disabled={used} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && ask()} placeholder={used ? '메모봇 질문 5번을 다 썼어요' : '메모봇에게 배경지식 묻기 (예: 책문이 뭐야?)'} />
+        <button className="send" disabled={!q.trim() || busy || used} onClick={ask}>{busy ? '…' : '↑'}</button>
       </div>
-      <div className="small muted" style={{ marginTop: -4, paddingLeft: 8 }}>고유명사·사실 정보만 답해요. 글쓰기 방법은 알려드리지 않아요. ({memos.length}개 저장됨)</div>
+      <div className="small muted" style={{ marginTop: -4, paddingLeft: 8 }}>고유명사·사실 정보만 답해요. 글쓰기 방법은 알려드리지 않아요. ({memos.length}개 저장됨{remaining !== null ? ` · 남은 질문 ${remaining}번` : ''})</div>
       {answer && (
         <Sheet onClose={() => setAnswer(null)}>
           <div className="row" style={{ alignItems: 'center', marginBottom: 10 }}>
@@ -41,7 +56,7 @@ export function MemoBar({ memos, add }: ReturnType<typeof useMemos>) {
           <div className="bubble me" style={{ marginLeft: 'auto', marginBottom: 10 }}>{answer.q}</div>
           <div className="card" style={{ fontSize: 14 }}>{answer.a}</div>
           <div className="small" style={{ color: answer.refused ? 'var(--ink2)' : 'var(--red)', margin: '10px 0' }}>
-            {answer.refused ? '이 질문은 메모로 남기지 않았어요.' : `✓ 답변이 메모로 저장됐어요 (메모 ${memos.length})`}
+            {!answer.keep ? '이 질문은 메모로 남기지 않았어요.' : `✓ 답변이 메모로 저장됐어요 (메모 ${memos.length})`}
           </div>
           <div className="notice" style={{ background: '#efe7da', color: 'var(--ink2)', marginBottom: 12 }}>이런 질문은 답하지 않아요 · 일반 단어의 뜻, 글 구조, 글을 잘 쓰는 방법 등 답안의 품질에 관여하는 질문</div>
           <div className="row">
