@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>과거길 인트로 시안</title>
+<meta name="claude:search" content="앱에 처음 들어갈 때 나오는 인트로 애니메이션 시안이에요. 갓 쓴 유생이 옛 지도 위 구불구불한 길을 걸으며 고을 네 곳을 지나고, 끝에서 장원급제해요. 한지색 옛 지도, 산줄기, 물길, 붉은 고을 표시가 있고 오른쪽 아래 SKIP 버튼이 있어요. 경로를 따라 움직이는 로딩 애니메이션과 비슷해요.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@700&text=%E5%A3%AF%E5%85%83%E5%8F%8A%E7%AC%AC&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 따뜻하고 장난스러운 옛 이야기, 학생이 7초 동안 보는 짧은 여정
+   IDEA: 대동여지도 한 폭. 붉은 고을, 톱니 산줄기, 겹줄 물길, 방안 격자
+   PICTURE: 세로 휴대폰 화면 전체가 지도, 유생이 붓 점선 길을 걸어 깃발까지
+   COLOUR and TYPE: 한지 #efe3c6, 먹 #2b2620, 고을 붉은색 #b23a2a, 산 #5d6b45, 물 #4f7a8c / Gowun Batang + Gowun Dodum
+   LAYOUT: 위 제목, 가운데 길, 아래 단계 설명과 SKIP. 데스크톱에선 휴대폰 틀 가운데 */
+:root{color-scheme:light dark;--bg:light-dark(#e6dcc6,#1c1915);--paper:light-dark(#efe3c6,#d9c9a4);--ink:#2b2620;--red:#b23a2a;--mt:#5d6b45;--water:#4f7a8c;--out:light-dark(#2b2620,#efe3c6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--out);font:16px/1.55 "Gowun Dodum",system-ui,sans-serif;min-height:100dvh;display:grid;place-items:center;gap:14px;padding:16px;overflow-x:clip}
+.phone{position:relative;width:min(390px,100%,calc((100dvh - 90px)*360/780));aspect-ratio:360/780;border-radius:34px;overflow:hidden;background:#efe3c6;box-shadow:0 0 0 9px #111,0 24px 60px rgba(0,0,0,.35);color:var(--ink)}
+@media(max-width:480px){body{padding:0;gap:0}.phone{width:100vw;height:100dvh;max-height:none;aspect-ratio:auto;border-radius:0;box-shadow:none}.bar{display:none}}
+svg#map{position:absolute;inset:0;width:100%;height:100%}
+.ttl{font-family:"Gowun Batang",serif;font-weight:700}
+.cap{position:absolute;left:16px;right:96px;bottom:22px;min-height:66px;opacity:0;transform:translateY(8px);transition:opacity .25s,transform .25s}
+.cap.on{opacity:1;transform:none}
+.cap b{display:block;font-family:"Gowun Batang",serif;font-size:19px;line-height:1.2}
+.cap small{display:block;color:var(--red);font-size:13px;margin-bottom:2px}
+.cap span{font-size:14px;line-height:1.4;display:block}
+.skip{position:absolute;right:14px;bottom:24px;min-width:64px;height:44px;border:1.5px solid var(--ink);background:rgba(239,227,198,.85);color:var(--ink);border-radius:8px;font:700 14px "Gowun Dodum",sans-serif;letter-spacing:.04em;cursor:pointer}
+.skip:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#legs line{transform-origin:0 -4px}
+.walking #legL{animation:sw .32s ease-in-out infinite alternate}
+.walking #legR{animation:sw .32s ease-in-out infinite alternate-reverse}
+@keyframes sw{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
+.st .disc{fill:var(--paper);transition:fill .3s}.st .ic{stroke:var(--ink);transition:stroke .3s}
+.st.on .disc{fill:var(--red)}.st.on .ic{stroke:#fff6e4}
+.st .lbl{opacity:0;transition:opacity .3s}.st.on .lbl{opacity:1}
+.st .ring{fill:none;stroke:var(--red);stroke-width:2;opacity:0}
+.st.on .ring{animation:ring .7s ease-out}
+@keyframes ring{from{opacity:.9;r:18px}to{opacity:0;r:34px}}
+.fin{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:14px;padding:24px;text-align:center;background:rgba(239,227,198,.78);backdrop-filter:blur(1.5px);opacity:0;pointer-events:none;transition:opacity .45s}
+.fin.on{opacity:1;pointer-events:auto;transition-delay:.45s}
+.hong{width:120px;height:178px;background:linear-gradient(160deg,#c9483a,#a2302a);border:3px solid #7d221c;border-radius:4px;box-shadow:0 10px 24px rgba(80,20,10,.35),inset 0 0 0 5px rgba(255,230,200,.25);display:grid;place-items:center;transform:scale(.6) rotate(-6deg);transition:transform .55s cubic-bezier(.3,1.6,.5,1)}
+.fin.on .hong{transform:scale(1) rotate(-2deg)}
+.hong p{margin:0;writing-mode:vertical-rl;font:700 32px/1 "Noto Serif KR",serif;color:#26180f;letter-spacing:.08em}
+.fin h2{margin:4px 0 0;font:700 clamp(24px,7vw,30px)/1.15 "Gowun Batang",serif;text-wrap:balance}
+.fin p.s{margin:0;font-size:15px}
+.go{height:48px;padding:0 30px;border:0;border-radius:24px;background:var(--ink);color:#fff6e4;font:700 16px "Gowun Dodum",sans-serif;cursor:pointer}
+.again{background:none;border:0;color:var(--ink);text-decoration:underline;font:14px "Gowun Dodum",sans-serif;min-height:44px;cursor:pointer}
+.home{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:24px;background:var(--paper);font-size:15px}
+.home.on{display:grid}
+.bar{display:flex;gap:10px;align-items:center;font-size:13px;flex-wrap:wrap;justify-content:center}
+.bar button{min-height:40px;padding:0 16px;border-radius:20px;border:1.5px solid currentColor;background:none;color:inherit;font:14px "Gowun Dodum",sans-serif;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.walking #legL,.walking #legR,.st.on .ring{animation:none}.hong,.cap,.fin{transition:none}}
+</style>
+</head>
+<body>
+<div class="phone" id="ph">
+<svg id="map" viewBox="0 0 360 780" preserveAspectRatio="xMidYMid meet" aria-label="옛 지도 위 과거길">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#8a6f45" stroke-width=".5" opacity=".22"/></pattern>
+    <filter id="rough"><feTurbulence baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 .45 0 0 0 0 .35 0 0 0 0 .2 0 0 0 .07 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+    <mask id="reveal"><path id="rv" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"/></mask>
+  </defs>
+  <rect width="360" height="780" fill="#efe3c6"/>
+  <rect width="360" height="780" fill="url(#grid)"/>
+  <rect width="360" height="780" filter="url(#rough)"/>
+  <g id="water" fill="none" stroke="#4f7a8c" stroke-linecap="round"></g>
+  <g id="mts" fill="none" stroke="#5d6b45" stroke-width="2.1" stroke-linejoin="round"></g>
+  <g id="towns" fill="#efe3c6" stroke="#b23a2a" stroke-width="1.4"></g>
+  <!-- 제목 -->
+  <g transform="translate(180 132)" text-anchor="middle">
+    <text class="ttl" y="-6" font-size="38" fill="#2b2620">조선논술대전</text>
+    <text y="26" font-size="15" fill="#2b2620" font-family="Gowun Dodum">붓 한 자루 들고 과거길에 올라요</text>
+    <g transform="translate(104 -44) rotate(8)"><rect x="-15" y="-15" width="30" height="30" rx="3" fill="#b23a2a"/><text y="7" font-size="19" fill="#f5ecd6" class="ttl">論</text></g>
+  </g>
+  <!-- 길 -->
+  <path id="road" fill="none" stroke="#7b6648" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 8" opacity=".75"/>
+  <path id="trail" fill="none" stroke="#2b2620" stroke-width="5" stroke-linecap="round" stroke-dasharray="9 7" mask="url(#reveal)"/>
+  <g id="stations"></g>
+  <!-- 도착 깃발 -->
+  <g id="flag" transform="translate(326 642)">
+    <ellipse rx="12" ry="3.5" fill="#2b2620" opacity=".18"/>
+    <line y1="0" y2="-40" stroke="#2b2620" stroke-width="2.2"/>
+    <path d="M1 -40 Q14 -36 24 -38 Q18 -31 24 -24 Q12 -27 1 -25Z" fill="#b23a2a" stroke="#7d221c" stroke-width="1"/>
+    <text x="0" y="18" text-anchor="middle" font-size="12" fill="#2b2620" font-family="Gowun Batang" font-weight="700">급제</text>
+  </g>
+  <!-- 유생 -->
+  <g id="hero"><g id="flip">
+    <ellipse cx="0" cy="0" rx="9" ry="2.6" fill="#2b2620" opacity=".2"/>
+    <g id="legs" stroke="#2b2620" stroke-width="2.2" stroke-linecap="round"><line id="legL" x1="-2" y1="-4" x2="-2" y2="0"/><line id="legR" x1="2" y1="-4" x2="2" y2="0"/></g>
+    <g id="bag" opacity="0"><rect x="-12" y="-17" width="8" height="8" rx="1.5" fill="#3f6c8e" stroke="#2b2620" stroke-width=".8"/><path d="M-11 -17 L-6 -13" stroke="#f5ecd6" stroke-width=".8"/></g>
+    <path d="M-6 -16 Q0 -18 6 -16 L8 -3 Q0 -1 -8 -3Z" fill="#f8f3e6" stroke="#2b2620" stroke-width="1.1"/>
+    <path d="M0 -16 L-2 -9 M-6 -9 H6" stroke="#2b2620" stroke-width=".8" fill="none"/>
+    <g id="brush" opacity="0"><line x1="6" y1="-11" x2="13" y2="-19" stroke="#7a4f2a" stroke-width="1.6"/><path d="M13 -19 l2.5 -3.5 l-.6 3.2z" fill="#2b2620"/></g>
+    <circle cy="-21" r="5" fill="#f1d3b0" stroke="#2b2620" stroke-width=".9"/>
+    <circle cx="2.2" cy="-21.5" r=".8" fill="#2b2620"/>
+    <path d="M-3 -18 L-4 -14 M3 -18 L4 -14" stroke="#2b2620" stroke-width=".5"/>
+    <ellipse cy="-25.5" rx="11.5" ry="2.4" fill="#2b2620" opacity=".9"/>
+    <path d="M-4 -26 Q-4 -32 0 -32 Q4 -32 4 -26Z" fill="#2b2620"/>
+    <g id="flower" opacity="0" fill="none" stroke-width="1.1">
+      <path d="M2 -31 Q10 -42 20 -36" stroke="#5d6b45"/><path d="M-2 -31 Q-10 -42 -20 -36" stroke="#5d6b45"/>
+      <g fill="#e0607a" stroke="none"><circle cx="8" cy="-38" r="1.8"/><circle cx="14" cy="-39" r="1.8"/><circle cx="20" cy="-36" r="2"/><circle cx="-8" cy="-38" r="1.8"/><circle cx="-14" cy="-39" r="1.8"/><circle cx="-20" cy="-36" r="2"/></g>
+      <g fill="#f2c94c" stroke="none"><circle cx="11" cy="-39.5" r="1.3"/><circle cx="-11" cy="-39.5" r="1.3"/></g>
+    </g>
+  </g></g>
+</svg>
+<div class="cap" id="cap" aria-live="polite"><small id="capN"></small><b id="capT"></b><span id="capD"></span></div>
+<button class="skip" id="skip" type="button">SKIP</button>
+<div class="fin" id="fin">
+  <div class="hong"><p>壯元及第</p></div>
+  <h2>글솜씨가 늘어 장원급제!</h2>
+  <p class="s">이제 내 차례예요. 첫 논제를 받으러 가 볼까요?</p>
+  <button class="go" id="go" type="button">시작하기</button>
+  <button class="again" id="again2" type="button">한 번 더 보기</button>
+</div>
+<div class="home" id="home"><div><b class="ttl" style="font-size:22px">여기서 서비스 첫 화면이 열려요</b><br>시안이라 실제 화면 대신 이 안내만 보여요.<br><button class="again" id="again3" type="button">인트로 다시 보기</button></div></div>
+</div>
+<div class="bar"><button id="replay" type="button">처음부터 다시 재생</button><span>전체 약 7초 · 시안</span></div>
+
+<script>
+{
+const NS='http://www.w3.org/2000/svg';
+const $=id=>document.getElementById(id);
+const D='M26 304 C70 286 102 284 140 290 C222 298 324 318 300 386 C284 440 122 420 92 492 C66 548 118 602 200 602 C252 602 290 628 326 642';
+$('road').setAttribute('d',D);$('trail').setAttribute('d',D);$('rv').setAttribute('d',D);
+const road=$('road'),TOTAL=road.getTotalLength();
+const rv=$('rv');rv.style.strokeDasharray=TOTAL;rv.style.strokeDashoffset=TOTAL;
+
+/* 산줄기(톱니)·물길(겹줄)·작은 고을 */
+const ridges=[[[8,238],[70,226],[130,240],[200,232],[262,244],[352,226]],[[150,350],[196,360],[236,352]],[[214,468],[262,482],[316,470],[356,494]],[[8,560],[30,600],[58,640],[110,688],[160,712]],[[250,690],[300,700],[352,684]],[[12,410],[34,380],[30,350]]];
+ridges.forEach(pts=>{
+  const tmp=document.createElementNS(NS,'path');tmp.setAttribute('d','M'+pts.map(p=>p.join(' ')).join(' L'));
+  $('mts').appendChild(tmp);const L=tmp.getTotalLength();let d='';
+  for(let s=0,i=0;s<=L;s+=5,i++){const p=tmp.getPointAtLength(s);d+=(i?'L':'M')+p.x.toFixed(1)+' '+(p.y-(i%2?7:0)).toFixed(1)}
+  tmp.setAttribute('d',d);tmp.setAttribute('fill','rgba(93,107,69,.12)');
+});
+[['M360 450 C320 470 300 520 262 560 C236 588 246 640 236 700 C230 740 250 760 244 780',3.4],['M0 470 C30 470 50 500 70 530',2.4],['M360 150 C330 170 334 200 312 214',2.4]].forEach(([d,w])=>{
+  const a=document.createElementNS(NS,'path');a.setAttribute('d',d);a.setAttribute('stroke-width',w+2.4);$('water').appendChild(a);
+  const b=document.createElementNS(NS,'path');b.setAttribute('d',d);b.setAttribute('stroke','#efe3c6');b.setAttribute('stroke-width',w);$('water').appendChild(b);
+});
+[].forEach(([x,y])=>{const c=document.createElementNS(NS,'circle');c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',3.6);$('towns').appendChild(c)});
+
+/* 정거장 4곳 */
+const ST=[
+ {x:140,y:290,n:'첫째 고을',t:'서당 입문',d:'뉴스와 책문에서 고른 논제를 받아요.',lx:0,ly:-28,ic:'M-9 -1 L0 -8 L9 -1 M-6 -2 V7 H6 V-2 M-2 7 V2 H2 V7'},
+ {x:300,y:386,n:'둘째 고을',t:'원고지에 쓰기',d:'막히면 메모봇에게 묻고, 손글씨는 사진으로 올려요.',lx:-62,ly:5,ic:'M-8 -8 H8 V8 H-8Z M-8 -2.7 H8 M-8 2.7 H8 M-2.7 -8 V8 M2.7 -8 V8'},
+ {x:92,y:492,n:'셋째 고을',t:'채점',d:'표현·구성·내용을 항목마다 꼼꼼히 채점받아요.',lx:0,ly:-28,ic:'M-8 1 L-3 6 L8 -6'},
+ {x:200,y:602,n:'넷째 고을',t:'훈장님 수업',d:'약한 부분을 분야별 스승과 함께 고쳐요.',lx:0,ly:36,ic:'M-10 0 H10 M-4 0 V-6 H4 V0 M-5 3 Q0 9 5 3'}
+];
+ST.forEach((s,i)=>{
+  let best=0,bd=1e9;for(let l=0;l<=TOTAL;l+=1){const p=road.getPointAtLength(l),dd=(p.x-s.x)**2+(p.y-s.y)**2;if(dd<bd){bd=dd;best=l}}
+  s.L=best;
+  const g=document.createElementNS(NS,'g');g.setAttribute('class','st');g.setAttribute('transform',`translate(${s.x} ${s.y})`);
+  g.innerHTML=`<circle class="ring" r="18"/><circle class="disc" r="18" stroke="#b23a2a" stroke-width="2.6"/><path class="ic" d="${s.ic}" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <g class="lbl"><text x="${s.lx}" y="${s.ly}" text-anchor="middle" font-size="14" font-family="Gowun Batang" font-weight="700" fill="#2b2620" stroke="#efe3c6" stroke-width="4" paint-order="stroke">${s.t}</text></g>`;
+  $('stations').appendChild(g);s.g=g;
+});
+
+/* 시간표: 걷기 3.9초 + 고을마다 0.6초 멈춤 */
+const stops=[...ST.map(s=>s.L),TOTAL],WALK=3900,PAUSE=600;let tl=[],t=0,prev=0;
+stops.forEach((L,i)=>{const dur=WALK*(L-prev)/TOTAL;tl.push({a:t,b:t+dur,from:prev,to:L,walk:1});t+=dur;if(i<4){tl.push({a:t,b:t+PAUSE,at:L,st:i});t+=PAUSE}prev=L});
+const END=t;
+const ease=x=>x<.5?2*x*x:1-(-2*x+2)**2/2;
+const hero=$('hero'),flip=$('flip'),cap=$('cap');
+let start=0,raf=0,dir=1,shown=-1,done=false;
+
+function place(l,bob){
+  const p=road.getPointAtLength(l),q=road.getPointAtLength(Math.min(TOTAL,l+2));
+  if(Math.abs(q.x-p.x)>.3)dir=q.x>=p.x?1:-1;
+  hero.setAttribute('transform',`translate(${p.x.toFixed(1)} ${(p.y-bob).toFixed(1)}) scale(1.45)`);
+  flip.setAttribute('transform',`scale(${dir} 1)`);
+  rv.style.strokeDashoffset=TOTAL-l;
+}
+function reach(i){
+  if(shown>=i)return;shown=i;ST[i].g.classList.add('on');
+  if(i===0)$('bag').setAttribute('opacity',1);
+  if(i===1)$('brush').setAttribute('opacity',1);
+  $('capN').textContent=ST[i].n;$('capT').textContent=ST[i].t;$('capD').textContent=ST[i].d;cap.classList.add('on');
+}
+function finish(){
+  if(done)return;done=true;cancelAnimationFrame(raf);
+  ST.forEach((s,i)=>reach(i));place(TOTAL,0);hero.classList.remove('walking');
+  $('flower').setAttribute('opacity',1);cap.classList.remove('on');$('skip').hidden=true;
+  $('fin').classList.add('on');
+}
+function frame(now){
+  const e=now-start;if(e>=END){finish();return}
+  const s=tl.find(x=>e>=x.a&&e<x.b);
+  if(s.walk){const k=ease((e-s.a)/(s.b-s.a));hero.classList.add('walking');if(shown>=0&&k>.15&&k<.9)cap.classList.remove('on');const l=s.from+(s.to-s.from)*k;place(l,Math.abs(Math.sin(e/160))*1.6);ST.forEach((x,i)=>{if(l>=x.L-.5&&i>shown){reach(i)}})}
+  else{hero.classList.remove('walking');place(s.at,0);reach(s.st)}
+  raf=requestAnimationFrame(frame);
+}
+function play(){
+  cancelAnimationFrame(raf);done=false;shown=-1;dir=1;
+  ST.forEach(s=>s.g.classList.remove('on'));['bag','brush','flower'].forEach(id=>$(id).setAttribute('opacity',0));
+  $('fin').classList.remove('on');$('home').classList.remove('on');cap.classList.remove('on');$('skip').hidden=false;
+  place(0,0);
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return}
+  start=performance.now()+350;raf=requestAnimationFrame(function w(n){if(n<start){raf=requestAnimationFrame(w);return}frame(n)});
+}
+$('skip').addEventListener('click',finish);
+$('go').addEventListener('click',()=>$('home').classList.add('on'));
+['replay','again2','again3'].forEach(id=>$(id).addEventListener('click',play));
+const go=()=>play();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(go);else go();
+}
+</script>
+</body>
+</html>
