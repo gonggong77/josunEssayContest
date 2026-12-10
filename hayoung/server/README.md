@@ -6,12 +6,17 @@
 |---|---|---|
 | 문제생성 | `question_gen/ft/qg_service.py` `QGService(mode="adapter")` | A.X 4.0 Light NF4 + v1 LoRA 어댑터(`runs/ax_qg_v1/adapter`) |
 | 메모봇 | `memo/memo_service.py` `MemoService` | 위 A.X 원본을 **같이 씀**(부를 때 어댑터를 끔) |
-| OCR | `ocr/page/ocr_service.py` `PhotoOCR(quant="nf4")`, `build_result` | A.X 4.0 VL Light NF4 |
+| OCR | `kohand_ocr.py` `KoHandOCR`, `build_result` (기본, `OCR_ENGINE=kohand`) | [KoHandOCR](https://huggingface.co/gaebalja626/KoHandOCR): PP-OCRv5_mobile_det + 한국어 손글씨 PP-OCRv5_server_rec |
+| OCR(예전) | `ocr/page/ocr_service.py` `PhotoOCR(quant="nf4")`, `build_result` (`OCR_ENGINE=axvl`) | A.X 4.0 VL Light NF4 |
 
-- 모델은 서버를 켤 때 한 번만 올립니다. 서버 166(RTX 4090)에서 GPU 약 13GB(문제생성+메모봇 5.4GB, OCR 7.9GB).
+- 모델은 서버를 켤 때 한 번만 올립니다. 서버 166(RTX 4090)에서 GPU 약 8GB(문제생성+메모봇 5.4GB, OCR KoHandOCR 최대 2.3GB).
+  예전 A.X VL OCR은 7.9GB였습니다.
 - GPU를 쓰는 요청은 한 번에 하나씩 처리합니다(`asyncio.Lock`). 동시에 들어오면 차례로 기다립니다.
-- **OCR은 별도 프로세스입니다.** A.X VL의 원격 코드가 transformers 5.x와 맞지 않아 OCR만 `ocr/page/.venv_tf4`(transformers 4.53)에서
-  `ocr_worker.py`로 돌리고, 서버와는 JSON 한 줄씩 주고받습니다. 서버를 켜면 자동으로 같이 켜지고, 서버를 끄면 같이 꺼집니다.
+- **OCR은 별도 프로세스입니다.** `ocr_worker.py`를 OCR 엔진용 파이썬으로 띄우고, 서버와는 JSON 한 줄씩 주고받습니다.
+  서버를 켜면 자동으로 같이 켜지고, 서버를 끄면 같이 꺼집니다.
+  - `kohand`(기본): `server/.venv_ocr`(paddlepaddle-gpu 3.2.0 + paddleocr 3.8.0). 모델은 처음 켤 때 받아 `server/.cache/`에만 둡니다.
+  - `axvl`: `ocr/page/.venv_tf4`(transformers 4.53). A.X VL의 원격 코드가 transformers 5.x와 맞지 않기 때문입니다.
+- 두 엔진의 `/ocr` 요청·응답 모양은 같습니다(`ocr.engine` 값과 `ocr.*.attempts` 안의 기록만 다름). 자세한 비교는 아래 [OCR 엔진](#ocr-엔진-kohandocr).
 - 대화 상태(문제생성 학생별 기억, 메모봇 세션)는 **서버 메모리에만** 있습니다. 서버를 다시 켜면 사라집니다(DB 저장은 남은 일).
 
 ## 실행 (서버 166)
@@ -22,6 +27,12 @@
 cd ~/josun/server                       # 저장소의 hayoung/server
 ~/miniconda3/envs/llm-torch/bin/python -m venv --system-site-packages .venv
 .venv/bin/pip install fastapi           # uvicorn·torch·transformers 등은 llm-torch 것을 씀
+
+# OCR(KoHandOCR)용 가상환경: 서버 166의 시스템 파이썬에 ensurepip가 없어 get-pip.py로 pip을 넣음
+python3 -m venv --without-pip .venv_ocr
+curl -sS -o /tmp/get-pip.py https://bootstrap.pypa.io/get-pip.py && .venv_ocr/bin/python /tmp/get-pip.py && rm /tmp/get-pip.py
+.venv_ocr/bin/pip install paddlepaddle-gpu==3.2.0 -i https://www.paddlepaddle.org.cn/packages/stable/cu126/
+.venv_ocr/bin/pip install setuptools paddleocr==3.8.0 paddlex==3.8.0 huggingface_hub==2.6.0
 ```
 
 켜기 / 끄기:
@@ -37,9 +48,11 @@ kill <app.py 프로세스 번호>              # 끄기(OCR 작업 프로세스�
 ```
 
 필요한 것(저장소에 없음, 서버에만 있음): `question_gen/.env`(뉴스 키), `question_gen/runs/ax_qg_v1/adapter/`,
-`memo/.env`(사전 키), `memo/team_tools/`, `ocr/page/.venv_tf4/`, `ocr/page/models/ax4vl_light`.
+`memo/.env`(사전 키), `memo/team_tools/`, `server/.venv_ocr/`, `server/.cache/`(KoHandOCR 모델, 처음 켤 때 자동으로 받음).
+예전 OCR(`OCR_ENGINE=axvl`)로 돌릴 때만: `ocr/page/.venv_tf4/`, `ocr/page/models/ax4vl_light`.
 
-환경 변수(선택): `QG_RUN_DIR`(어댑터 run 폴더), `NEWS_OFFLINE=1`(뉴스 API 대신 저장된 캐시만), `OCR_PYTHON`(OCR용 파이썬),
+환경 변수(선택): `QG_RUN_DIR`(어댑터 run 폴더), `NEWS_OFFLINE=1`(뉴스 API 대신 저장된 캐시만),
+`OCR_ENGINE=kohand`(기본) / `axvl`(예전 A.X VL), `OCR_PYTHON`(OCR용 파이썬, 기본은 엔진에 맞춰 `.venv_ocr` 또는 `ocr/page/.venv_tf4`),
 `LOAD_QG=0` / `LOAD_MEMO=0` / `LOAD_OCR=0`(그 기능을 안 올림), `PORT`(기본 8001).
 
 ## 엔드포인트
@@ -63,7 +76,7 @@ kill <app.py 프로세스 번호>              # 끄기(OCR 작업 프로세스�
 {"ok": true,
  "models": {"qg":   {"loaded": true, "sec": 5.9, "run_dir": "ax_qg_v1", "news_offline": false},
             "memo": {"loaded": true, "shared_with": "qg", "dict_tool": true},
-            "ocr":  {"loaded": true, "sec": 3.8, "quant": "nf4", "gpu_gib": 5.32}},
+            "ocr":  {"loaded": true, "sec": 1.5, "engine": "kohand", "quant": "fp32", "gpu_gib": 0.5}},
  "gpu_busy": false}
 ```
 
@@ -170,21 +183,23 @@ kill <app.py 프로세스 번호>              # 끄기(OCR 작업 프로세스�
 {"image_b64": "data:image/jpeg;base64,/9j/4AAQ...", "topic_text": "[문제] 저작권 보호 기간을 ..."}
 ```
 
-응답 = `build_result(...)` 그대로(평가 LLM 입력 형식, `ocr/page/PLAN.md` 4장):
+응답 = `build_result(...)` 그대로(평가 LLM 입력 형식, `ocr/page/PLAN.md` 4장). 두 엔진 모두 같은 모양입니다. 아래는 KoHandOCR:
 
 ```json
-{"schema": "photo_ocr/0.1", "answer_id": "ans_20261209_171247", "mode": "seodang_photo",
+{"schema": "photo_ocr/0.1", "answer_id": "ans_20261210_121530", "mode": "seodang_photo",
  "status": "ok", "errors": [],
  "topic": {"text": "[문제] 저작권 보호 기간을 ...", "source": "typed"},
  "text": "학교에서 교복을 꼭 입어야 할까? 나는 교복 자율화에 찬성한다. ...",
- "sec": {"topic": 0.0, "answer": 2.02, "total": 2.02},
- "ocr": {"engine": "skt/A.X-4.0-VL-Light nf4 / photo_ocr/0.1", "topic": null,
-         "answer": {"image": "answer.jpg", "lines": ["..."], "attempts": [{"long_side": 2048, "tokens": 107, "sec": 1.98, "runaway": null}]},
+ "sec": {"topic": 0.0, "answer": 0.34, "total": 0.34},
+ "ocr": {"engine": "KoHandOCR (PP-OCRv5_mobile_det + PP-OCRv5_server_rec) / photo_ocr/0.1", "topic": null,
+         "answer": {"image": "answer.jpg", "lines": ["..."],
+                    "attempts": [{"engine": "kohand", "boxes": 51, "dropped_boxes": 0, "dedup_chars": 0, "sec": 0.34}]},
          "note": "..."},
- "created_at": "2026-12-09T17:12:47+09:00"}
+ "created_at": "2026-12-10T12:15:30+09:00"}
 ```
 
-읽기에 실패하면 HTTP 200에 `"status": "error"`, `errors: [{"kind": "answer", "code": "RUNAWAY"|"EMPTY"|"BAD_IMAGE", "message": "다시 찍어 주세요 …"}]`.
+읽기에 실패하면 HTTP 200에 `"status": "error"`, `errors: [{"kind": "answer", "code": "EMPTY"|"BAD_IMAGE", "message": "다시 찍어 주세요 …"}]`
+(예전 A.X VL은 같은 말 반복 폭주 때 `"RUNAWAY"`도 냄).
 앱은 `message`를 그대로 보여 주면 됩니다.
 
 ### 앱에서 부르는 예 (JavaScript)
@@ -202,16 +217,16 @@ const data = await res.json();   // data.topics[0].question
 서버가 켜진 상태에서 `python smoke_test.py [--base http://127.0.0.1:8001]`. 엔드포인트를 한 번씩 부르고(OCR은 `ocr/page/data/t3/T3_2.jpg`)
 결과와 걸린 시간을 출력합니다. 하나라도 틀리면 종료 코드 1.
 
-2026-12-09 서버 166 실행 결과: **16/16 통과** (같은 세션 다시 시작 시험 3개 추가 후)
+2026-12-10 서버 166 실행 결과(OCR KoHandOCR): **16/16 통과**
 
 | 시험 | 걸린 시간 |
 |---|---|
 | 상태 | 0.00초 |
-| 문제생성 추천(영어 id `society` → 사회) | 1.45초 |
-| 문제생성 기억 지우기 | 0.01초 |
+| 문제생성 추천(영어 id `society` → 사회) | 1.61초 |
+| 문제생성 기억 지우기 | 0.00초 |
 | 문제생성 잘못된 카테고리 → 400 | 0.00초 |
 | 메모봇 세션 시작(과거시험, 5번) | 0.00초 |
-| 메모봇 질문 "베른 협약이 뭐야?"(위키백과 답) | 1.58초 |
+| 메모봇 질문 "베른 협약이 뭐야?" | 1.67초 |
 | 메모봇 질문 "서론을 어떻게 시작하면 좋을까?"(거절) | 0.02초 |
 | 메모봇 메모 목록 | 0.00초 |
 | 메모봇 같은 세션 두 번 시작해도 횟수 유지(remaining 3, resumed true) | 0.00초 |
@@ -220,15 +235,50 @@ const data = await res.json();   // data.topics[0].question
 | 메모봇 제출 뒤 메모 없음 | 0.00초 |
 | 메모봇 제출 뒤에는 새로 시작(remaining 5) | 0.00초 |
 | 메모봇 세션 없이 질문(서당 자동 시작) | 0.77초 |
-| OCR T3_2.jpg(답안 사진, 논제는 직접 입력) | 1.79초 |
+| OCR T3_2.jpg(답안 사진, 논제는 직접 입력) | 0.34초 (예전 A.X VL 1.79초) |
 | OCR 잘못된 base64 → 400 | 0.00초 |
 
-따로 확인: 논제 사진까지 보낸 OCR(T3_1 + T4 인쇄 논제) 3.58초, 20MB 넘는 요청 413, CORS 사전 요청(OPTIONS) 허용, 임시 사진 파일 남지 않음,
+따로 확인(12-09, A.X VL 때): 논제 사진까지 보낸 OCR(T3_1 + T4 인쇄 논제) 3.58초, 20MB 넘는 요청 413, CORS 사전 요청(OPTIONS) 허용, 임시 사진 파일 남지 않음,
 다른 컴퓨터에서 `http://<서버 주소>:8001/health` 접속됨.
+
+## OCR 엔진 (KoHandOCR)
+
+12-10에 서버 OCR을 A.X VL(VLM)에서 KoHandOCR로 바꿨습니다. VLM은 글자는 잘 읽지만 학생이 틀리게 쓴 맞춤법을
+바르게 고쳐 읽는 일이 많았습니다(T3에서 틀린 곳 20개 중 10개). 원고지 스승·평가는 학생이 **쓴 그대로**가 필요합니다.
+
+- 설정: 모델 카드 `read_page.py`와 같음(PP-OCRv5_mobile_det + KoHandOCR `rec/`, 방향 보정·문서 펴기·글줄 방향 분류 끔,
+  `text_rec_score_thresh=0.3`). 모델 판은 `kohand_ocr.py`의 `REVISION`으로 고정.
+- **맞춤법 교정·사전·언어 모델 같은 후처리는 없습니다.** 모델이 읽은 글 그대로 쓰고, 글상자 정리 두 가지만 합니다.
+  1. 줄 정렬: 엔진이 돌려주는 순서는 같은 줄 안에서도 상자 높이가 조금만 달라도 뒤섞입니다(그대로 이으면 T3 CER 19.4%).
+     상자를 줄 단위로 묶어 위→아래, 줄 안은 왼쪽→오른쪽으로 다시 잇습니다.
+  2. 겹친 글상자 거르기: 다른 상자 안에 거의 다 들어가고(면적 80% 이상) 글도 겹치는 작은 상자는 버리고,
+     옆 상자와 겹치면서 앞 글 끝 = 뒤 글 앞인 글자는 한 번만 씁니다(T3_3 "소 / 소통하고" → "소통하고").
+
+T3 빈 종이 손글씨 5장 채점(`eval_ocr_t3.py`, `ocr/page/results/report.md`와 같은 방법, 12-10 서버 166):
+
+| | KoHandOCR (서버, 이 PR) | KoHandOCR (시험, 정리 전) | A.X VL nf4 (예전) |
+|---|---|---|---|
+| CER(공백 제외) | **1.4%** | 1.6% | 1.5% |
+| 틀린 곳 20개: 그대로 / 고쳐 버림 / 잘못 읽음 | **16 / 2 / 2** | 16 / 2 / 2 | 8 / 10 / 2 |
+| 한 장당 시간 | 0.34~0.41초 | 0.28초 | 1.79초 |
+| GPU | 최대 2.3GB | 2.3GB | 7.9GB |
+
+```bash
+.venv_ocr/bin/python eval_ocr_t3.py --direct                # 서버 없이 KoHandOCR 직접
+.venv/bin/python eval_ocr_t3.py --base http://127.0.0.1:8001  # 켜 둔 서버의 /ocr로
+```
+
+**알려진 한계**
+- 애매한 글씨는 바른 글자로 읽을 수 있습니다. T3에서 20개 중 2곳("생각햇다"→"생각했다", "바램"→"바람").
+  후처리가 아니라 인식 모델이 학습에서 익힌 습관이라 설정으로 끌 수 없습니다. 확인·수정 화면에서 학생이 고칩니다.
+- 글자를 다른 글자로 잘못 읽는 경우가 남아 있습니다(예: "몇일 만에"→"몇일 안에", "책임을 질"→"책임을 걸", 줄 끝 "=" 같은 잡음).
+- 글줄 찾기(PP-OCRv5_mobile_det)는 추가 학습하지 않은 공식 모델입니다. 한 줄이 여러 상자로 나뉘거나 겹쳐 잡힐 수 있고,
+  위 정리로 대부분 맞추지만 줄이 크게 기울면 순서가 틀릴 수 있습니다.
+- 시험은 빈 종이 손글씨 5장뿐입니다. 원고지 칸, 비스듬하거나 어두운 사진, 인쇄 논제 사진은 따로 채점하지 않았습니다.
 
 ## 한계 · 남은 일
 
 - 대화 상태는 서버 메모리에만 있음 → 서버를 다시 켜면 사라짐. 앱 연결이 굳으면 DB로 옮김.
 - 요청은 GPU에서 하나씩 처리 → 여러 학생이 동시에 쓰면 기다리는 시간이 늘어남.
 - 인증이 없음. 공개 인터넷에 열기 전에 키·토큰 검사를 붙여야 함.
-- 4060(8GB)에서는 두 모델(5.4GB + 7.9GB)을 함께 올릴 수 없음 → 4060용은 차례로 올렸다 내리는 방식이 따로 필요.
+- 4060(8GB)에서는 문제생성·메모봇(5.4GB) + OCR(KoHandOCR 최대 2.3GB)이 빠듯함 → 4060에서 실제로 함께 올려 확인해야 함.

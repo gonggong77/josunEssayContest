@@ -9,14 +9,16 @@
 모델 적재(서버 시작 시 한 번)
  - 문제생성: question_gen/ft/qg_service.py QGService(mode="adapter") — A.X 4.0 Light NF4 + v1 LoRA 어댑터
  - 메모봇: memo/memo_service.py MemoService — 위 A.X 원본(model/tok)을 공유, 부를 때 어댑터를 끈다(QGService._base())
- - OCR: ocr/page/ocr_service.py PhotoOCR(quant="nf4") — A.X VL의 원격 코드가 transformers 5.x와 맞지 않아
-   ocr/page/.venv_tf4(transformers 4.53)로 띄운 작업 프로세스(ocr_worker.py)에서 돌린다. 이 서버와는 JSON 한 줄씩 주고받는다.
+ - OCR: 별도 작업 프로세스(ocr_worker.py)에서 돌리고, 이 서버와는 JSON 한 줄씩 주고받는다. 엔진은 OCR_ENGINE으로 고른다.
+     kohand(기본): kohand_ocr.py KoHandOCR — server/.venv_ocr(paddlepaddle-gpu + paddleocr), 모델 캐시 server/.cache/
+     axvl        : ocr/page/ocr_service.py PhotoOCR(quant="nf4") — ocr/page/.venv_tf4(transformers 4.53, A.X VL 원격 코드 제약)
 GPU를 쓰는 호출은 asyncio.Lock 하나로 한 번에 하나씩 처리한다.
 
 환경 변수(모두 선택)
  - QG_RUN_DIR   : 어댑터가 있는 run 폴더(기본 ../question_gen/runs/ax_qg_v1)
  - NEWS_OFFLINE : "1"이면 뉴스 API 대신 news_cache.json만(기본 "0", 키는 question_gen/.env)
- - OCR_PYTHON   : OCR 작업 프로세스를 돌릴 파이썬(기본 ../ocr/page/.venv_tf4/bin/python)
+ - OCR_ENGINE   : "kohand"(기본) 또는 "axvl"(예전 A.X VL)
+ - OCR_PYTHON   : OCR 작업 프로세스를 돌릴 파이썬(기본 kohand → .venv_ocr/bin/python, axvl → ../ocr/page/.venv_tf4/bin/python)
  - LOAD_QG / LOAD_MEMO / LOAD_OCR : "0"이면 그 기능을 올리지 않음(기본 모두 "1")
  - PORT         : python app.py로 실행할 때 포트(기본 8001)
 """
@@ -39,7 +41,9 @@ for p in (QG_DIR / "ft", QG_DIR, MEMO_DIR):
 
 os.environ.setdefault("NEWS_OFFLINE", "0")  # 실제 정책브리핑 API(실패하면 policy_news가 news_cache.json으로 대체)
 QG_RUN_DIR = Path(os.environ.get("QG_RUN_DIR") or QG_DIR / "runs" / "ax_qg_v1")
-OCR_PYTHON = os.environ.get("OCR_PYTHON") or str(OCR_DIR / ".venv_tf4" / "bin" / "python")
+OCR_ENGINE = os.environ.get("OCR_ENGINE", "kohand").strip().lower()
+OCR_PYTHON = os.environ.get("OCR_PYTHON") or str(
+    OCR_DIR / ".venv_tf4" / "bin" / "python" if OCR_ENGINE == "axvl" else HERE / ".venv_ocr" / "bin" / "python")
 MAX_BODY = 20 * 1024 * 1024             # /ocr 요청 크기 한도 20MB
 
 CATEGORIES = {"자유주제", "사회", "과학", "철학", "예체능"}
@@ -69,14 +73,14 @@ class LoopThread:
 
 
 class OCRWorker:
-    """ocr_worker.py를 .venv_tf4 파이썬으로 띄우고 JSON 한 줄씩 주고받는다."""
+    """ocr_worker.py를 OCR 엔진용 파이썬으로 띄우고 JSON 한 줄씩 주고받는다."""
 
     def __init__(self, python):
         self.python, self.proc, self.info = python, None, {}
 
     async def start(self, timeout=600):
         self.proc = await asyncio.create_subprocess_exec(
-            self.python, str(HERE / "ocr_worker.py"), cwd=str(HERE),
+            self.python, str(HERE / "ocr_worker.py"), cwd=str(HERE), env={**os.environ, "OCR_ENGINE": OCR_ENGINE},
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=None,  # stderr는 서버 로그로
             limit=64 * 1024 * 1024)
         line = await asyncio.wait_for(self.proc.stdout.readline(), timeout)
@@ -160,7 +164,7 @@ async def lifespan(app):
             S.ocr = OCRWorker(OCR_PYTHON)
             info = await S.ocr.start()
             S.status["ocr"] = {"loaded": True, "sec": round(time.time() - t, 1),
-                               **{k: info[k] for k in ("quant", "gpu_gib") if k in info}}
+                               **{k: info[k] for k in ("engine", "quant", "gpu_gib") if k in info}}
         except Exception as e:
             traceback.print_exc()
             S.status["ocr"] = {"loaded": False, "error": f"{type(e).__name__}: {e}"}
