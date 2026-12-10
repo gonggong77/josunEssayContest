@@ -64,6 +64,12 @@
   font-size: 14px;
   line-height: 1.4;
   display: block;
+  white-space: pre-line;
+}
+.ig-cap,
+.ig-fin {
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 .ig-root .ig-skip {
