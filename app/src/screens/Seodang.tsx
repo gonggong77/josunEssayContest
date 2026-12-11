@@ -1,4 +1,4 @@
-// 서당: 카테고리 5개 탭 + 문제생성 LLM(논제 도우미)과 채팅 + 추천 칩 2개 → 논제 추천 2개 → 답안 작성/사진
+// 서당: 카테고리 4개 탭 + 문제생성 LLM(논제 도우미)과 채팅 + 추천 칩 2개 → 논제 추천 2개 → 답안 작성/사진
 // 훈장님은 여기서 나오지 않는다(평가 JSON이 나온 뒤 처음 등장).
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
