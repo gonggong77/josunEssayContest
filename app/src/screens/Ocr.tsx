@@ -61,7 +61,7 @@ export default function Ocr() {
             ? <div className="serif" style={{ marginTop: 4, whiteSpace: 'pre-line' }}>{st.topic.text}</div>
             : <textarea value={topicText} onChange={e => setTopicText(e.target.value)} placeholder="이 글의 논제를 적어 주세요" aria-label="이 글의 논제" rows={3} style={{ width: '100%', border: '1px solid var(--line)', borderRadius: 10, padding: 8, background: '#fffdf8', marginTop: 4 }} />}
         </div>
-        <Wongoji value={text} onChange={v => { setText(v); }} uncertain={unc} note="눌러서 고치기" minRows={10} />
+        <Wongoji value={text} onChange={v => { setText(v); }} uncertain={unc} minRows={10} />
       </Screen>
     );
   }
