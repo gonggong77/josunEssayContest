@@ -1,6 +1,6 @@
 // 원고지 답안 작성(과거시험·서당 공통) + 메모봇
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import Wongoji from '../components/Wongoji';
 import { MemoBar, MemoTab, useMemos } from '../components/Memo';
 import { memoSessionId } from '../api/services';
@@ -8,12 +8,22 @@ import { Dialog, Screen, Sheet } from '../components/ui';
 import { daysLeft, deadlineLabel, isClosed, useNow } from '../data/gwageoWeek';
 import { getDraft, memoKey, purgeClosedDrafts, setDraft, type Draft } from '../store';
 
+// 사진을 찍고 돌아오면 이 화면이 뒤로가기 기록에 겹친다. "나가기"를 누르면 겹친 화면은 건너뛴다.
+let leaving = false;
+
 export default function Write() {
   const nav = useNavigate();
+  const navType = useNavigationType();
+  const { key } = useLocation();
+  useEffect(() => {
+    if (navType !== 'POP') leaving = false;
+    else if (leaving) nav(-1);
+  }, [key]); // eslint-disable-line
   const [d, setD] = useState<Draft | null>(getDraft());
   const [confirm, setConfirm] = useState(false);
   const [showTopic, setShowTopic] = useState(false);
   const [leave, setLeave] = useState(false);
+  const [askPhoto, setAskPhoto] = useState(false);
   // 마감(그 회차 일요일 23:59)이 지나면 임시저장 글을 지우고 메인 화면으로 간다
   const now = useNow();
   const closed = d?.source === 'gwageo' && !!d.week && isClosed(d.week, now);
@@ -23,9 +33,11 @@ export default function Write() {
   useEffect(() => { if (!d || closed) return; const t = setTimeout(() => setDraft(d), 400); return () => clearTimeout(t); }, [d, closed]);
   if (!d || closed) return null;
   const gw = d.source === 'gwageo';
+  const photo = () => { setDraft(d); nav('/ocr', { state: { topic: d.topic, categoryName: d.categoryName } }); };
   const title = gw ? '과거시험 답안' : '서당 · 글쓰기';
   return (
     <Screen back onBack={() => setLeave(true)} title={title} sun={false}
+      right={!gw && <button className="camera" aria-label="사진으로 답안 내기" onClick={() => (d.text.trim() ? setAskPhoto(true) : photo())}>📷</button>}
       bottom={<>
         <MemoBar {...memo} />
         <button className="btn dark" disabled={d.text.replace(/\s/g, '').length < 10} onClick={() => setConfirm(true)}>{gw ? '답안 제출하기' : '제출하고 평가받기'}</button>
@@ -52,7 +64,8 @@ export default function Write() {
           </div>
         </Sheet>
       )}
-      {leave && <Dialog title="나갈까요?" body="쓰던 글은 임시저장돼요." ok="나가기" cancel="계속 쓰기" onCancel={() => setLeave(false)} onOk={() => { setDraft(d); nav(-1); }} />}
+      {askPhoto && <Dialog title="사진으로 답안을 낼까요?" body="사진으로 바꾸면 쓰던 글이 사라져요." ok="사진 찍기" cancel="계속 쓰기" onCancel={() => setAskPhoto(false)} onOk={photo} />}
+      {leave && <Dialog title="나갈까요?" body="쓰던 글은 임시저장돼요." ok="나가기" cancel="계속 쓰기" onCancel={() => setLeave(false)} onOk={() => { setDraft(d); leaving = true; nav(-1); }} />}
     </Screen>
   );
 }
