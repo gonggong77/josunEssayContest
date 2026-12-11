@@ -1,0 +1,24 @@
+{
+ "conv": 900,
+ "examples": 11589,
+ "dropped_line": 0,
+ "dropped_dup": 243,
+ "err_steps": 962,
+ "rewritten": 10926,
+ "kept": 2,
+ "rewrite_fail": 0,
+ "student_kinds": {
+  "fix": 114,
+  "good": 888,
+  "partial": 653,
+  "same": 50,
+  "short": 250,
+  "unsure": 624,
+  "wrong": 412
+ },
+ "sha": "5deddd843941",
+ "essays": 105,
+ "rewrite": "claude",
+ "student": "claude",
+ "seed": 1
+}
