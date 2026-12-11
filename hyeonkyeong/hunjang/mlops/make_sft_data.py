@@ -137,9 +137,29 @@ def student(rng, ev, claude, log):
     return say
 
 
+PAIRS = {"은": "는", "이": "가", "을": "를", "과": "와", "으로": "로", "이라는": "라는", "이라고": "라고"}
+JOSA_RE = re.compile(r"([가-힣])(['\"」]?(?:\([^()]{1,3}\))?)(은|이|을|과|와|으로)\((는|가|를|와|과|로)\)|([가-힣])(['\"」])(이라는|이라고|라는|라고|은|는|을|를|이|가)(?=[\s,.?!]|$)")
+
+
+def fix_josa(text):
+    """목업 대사의 '은(는)'·'이(가)' 꼴과 인용 뒤 조사를 앞 글자 받침에 맞춘다('외모'이라는 → '외모'라는)."""
+    def pick(ch, josa):
+        base = next((k for k, v in PAIRS.items() if josa in (k, v)), josa)
+        code = (ord(ch) - 0xAC00) % 28
+        if not code or (base == "으로" and code == 8):   # 받침 없음(ㄹ 받침 + 으로 → 로)
+            return PAIRS[base]
+        return base
+
+    def one(m):
+        if m.group(1):
+            return m.group(1) + m.group(2) + pick(m.group(1), m.group(3))
+        return m.group(5) + m.group(6) + pick(m.group(5), m.group(7))
+    return JOSA_RE.sub(one, text).replace(" 이로구먼", "이로구먼")
+
+
 def to_hf(m):
     if m["role"] == "assistant":
-        d = {"role": "assistant", "content": said(m)}
+        d = {"role": "assistant", "content": fix_josa(said(m))}
         if m.get("tool_calls"):
             d["tool_calls"] = [{"type": "function", "function": {"name": c["name"], "arguments": c["arguments"]}} for c in m["tool_calls"]]
         return d
@@ -217,8 +237,8 @@ def rewrite(claude, msgs, stats):
         m = lines.get(g["id"])
         new = (g["text"] or "").strip()
         if m and new and keeps_facts(said(m), new) and line_ok(new, m.get("speaker")):
+            stats["rewritten" if new != said(m) else "same"] += 1   # same: 다듬기 답이 원래 대사 그대로
             m["raw" if "raw" in m else "content"] = new   # 학습 정답은 모델이 쓸 꼴(자리표시 그대로)
-            stats["rewritten"] += 1
         elif m:
             stats["kept"] += 1
 
@@ -290,7 +310,7 @@ def main():
             claude = FileClaude(a.work, {STUDENT_SYSTEM: ("학생", 10, {"text": "학생 답"}),
                                          REWRITE_SYSTEM: ("다듬기", 5, {"lines": [{"id": "m_0002", "text": "다듬은 말"}]})})
             a.workers = 1
-    stats = {"conv": 0, "examples": 0, "dropped_line": 0, "dropped_dup": 0, "err_steps": 0, "rewritten": 0, "kept": 0, "rewrite_fail": 0}
+    stats = {"conv": 0, "examples": 0, "dropped_line": 0, "dropped_dup": 0, "err_steps": 0, "rewritten": 0, "same": 0, "kept": 0, "rewrite_fail": 0}
     seen, bad_lines, kinds = {}, [], []
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     # 1) 목업 훈장님으로 대화를 돈다. 같은 글·평가로 학생만 바꾼 두 대화씩(학생 답을 지으려고 Claude를 부르니 동시에 여럿)
