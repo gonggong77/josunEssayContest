@@ -7,12 +7,40 @@ export interface Draft {
   text: string;
   inputMethod: InputMethod;
   categoryName?: string;
+  week?: number; // 과거시험 회차(1부터)
   uncertain?: number[]; // OCR에서 자신 없는 글자 위치
   savedAt?: string;
 }
 const DKEY = 'josun.draft.v1';
 export function getDraft(): Draft | null { try { return JSON.parse(localStorage.getItem(DKEY) || 'null'); } catch { return null; } }
-export function setDraft(d: Draft | null) { if (d) localStorage.setItem(DKEY, JSON.stringify({ ...d, savedAt: new Date().toISOString() })); else localStorage.removeItem(DKEY); }
+export function setDraft(d: Draft) {
+  const v = { ...d, savedAt: new Date().toISOString() };
+  const all = gwageoDrafts(); // 덮어쓰기 전에 먼저 읽어, 회차 없는 예전 임시저장도 챙긴다
+  if (v.source === 'gwageo' && v.week) localStorage.setItem(GDKEY, JSON.stringify({ ...all, [v.week]: v }));
+  else localStorage.setItem(GDKEY, JSON.stringify(all));
+  localStorage.setItem(DKEY, JSON.stringify(v));
+}
+/** 제출한 글의 임시저장만 지운다(다른 회차 글은 그대로) */
+export function removeDraft(d: Draft) {
+  const all = gwageoDrafts();
+  if (d.source === 'gwageo' && d.week) delete all[d.week];
+  localStorage.setItem(GDKEY, JSON.stringify(all));
+  const cur = getDraft();
+  if (cur && cur.source === d.source && cur.topic.id === d.topic.id && cur.week === d.week) localStorage.removeItem(DKEY);
+}
+
+// 과거시험 임시저장: 회차마다 따로 둔다(DKEY는 지금 열어 둔 글 하나)
+const GDKEY = 'josun.gwageo.drafts.v1';
+export function gwageoDrafts(): Record<string, Draft> {
+  let all: Record<string, Draft> = {};
+  try { all = JSON.parse(localStorage.getItem(GDKEY) || '{}'); } catch { /* 깨진 값이면 빈 목록 */ }
+  const cur = getDraft();
+  if (cur?.source === 'gwageo' && !cur.week) { // 회차별 저장 전에 쓰던 글
+    const week = (cur.topic as Topic & { round?: number }).round ?? 1;
+    all[week] ??= { ...cur, week };
+  }
+  return all;
+}
 
 // 메모봇 메모: 답안 작성이 끝나면(제출) 지운다
 const MKEY = 'josun.memos.v1';

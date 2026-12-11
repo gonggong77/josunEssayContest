@@ -4,7 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../api/backend';
 import { getConfig } from '../api/config';
 import { memoSessionId, submitMemo } from '../api/services';
-import { clearMemos, getDraft, handoff, markGwageoDone, setDraft } from '../store';
+import { clearMemos, getDraft, handoff, markGwageoDone, removeDraft, setDraft } from '../store';
+import { isClosed } from '../data/gwageoWeek';
 import { ErrorBox, Screen } from '../components/ui';
 
 export default function Evaluating() {
@@ -16,6 +17,7 @@ export default function Evaluating() {
   const [d] = useState(getDraft);
   const run = async () => {
     if (!d) { nav('/', { replace: true }); return; }
+    if (!subId.current && d.source === 'gwageo' && d.week && isClosed(d.week)) { setErr('마감된 회차예요'); return; }
     setErr(null);
     try {
       if (!subId.current) {
@@ -24,7 +26,7 @@ export default function Evaluating() {
         subId.current = r.submission_id;
         clearMemos();
         submitMemo(memoSessionId(d.source, d.topic.id)).catch(() => {}); // 메모봇 세션(메모·횟수) 삭제
-        setDraft(null);
+        removeDraft(d);
       }
       setStep(1);
       if (d.source === 'gwageo') { markGwageoDone(d.topic.id, subId.current); nav(`/result/${subId.current}`, { replace: true }); return; }
@@ -44,7 +46,7 @@ export default function Evaluating() {
         <div className="card" style={{ width: '100%' }}>
           {steps.map((s, i) => <div key={s} className={`stepline ${i < step + 1 ? 'done' : i === step + 1 ? 'now' : 'todo'}`}>{s}</div>)}
         </div>
-        {err && <div style={{ width: '100%' }}><ErrorBox error={err} onRetry={run} /><button className="btn light sm" style={{ marginTop: 10 }} onClick={() => { if (subId.current) nav('/history', { replace: true }); else { setDraft(d); nav('/write', { replace: true }); } }}>{subId.current ? '답안 제출 이력으로' : '글로 돌아가기'}</button></div>}
+        {err && <div style={{ width: '100%' }}><ErrorBox error={err} onRetry={run} /><button className="btn light sm" style={{ marginTop: 10 }} onClick={() => { if (subId.current) nav('/history', { replace: true }); else { if (d) setDraft(d); nav('/write', { replace: true }); } }}>{subId.current ? '답안 제출 이력으로' : '글로 돌아가기'}</button></div>}
       </div>
     </Screen>
   );

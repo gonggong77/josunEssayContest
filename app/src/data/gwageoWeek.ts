@@ -1,9 +1,11 @@
-// 과거시험 회차: 매주 월요일 0시(한국 시간)에 다음 책문으로 넘어간다.
+// 과거시험 회차: 매주 월요일 0시(한국 시간)에 다음 책문으로 넘어가고, 그 회차는 일요일 23:59에 마감한다.
+import { useEffect, useState } from 'react';
 
 // 1주차가 시작되는 월요일 0시(한국 시간). 팀원과 시작일 정하면 여기만 바꾸기
 export const GWAGEO_START_DATE = '2026-12-07T00:00:00+09:00';
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const WEEK_MS = 7 * DAY_MS;
 
 // 시연용: 주소에 ?week=5 를 붙이면 그 회차를 보여 준다(/?week=5, /#/?week=5 둘 다).
 // 인트로·화면 이동으로 주소가 바뀌어도 유지되게 앱이 떠 있는 동안 기억한다.
@@ -16,8 +18,29 @@ function readDemoWeek(): number | null {
 }
 readDemoWeek();
 
-/** 이번 주 책문의 순번(0부터). 시작 전이면 0, 마지막 책문 다음 주에는 다시 0부터. */
-export function weeklyIndex(total: number, now = Date.now()): number {
-  const passed = Math.max(0, Math.floor((now - Date.parse(GWAGEO_START_DATE)) / WEEK_MS));
-  return ((readDemoWeek() ?? passed + 1) - 1) % total;
+/** 보여 줄 회차(1부터, 72가 넘어도 계속 커짐). 시작 전이면 1. */
+export function currentWeek(now: number): number {
+  return readDemoWeek() ?? Math.max(1, Math.floor((now - Date.parse(GWAGEO_START_DATE)) / WEEK_MS) + 1);
+}
+
+/** 그 회차의 책문 순번(0부터). 마지막 책문 다음 주에는 다시 0부터. */
+export const weekIndex = (week: number, total: number) => (week - 1) % total;
+
+// 마감 시각: 그 회차 일요일이 끝나는 순간(= 다음 월요일 0시)
+const deadline = (week: number) => Date.parse(GWAGEO_START_DATE) + week * WEEK_MS;
+
+export const isClosed = (week: number, now = Date.now()) => now >= deadline(week);
+
+/** 마감 표시: 월 D-6 … 토 D-1, 일 D-DAY. 지났으면 '마감'. */
+export function deadlineLabel(week: number, now: number): string {
+  if (isClosed(week, now)) return '마감';
+  const days = Math.floor((deadline(week) - 1 - now) / DAY_MS);
+  return days === 0 ? '마감 D-DAY' : `마감 D-${days}`;
+}
+
+/** 화면을 켜 둔 채 자정·마감을 넘겨도 바뀌게, 10초마다 갱신되는 현재 시각 */
+export function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 10000); return () => clearInterval(t); }, []);
+  return now;
 }
