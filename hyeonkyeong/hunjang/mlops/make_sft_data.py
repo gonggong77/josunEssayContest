@@ -1,4 +1,4 @@
-"""도구 호출 학습 데이터 만들기(훈장님 LoRA용, v3). Q12: 도구 호출이 약하면 훈장님 LoRA를 도구 호출 데이터로 학습한다.
+"""도구 호출 학습 데이터 만들기(훈장님 LoRA용, v4). Q12: 도구 호출이 약하면 훈장님 LoRA를 도구 호출 데이터로 학습한다.
 
 본보기 훈장님(목업 정책 = 규칙을 지키는 훈장님)이 여러 상황에서 수업한 대화를 만들고, 에이전트 걸음마다
 '그때까지의 대화 → 다음 말 + 도구 호출'을 학습 예시 하나로 쓴다. 형식은 HF chat template 의 tools 꼴(messages + tools).
@@ -11,9 +11,14 @@ v3에서 달라진 점(12/10 앱 시험에서 나온 문제를 겨냥):
   인용(「」, "")·숫자가 바뀌거나 말투·글자 검사에 걸리면 원래 대사를 쓴다.
 - 자동 거르기: 정답 대사가 말투 섞임·영어/코드 조각·마크다운에 걸리면 버린다. 같은 상황은 3개까지만.
 
+v4에서 달라진 점(v3 골든셋에서 표현 스승이 맞춤법 쌍을 잘못 옮겨 적음: G11, G23):
+- 표현 스승은 틀린 말·고친 말·학생 문장을 옮겨 적지 않고 [오류N], [오류N 문장]으로 가리킨다(프롬프트 v4).
+  서버가 spellcheck 결과에서 원문 그대로 채운다(hunjang/fill.py). 학습 정답은 자리표시 꼴(메시지의 raw)이다.
+- 대사 다듬기에서 자리표시가 하나라도 바뀌거나 빠지면 원래 대사를 쓴다.
+
 골든셋 글은 쓰지 않는다. 글: mlops/학습데이터/연습글_v2.json(없으면 v1).
 
-  python mlops/make_sft_data.py --n 800 --rewrite claude     → data/sft/hunjang_tools_v3.jsonl (+ 해시)
+  python mlops/make_sft_data.py --n 800 --rewrite claude     → data/sft/hunjang_tools_v4.jsonl (+ 해시)
   python mlops/make_sft_data.py --n 20 --rewrite none        → 빠른 확인용
 """
 import argparse
@@ -30,7 +35,8 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "mlops"))
 from golden_runner import EXPR_END, EXPR_MARK, HUNJANG_END, JUNK_RE, MODERN, QUOTE_RE, run_case  # noqa: E402
 from hunjang import config, mock_evaluator  # noqa: E402
-from hunjang.graph import model_messages  # noqa: E402
+from hunjang.fill import PLACE_RE  # noqa: E402
+from hunjang.graph import model_messages, said  # noqa: E402
 from hunjang.rubric import ITEM_NAMES  # noqa: E402
 from hunjang.service import Runtime  # noqa: E402
 from hunjang.tools import PERSONA_TOOLS, SPECS, next_hint, run_tool, tool_specs  # noqa: E402
@@ -83,7 +89,7 @@ def student(rng):
 
 def to_hf(m):
     if m["role"] == "assistant":
-        d = {"role": "assistant", "content": m.get("content") or ""}
+        d = {"role": "assistant", "content": said(m)}
         if m.get("tool_calls"):
             d["tool_calls"] = [{"type": "function", "function": {"name": c["name"], "arguments": c["arguments"]}} for c in m["tool_calls"]]
         return d
@@ -97,7 +103,7 @@ def line_ok(text, speaker):
     """정답 대사로 써도 되는가: 영어·코드 조각·마크다운 없음, 스승 말투 섞임 없음, 문장 끝이 스승 말투."""
     if not text:
         return True
-    bare = QUOTE_RE.sub("", text)
+    bare = PLACE_RE.sub("", QUOTE_RE.sub("", text))
     if JUNK_RE.search(bare):
         return False
     if (speaker == "expression" and "자네" in bare) or (speaker == "hunjang" and EXPR_MARK.search(bare)):
@@ -108,17 +114,20 @@ def line_ok(text, speaker):
 
 
 def keeps_facts(old, new):
-    """다듬은 대사가 인용(「」, "")과 숫자를 그대로 지켰는가."""
+    """다듬은 대사가 인용(「」, "")·숫자·자리표시([오류N])를 그대로 지켰는가."""
     quotes = re.findall(r'「[^」]*」|"[^"]*"', old)
     nums = re.findall(r"\d+", old)
-    return all(q in new for q in quotes) and all(n in new for n in nums)
+    places = sorted(m.group(0) for m in PLACE_RE.finditer(old))
+    return (all(q in new for q in quotes) and all(n in new for n in nums)
+            and places == sorted(m.group(0) for m in PLACE_RE.finditer(new)))
 
 
 # ---------------- 대사 다듬기(Claude) ----------------
 REWRITE_SYSTEM = """너는 청소년 논술 서당 앱의 대사 작가다. 대화 기록에서 [다듬을 줄]로 표시한 스승의 말을 더 자연스럽게 다시 쓴다.
 - 훈장님: 사극풍 하게체만("~하게", "~일세", "~구먼", "~겠나"). 학생은 "자네". "~하오", "~겠소", "그대"는 쓰지 않는다.
 - 표현 스승: 사극풍 하오체만("~이오", "~하시오", "~겠소", "~보시구려"). 학생은 "그대". "자네"는 쓰지 않는다.
-- 한 줄에 2~4문장. 쉬운 낱말. 마크다운·영어·기호 목록을 쓰지 않는다. 다만 원래 줄의 「틀린 말」→「고친 말」 줄바꿈 목록은 그대로 둔다.
+- 한 줄에 2~4문장. 쉬운 낱말. 마크다운·영어·기호 목록을 쓰지 않는다. 다만 원래 줄의 "- [오류N]: 까닭" 줄바꿈 목록은 그대로 둔다.
+- [오류N], [오류N 문장]은 서버가 맞춤법 검사 결과로 채우는 자리표시다. 글자 하나 바꾸지 않고 같은 개수만큼 그대로 넣는다. 틀린 말·고친 말·학생 문장을 직접 풀어 쓰지 않는다.
 - 원래 줄의 뜻과 할 일을 바꾸지 않는다. 원래 줄에 없는 사실(점수, 오류, 문장)을 보태지 않는다.
 - 원래 줄의 따옴표 인용("…", 「…」)과 숫자는 글자 하나 바꾸지 않고 그대로 넣는다.
 - 바로 앞 학생의 말에 어울리게 받는다(모르겠다고 하면 다독이고, 짧게 답하면 한 번 더 생각해 보게 하는 식). 앞에서 한 말을 되풀이하지 않는다.
@@ -135,14 +144,14 @@ def transcript(msgs):
             out.append(("(앱 알림) " if m["content"].startswith("[") else "학생: ") + m["content"][:200])
         elif m["role"] == "tool":
             out.append(f"(도구 {m.get('name')} 결과) {m['content'][:300]}")
-        elif m["role"] == "assistant" and (m.get("content") or "").strip():
-            out.append(f"[다듬을 줄 {m['id']}] {NAME.get(m.get('speaker'), '훈장님')}: {m['content']}")
+        elif m["role"] == "assistant" and said(m).strip():
+            out.append(f"[다듬을 줄 {m['id']}] {NAME.get(m.get('speaker'), '훈장님')}: {said(m)}")
     return "\n".join(out)
 
 
 def rewrite(claude, msgs, stats):
     """대화의 스승 말을 다듬어 msgs 안에서 바꾼다. 검사에 걸린 줄은 원래 대사를 둔다."""
-    lines = {m["id"]: m for m in msgs if m["role"] == "assistant" and (m.get("content") or "").strip()}
+    lines = {m["id"]: m for m in msgs if m["role"] == "assistant" and said(m).strip()}
     if not lines:
         return
     try:
@@ -154,8 +163,8 @@ def rewrite(claude, msgs, stats):
     for g in got:
         m = lines.get(g["id"])
         new = (g["text"] or "").strip()
-        if m and new and keeps_facts(m["content"], new) and line_ok(new, m.get("speaker")):
-            m["content"] = new
+        if m and new and keeps_facts(said(m), new) and line_ok(new, m.get("speaker")):
+            m["raw" if "raw" in m else "content"] = new   # 학습 정답은 모델이 쓸 꼴(자리표시 그대로)
             stats["rewritten"] += 1
         elif m:
             stats["kept"] += 1
@@ -203,7 +212,7 @@ def main():
     ap.add_argument("--err_ratio", type=float, default=0.12, help="오류 회복 예시를 끼울 걸음 비율")
     ap.add_argument("--workers", type=int, default=6, help="대사 다듬기 동시 요청 수")
     ap.add_argument("--cap", type=int, default=3, help="같은 상황(직전 메시지·정답 도구) 예시 최대 수")
-    ap.add_argument("--out", default=str(ROOT / "data" / "sft" / "hunjang_tools_v3.jsonl"))
+    ap.add_argument("--out", default=str(ROOT / "data" / "sft" / "hunjang_tools_v4.jsonl"))
     a = ap.parse_args()
     params = config.load_params(overrides={"모델.backend": "mock"})
     pool = essays()
@@ -242,15 +251,15 @@ def main():
     with open(a.out, "w", encoding="utf-8") as f:
         for k, it, st, msgs in convs:
             for i, m in enumerate(msgs):
-                if m["role"] != "assistant" or not (m.get("content") or m.get("tool_calls")):
+                if m["role"] != "assistant" or not (said(m) or m.get("tool_calls")):
                     continue
                 persona = m.get("speaker", "hunjang")
-                if not line_ok(m.get("content"), persona):
+                if not line_ok(said(m), persona):
                     stats["dropped_line"] += 1
-                    bad_lines.append(m.get("content"))
+                    bad_lines.append(said(m))
                     continue
                 prev = next((x["content"] for x in reversed(msgs[:i]) if x["role"] in ("user", "tool")), "")
-                sig = (persona, prev, m.get("content"), json.dumps(m.get("tool_calls") or [], ensure_ascii=False, sort_keys=True))
+                sig = (persona, prev, said(m), json.dumps(m.get("tool_calls") or [], ensure_ascii=False, sort_keys=True))
                 seen[sig] = seen.get(sig, 0) + 1
                 if seen[sig] > a.cap:
                     stats["dropped_dup"] += 1

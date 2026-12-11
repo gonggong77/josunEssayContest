@@ -271,7 +271,7 @@ def _expression(history):
     errs = chk[-1][3].get("errors") or []
     if errs:
         e = errs[0]
-        fb = (f"아깝소. 아직 「{e['origin']}」→「{e['revised']}」 한 곳이 남았구려. {e.get('이유', '')} "
+        fb = (f"아깝소. 아직 [오류{e.get('번호', 1)}] 한 곳이 남았구려. {e.get('이유', '')} "
               "이 점만 기억하면 되오. 이제 훈장님께 돌려보내 드리겠소.")
     else:
         fb = "훌륭하오! 고친 문장에는 더 고칠 곳이 없소. 이렇게 하나씩 바로잡으면 글이 한결 깔끔해지오. 이제 훈장님께 돌아가시오."
@@ -287,12 +287,10 @@ def _explain(item, look, res, essay):
             g = (mat.get("근거") or [{}])[0]
             return (f"검사기로는 큰 오류가 잡히지 않았소. 다만 평가에서는 '{g.get('인용', '')}'을(를) 짚었구려. {g.get('이유', '')} "
                     "이 문장을 바르게 고쳐 써 보시구려.")
-        pts = []
-        for e in errs[:3]:
-            pts.append(f"「{e['origin']}」→「{e['revised']}」: {e.get('이유', '')}")
-        sent = _sentence_with(essay, errs[0]["origin"]) or errs[0]["origin"]
+        # 틀린 말·문장은 옮겨 적지 않고 번호로만 가리킨다. 서버가 도구 결과에서 원문 그대로 채운다(fill.py)
+        pts = [f"[오류{e.get('번호', i)}]: {e.get('이유', '')}" for i, e in enumerate(errs[:3], 1)]
         return ("그대 글에서 고칠 곳을 찾았소.\n" + "\n".join(f"- {p}" for p in pts) +
-                f"\n그럼 이 문장을 직접 바르게 고쳐 써 보시구려: \"{sent}\"")
+                f"\n그럼 이 문장을 직접 바르게 고쳐 써 보시구려: [오류{errs[0].get('번호', 1)} 문장]")
     items = r.get("items") or []
     word = args.get("word", "")
     d = f"사전에는 '{word}'이(가) \"{items[0]['definition']}\"라고 풀이되어 있소." if items else f"사전에서 '{word}'을(를) 찾아보았으나 딱 맞는 풀이가 없구려."

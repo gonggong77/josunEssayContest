@@ -168,9 +168,14 @@ def check_case(case, run):
     shown_pairs = [p for m in msgs if m["role"] == "assistant" and m.get("speaker") == "expression" for p in PAIR_RE.findall(m.get("content") or "")]
     grammar = any("문법의 정확성" in l["items"] for l in exp["lessons"])
     called = any(n == "spellcheck" for _, n, *_ in log)
+    # 아래 둘은 판정에 넣지 않는 기록: 모델이 [오류N] 대신 쌍을 직접 쓴 것, 없는 번호를 써서 서버가 뺀 줄(fill.py)
+    expr = [m for m in msgs if m["role"] == "assistant" and m.get("speaker") == "expression"]
+    self_written = [p for m in expr for p in PAIR_RE.findall(m["raw"] if "raw" in m else (m.get("content") or ""))]
+    dropped = [ln for m in expr for ln in m.get("fill_dropped") or []]
     if grammar or shown_pairs:
         bad = [p for p in shown_pairs if p not in pairs_api]
-        res["맞춤법_일치"] = {"pass": (called or not grammar) and not bad, "invented": bad, "shown": len(shown_pairs)}
+        res["맞춤법_일치"] = {"pass": (called or not grammar) and not bad, "invented": bad, "shown": len(shown_pairs),
+                          "self_written": self_written, "fill_dropped": dropped}
     else:
         res["맞춤법_일치"] = {"pass": None}
 

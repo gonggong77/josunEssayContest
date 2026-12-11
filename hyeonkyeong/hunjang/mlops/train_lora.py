@@ -37,6 +37,7 @@ def main():
     ap.add_argument("--grad_accum", type=int, default=8)
     ap.add_argument("--qlora", action="store_true", help="4bit로 올려 12GB 이하 GPU에서 학습(3060·4060용)")
     ap.add_argument("--max_steps", type=int, default=-1, help="처음 확인용으로 20 정도")
+    ap.add_argument("--eval_steps", type=int, default=50, help="검증 간격(걸음). 검증 세트가 크면 늘린다")
     ap.add_argument("--val_ratio", type=float, default=0.1, help="검증에 쓸 글 비율")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--실험", default=os.environ.get("MLFLOW_EXPERIMENT_NAME", "hunjang-훈장님"))
@@ -80,8 +81,9 @@ def main():
     peft_cfg = LoraConfig(r=a.rank, lora_alpha=a.alpha, lora_dropout=0.05, task_type="CAUSAL_LM",
                           target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"])
     cfg = SFTConfig(output_dir=a.out, num_train_epochs=a.epochs, learning_rate=a.lr, per_device_train_batch_size=a.batch,
+                    per_device_eval_batch_size=1,  # 기본 8이면 4096토큰 eval에서 4090(24GB)이 OOM
                     gradient_accumulation_steps=a.grad_accum, max_length=a.max_len, bf16=True, gradient_checkpointing=True,
-                    logging_steps=5, eval_strategy="steps", eval_steps=50, save_strategy="epoch", max_steps=a.max_steps,
+                    logging_steps=5, eval_strategy="steps", eval_steps=a.eval_steps, save_strategy="epoch", max_steps=a.max_steps,
                     lr_scheduler_type="cosine", warmup_ratio=0.03, report_to=["mlflow"], run_name=f"{'QLoRA' if a.qlora else 'LoRA'} r{a.rank} {data_sha}",
                     optim="paged_adamw_8bit" if a.qlora else "adamw_torch", completion_only_loss=True, seed=a.seed)
     trainer = SFTTrainer(model=model, args=cfg, train_dataset=ds["train"], eval_dataset=ds["test"],

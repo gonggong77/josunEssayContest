@@ -42,7 +42,8 @@ SPECS = {
     "end_class": ("서당 수업을 마친다(학생이 나가겠다고 할 때, 또는 모든 항목이 최상일 때).",
                   {"reason": {"type": "string"}}, []),
     "spellcheck": ("학생 글의 맞춤법·띄어쓰기·문법을 검사한다(바른 AI). 글은 서버가 원문 그대로 넣으니 옮겨 적지 않는다. "
-                   "target: essay(서당에 낸 글 전체) | answer(학생이 방금 고쳐 쓴 문장). errors[{origin, revised, 이유, 규정}].",
+                   "target: essay(서당에 낸 글 전체) | answer(학생이 방금 고쳐 쓴 문장). errors[{번호, origin, revised, 이유, 규정}]. "
+                   "학생에게 보일 때는 [오류번호]로 쓴다.",
                    {"target": {"type": "string", "enum": ["essay", "answer"]}}, ["target"]),
     "dict_lookup": ("국어사전(국립국어원 한국어기초사전)에서 낱말의 뜻풀이를 찾는다.",
                     {"word": {"type": "string"}}, ["word"]),
@@ -320,8 +321,9 @@ def t_spellcheck(args, state, rt):
     if not text.strip():
         return _err("검사할 글이 없다(학생이 아직 고쳐 쓰지 않았다)")
     r = korean_tools.spellcheck(text, rt.params["도구"].get("맞춤법", "auto"))
-    r = dict(r, errors=r.get("errors", [])[:12])
-    return r, {}, False
+    errs = [dict(e, 번호=i) for i, e in enumerate(r.get("errors", [])[:12], 1)]   # 표현 스승은 [오류N]으로 번호만 쓴다(fill.py)
+    r = dict(r, errors=errs)
+    return r, {"spell_last": {"text": text, "errors": errs}}, False
 
 
 def t_dict_lookup(args, state, rt):

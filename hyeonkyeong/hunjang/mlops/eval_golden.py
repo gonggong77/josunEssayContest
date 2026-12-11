@@ -90,6 +90,7 @@ def main():
         rows.append({"id": c["id"], "name": c["name"], "checks": res, "tone": tone, "tone_judge": jt,
                      "latency_ms": run["latency_ms"], "error": run["error"],
                      "transcript": [{"speaker": m.get("speaker"), "role": m["role"], "content": m.get("content"),
+                                     **({"raw": m["raw"]} if "raw" in m else {}),
                                      "tool_calls": [{"name": x["name"], "arguments": x["arguments"]} for x in m.get("tool_calls") or []]}
                                     for m in run["state"].get("messages", [])]})
 
@@ -108,7 +109,10 @@ def main():
     if lat:
         metrics["턴_지연_p50_ms"] = lat[len(lat) // 2]
         metrics["턴_지연_p95_ms"] = lat[min(len(lat) - 1, int(len(lat) * 0.95))]
-    metrics["도구오류_수"] = sum(1 for r in rows for m in r["transcript"] if m["role"] == "tool" and '"error"' in (m["content"] or ""))
+    sp = [r["checks"].get("맞춤법_일치") or {} for r in rows]
+    metrics["표현스승_직접쓴쌍_수"] = sum(len(c.get("self_written") or []) for c in sp)    # 0이어야 [오류N]을 제대로 배운 것
+    metrics["표현스승_뺀줄_수"] = sum(len(c.get("fill_dropped") or []) for c in sp)        # 없는 번호를 써서 서버가 뺀 줄
+    metrics["도구오류_수"] =sum(1 for r in rows for m in r["transcript"] if m["role"] == "tool" and '"error"' in (m["content"] or ""))
     th = params["추적"]["통과기준"]
     tone_for_gate = metrics.get("말투_채점관_평균", metrics["말투_평균"])
     green = metrics["자동체크_통과율"] >= th["자동체크_통과율"] and tone_for_gate >= th["말투_평균"]
