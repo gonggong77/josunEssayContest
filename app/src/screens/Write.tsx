@@ -34,7 +34,7 @@ export default function Write() {
       <Wongoji value={d.text} onChange={text => setD({ ...d, text })} target={d.topic.length} uncertain={d.inputMethod === 'ocr' ? d.uncertain : []}
         note={d.inputMethod === 'ocr' ? '사진에서 가져옴' : '임시저장됨'} minRows={14} />
       <MemoTab memos={memo.memos} />
-      {showTopic && <Sheet onClose={() => setShowTopic(false)}><div className="small muted">논제</div><div className="serif" style={{ fontSize: 16, fontWeight: 600, margin: '6px 0 16px' }}>{d.topic.text}</div><button className="btn light sm" onClick={() => setShowTopic(false)}>닫기</button></Sheet>}
+      {showTopic && <Sheet onClose={() => setShowTopic(false)}><div className="small muted">논제</div><div className="serif" style={{ fontSize: 16, fontWeight: 600, margin: '6px 0 16px', whiteSpace: 'pre-line' }}>{d.topic.text}</div><button className="btn light sm" onClick={() => setShowTopic(false)}>닫기</button></Sheet>}
       {confirm && (
         <Sheet onClose={() => setConfirm(false)}>
           <div className="small muted">{gw ? '과거시험' : '서당'} · {d.text.replace(/\s/g, '').length}자 작성</div>

@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { HashRouter, Route, Routes } from 'react-router-dom';
+import IntroGwageo from './components/intro/IntroGwageo';
 import Gwageo from './screens/Gwageo';
 import Write from './screens/Write';
 import Evaluating from './screens/Evaluating';
@@ -9,6 +11,15 @@ import Hunjang from './screens/Hunjang';
 import { AnswerView, History, Others, Revise, Settings } from './screens/Misc';
 
 export default function App() {
+  // 앱을 열 때마다 인트로를 먼저 보여 주고, SKIP·시작하기를 누르면 메인 화면으로 간다
+  const [intro, setIntro] = useState(true);
+  const finishIntro = () => {
+    // 인트로용 글꼴(한자 몇 자만 든 Noto Serif KR)이 남으면 앱 글꼴이 바탕체로 바뀌므로 지운다
+    document.querySelectorAll('link[data-ig-font]').forEach(l => l.remove());
+    window.location.hash = '/';
+    setIntro(false);
+  };
+  if (intro) return <IntroGwageo onFinish={finishIntro} />;
   return (
     <HashRouter>
       <Routes>

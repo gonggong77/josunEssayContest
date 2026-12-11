@@ -29,8 +29,8 @@ export default function Gwageo() {
       </div>
       <div className="card" style={{ marginTop: 22, padding: 20 }}>
         <div className="serif" style={{ color: 'var(--red)', fontSize: 26, lineHeight: 1 }}>“</div>
-        <div className="serif" style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.65 }}>{t.text}</div>
-        <div className="small muted" style={{ marginTop: 8 }}>{t.origin} · 목업 논제(책문 72종으로 교체 예정)</div>
+        <div className="serif" style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.65, whiteSpace: 'pre-line' }}>{t.text}</div>
+        <div className="small muted" style={{ marginTop: 8 }}>{t.origin}</div>
         <div className="row" style={{ borderTop: '1px solid var(--line)', marginTop: 14, paddingTop: 10 }}>
           <div><div className="small muted">응시</div><b>1,284명</b></div>
           <div style={{ textAlign: 'right' }}><div className="small muted">권장 분량</div><b>{t.length}자</b></div>
