@@ -1,11 +1,12 @@
 import { useNavigate } from 'react-router-dom';
 import { WEEKLY_CHAEKMUN } from '../data/sample';
+import { weeklyIndex } from '../data/gwageoWeek';
 import { Screen } from '../components/ui';
 import { getDraft, gwageoDone, setDraft } from '../store';
 import { useToast } from '../components/ui';
 import { useEffect } from 'react';
 
-export function weeklyTopic() { return WEEKLY_CHAEKMUN[0]; }
+export function weeklyTopic() { return WEEKLY_CHAEKMUN[weeklyIndex(WEEKLY_CHAEKMUN.length)]; }
 
 export default function Gwageo() {
   const nav = useNavigate();
