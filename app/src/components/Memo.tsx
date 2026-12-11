@@ -52,9 +52,13 @@ export function MemoBar({ memos, add, sessionId, remaining, setRemaining }: Retu
   };
   return (
     <>
-      <div className="inputbar">
-        <MemoIcon />
-        <input value={q} disabled={used} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && ask()} placeholder={used ? '메모봇 질문 5번을 다 썼어요' : '메모봇에게 배경지식 묻기 (예: 책문이 뭐야?)'} />
+      <div className="memobar">
+        <span className="memopic"><MemoIcon /></span>
+        <label className="memosay">
+          <textarea rows={2} value={q} disabled={used} aria-label="메모봇에게 질문" enterKeyHint="send"
+            onChange={e => setQ(e.target.value.replace(/\n/g, ' '))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); ask(); } }}
+            placeholder={used ? '메모봇 질문 5번을 다 썼어요' : '메모봇에게 배경지식 묻기\n(예: 책문이 뭐야?)'} />
+        </label>
         <button className="send" disabled={!q.trim() || busy || used} onClick={ask}>{busy ? '…' : '↑'}</button>
       </div>
       <div className="small muted" style={{ marginTop: -4, paddingLeft: 8 }}>고유명사·사실 정보만 답해요. 글쓰기 방법은 알려드리지 않아요. ({memos.length}개 저장됨{remaining !== null ? ` · 남은 질문 ${remaining}번` : ''})</div>
