@@ -221,6 +221,7 @@ def _snip(text, n=22):
     t = re.sub(r"\s+", " ", text.strip())
     t = re.sub(r"^((음|어|아|흠|그|저)+(\.+|…|~|,)\s*|(음|흠)\s+)+", "", t)   # 앞의 군말('음..')은 떼고 따온다(낱말 첫 글자는 남김)
     t = re.sub(r"[ㅠㅜㅎㅋ'\"「」‘’“”]+", "", t).strip(" .!?~")   # 따옴표를 떼야 인용 안에 인용이 겹치지 않는다
+    t = re.sub(r"^(그럼|그러면|그냥|일단|아마|주제는)\s+", "", t)   # 앞머리 말은 떼고 알맹이만 받는다
     if len(t) <= n:
         return t
     cut = t.rfind(" ", 0, n)
@@ -228,7 +229,7 @@ def _snip(text, n=22):
 
 
 def _struggled(summary):
-    return "힌트 없이" not in summary and any(w in summary for w in ("어려워", "단계 뒤", "힌트를 받", "남아", "정리해 줌"))
+    return "힌트 없이" not in summary and any(w in summary for w in ("어려워", "2단계 뒤", "3단계", "힌트를 받", "남아", "정리해 줌"))
 
 
 def _pick_form(ans, forms):
@@ -245,6 +246,8 @@ def _memo_lead(done_event, lessons):
     items = _items_of(args.get("lesson_id"), lessons)
     if not items:
         return "수고했네. "
+    if "오류가 없어" in args.get("summary", ""):
+        return f"'{items}'은 깔끔했다니 다행이구먼. "
     return (f"앞의 '{items}' 공부는 어려워했어도 끝까지 붙들었구먼. " if _struggled(args.get("summary", ""))
             else f"앞의 '{items}' 공부는 잘 해냈구먼. ")
 

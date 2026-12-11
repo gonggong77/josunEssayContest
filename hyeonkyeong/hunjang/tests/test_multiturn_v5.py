@@ -51,9 +51,11 @@ def test_memo_reading():
     """'힌트 없이'는 어려워한 것이 아니다. 학생 말을 따올 때 앞의 군말은 뗀다."""
     assert not mock_policy._struggled("힌트 없이 단번에 도식으로 글의 짜임을 맞힘")
     assert mock_policy._struggled("힌트 2단계 뒤에 스스로 답함")
+    assert not mock_policy._struggled("힌트 1단계 뒤에 스스로 답함")
     assert mock_policy._snip("음.. 졸음 때문에 생기는 문제요 ㅠ") == "졸음 때문에 생기는 문제요"
     assert mock_policy._snip("저작권은 원래 사람이") == "저작권은 원래 사람이"   # 군말과 같은 글자로 시작하는 낱말은 자르지 않는다
     assert mock_policy._snip("그래서 '주제'는요") == "그래서 주제는요"
+    assert mock_policy._snip("그럼 6번 문장 뒤에") == "6번 문장 뒤에"
 
 
 def test_word_lesson_does_not_praise_unchanged_answer():
