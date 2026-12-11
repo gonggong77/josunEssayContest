@@ -1,6 +1,6 @@
 # 훈장님 v5 학습 데이터 만들기: 다른 Claude에게 맡기는 지시문
 
-이 문서를 통째로 Claude Code에 붙여 넣으세요. Claude Code는 PC의 `D:\josunEssayContest` 폴더에서 엽니다.
+이 문서를 통째로 Claude Code에 붙여 넣으세요. Claude Code는 이 저장소(josunEssayContest)의 루트 폴더에서 엽니다.
 
 ---
 
@@ -16,16 +16,25 @@
 
 ## 작업 위치
 
-- 폴더: `D:\josunEssayContest\hyeonkyeong\hunjang` (명령은 모두 여기서 실행)
-- git 브랜치: `hyeonkyeong/hunjang-v5`. 다른 브랜치로 바꾸지 않는다.
-- 파이썬 명령은 `python` 대신 `py`를 쓴다.
-- 요청 파일: `data\sft\v5_work\requests\*.md`
-- 답 파일: `data\sft\v5_work\answers\<요청 파일과 같은 이름>.json`
+경로는 모두 저장소 루트 기준이다.
+
+- 작업 폴더: `hyeonkyeong/hunjang` (아래 명령은 모두 이 폴더에서 실행)
+- 요청 파일: `hyeonkyeong/hunjang/data/sft/v5_work/requests/*.md`
+- 답 파일: `hyeonkyeong/hunjang/data/sft/v5_work/answers/<요청 파일과 같은 이름>.json`
+- 아래 명령의 `py`는 Windows 파이썬 실행기다. `py`가 없으면 `python`(또는 `python3`)으로 바꿔 쓴다.
+
+## 시작 전 준비(처음 한 번)
+
+1. 저장소 루트에서 `git branch --show-current`가 `hyeonkyeong/hunjang-v5`인지 본다.
+   아니면 `git fetch origin` 뒤 `git switch hyeonkyeong/hunjang-v5`. 이미 그 브랜치면 `git pull`로 최신을 받는다.
+   커밋 안 된 변경 때문에 안 되면 멈추고 사람에게 묻는다. 작업 중에는 다른 브랜치로 바꾸지 않는다.
+2. `cd hyeonkyeong/hunjang` 뒤 `py -m pip install -r requirements.txt`로 패키지를 설치한다.
+3. `py -m pytest -q`가 모두 통과하는지 본다(90개). 실패하면 멈추고 알린다.
 
 ## 되풀이 순서
 
 1. `py mlops/make_sft_data.py --n 900`을 실행한다. 한 번에 30초 안팎이 걸린다.
-2. 출력 끝이 `멈춤: 답이 필요한 요청 N건 → ... 파일 M개`이면 `requests` 폴더의 파일을 모두 처리한다.
+2. 출력 끝이 `멈춤: 답이 필요한 요청 N건 → ... 파일 M개`이면 `data/sft/v5_work/requests` 폴더의 파일을 모두 처리한다.
    - 요청 파일 하나에 같은 종류 요청이 묶여 있다. 학생 답 파일은 10건씩, 대사 다듬기 파일은 5건씩이다.
    - 파일을 읽고, 그 안의 `## 지시`를 지켜 요청마다 답한다. 답은 파일 머리에 적힌 이름의 JSON 파일 하나로 쓴다.
    - 파일이 많으면 서브에이전트에게 몇 개씩 나눠 맡겨도 된다. 그때는 이 문서의 '답 쓰는 규칙'을 함께 넘긴다.
@@ -66,7 +75,7 @@
 
 ## 하지 말 것
 
-- 코드, 설정, 다른 데이터 파일을 고치지 않는다. 쓰는 곳은 `data\sft\v5_work\answers` 하나뿐이다.
+- 코드, 설정, 다른 데이터 파일을 고치지 않는다. 쓰는 곳은 `data/sft/v5_work/answers` 하나뿐이다.
 - Claude API를 부르지 않는다(`--via api`를 쓰지 않는다).
 - `answers` 폴더의 파일을 지우지 않는다. 앞 차례의 답이 다음 차례에 다시 쓰인다.
 - git 커밋·푸시를 하지 않는다.
@@ -81,5 +90,5 @@
 ## 끝나면 알릴 것
 
 - 마지막 출력 두 줄(학습 예시 수, sha)
-- `data\sft\hunjang_tools_v5.jsonl.stats.json`의 `student_kinds`, `rewritten`, `kept` 값
+- `data/sft/hunjang_tools_v5.jsonl.stats.json`의 `student_kinds`, `rewritten`, `kept` 값
 - 되풀이한 횟수
