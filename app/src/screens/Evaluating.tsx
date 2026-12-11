@@ -15,9 +15,10 @@ export default function Evaluating() {
   const ran = useRef(false);
   const subId = useRef<string | null>(null);
   const [d] = useState(getDraft);
+  // 마감 뒤에는 새로 제출할 수 없다(마감 전에 낸 글의 '다시 시도'는 막지 않는다)
+  const [late] = useState(() => d?.source === 'gwageo' && !!d.week && isClosed(d.week));
   const run = async () => {
     if (!d) { nav('/', { replace: true }); return; }
-    if (!subId.current && d.source === 'gwageo' && d.week && isClosed(d.week)) { setErr('마감된 회차예요'); return; }
     setErr(null);
     try {
       if (!subId.current) {
@@ -36,7 +37,7 @@ export default function Evaluating() {
       nav(`/hunjang/${t.session_id}`, { replace: true });
     } catch (e) { setErr((e as Error).message); }
   };
-  useEffect(() => { if (!ran.current) { ran.current = true; run(); } }, []); // eslint-disable-line
+  useEffect(() => { if (!ran.current) { ran.current = true; if (late) nav('/', { replace: true }); else run(); } }, []); // eslint-disable-line
   const steps = d?.source === 'gwageo' ? ['답안을 받았어요', '표현·구성·내용 평가 중', '등급과 상위 % 계산'] : ['답안을 받았어요', '표현·구성·내용 평가 중', '훈장님께 평가지를 전하는 중'];
   return (
     <Screen title="평가" sun>

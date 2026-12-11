@@ -31,10 +31,13 @@ const deadline = (week: number) => Date.parse(GWAGEO_START_DATE) + week * WEEK_M
 
 export const isClosed = (week: number, now = Date.now()) => now >= deadline(week);
 
+/** 마감까지 남은 날: 월 6 … 토 1, 일 0. 지났으면 음수. */
+export const daysLeft = (week: number, now: number) => Math.floor((deadline(week) - 1 - now) / DAY_MS);
+
 /** 마감 표시: 월 D-6 … 토 D-1, 일 D-DAY. 지났으면 '마감'. */
 export function deadlineLabel(week: number, now: number): string {
   if (isClosed(week, now)) return '마감';
-  const days = Math.floor((deadline(week) - 1 - now) / DAY_MS);
+  const days = daysLeft(week, now);
   return days === 0 ? '마감 D-DAY' : `마감 D-${days}`;
 }
 
