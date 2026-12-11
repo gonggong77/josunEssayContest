@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { GRADE_INFO, type Ranking } from '../api/services';
@@ -58,10 +58,64 @@ export function Portal({ children }: { children: ReactNode }) {
   return target ? createPortal(children, target) : <>{children}</>;
 }
 
-export function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+// 시트를 아래로 끌어내리면 닫는다. 터치는 시트 어디서나(맨 위까지 스크롤된 상태에서), 마우스는 위쪽 손잡이에서.
+function useDragClose(on: boolean, onClose: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; });
+  useEffect(() => {
+    const el = ref.current;
+    const grab = el?.querySelector<HTMLElement>('.grab');
+    if (!on || !el || !grab) return;
+    let y0: number | null = null, dy = 0;
+    const start = (y: number) => { y0 = y; dy = 0; el.style.transition = 'none'; };
+    const move = (y: number) => { dy = Math.max(0, y - (y0 ?? y)); el.style.transform = dy ? `translateY(${dy}px)` : ''; };
+    const end = (ok: boolean) => {
+      if (y0 === null) return;
+      y0 = null;
+      if (ok && dy > 70) { close.current(); return; }
+      el.style.transition = 'transform .15s';
+      el.style.transform = '';
+    };
+    const ts = (e: TouchEvent) => { if (e.touches.length === 1 && el.scrollTop <= 0) start(e.touches[0].clientY); else end(false); };
+    const tm = (e: TouchEvent) => {
+      if (y0 === null) return;
+      const y = e.touches[0].clientY;
+      if (!dy && y < y0) { y0 = null; return; } // 위로 밀면 평소처럼 내용 스크롤
+      if (e.cancelable) e.preventDefault();
+      move(y);
+    };
+    const te = () => end(true), tc = () => end(false);
+    const pd = (e: PointerEvent) => { if (e.pointerType === 'mouse') { grab.setPointerCapture(e.pointerId); start(e.clientY); } };
+    const pm = (e: PointerEvent) => { if (e.pointerType === 'mouse' && y0 !== null) move(e.clientY); };
+    const pu = (e: PointerEvent) => { if (e.pointerType === 'mouse') end(e.type === 'pointerup'); };
+    el.addEventListener('touchstart', ts, { passive: true });
+    el.addEventListener('touchmove', tm, { passive: false });
+    el.addEventListener('touchend', te);
+    el.addEventListener('touchcancel', tc);
+    grab.addEventListener('pointerdown', pd);
+    grab.addEventListener('pointermove', pm);
+    grab.addEventListener('pointerup', pu);
+    grab.addEventListener('pointercancel', pu);
+    return () => {
+      el.removeEventListener('touchstart', ts);
+      el.removeEventListener('touchmove', tm);
+      el.removeEventListener('touchend', te);
+      el.removeEventListener('touchcancel', tc);
+      grab.removeEventListener('pointerdown', pd);
+      grab.removeEventListener('pointermove', pm);
+      grab.removeEventListener('pointerup', pu);
+      grab.removeEventListener('pointercancel', pu);
+    };
+  }, [on]);
+  return ref;
+}
+
+export function Sheet({ onClose, drag = false, children }: { onClose: () => void; drag?: boolean; children: ReactNode }) {
+  const ref = useDragClose(drag, onClose);
   return (
     <Portal><div className="scrim" onClick={onClose}>
-      <div className="sheet" onClick={e => e.stopPropagation()}><div className="grab" />{children}</div>
+      <div className="sheet" ref={ref} onClick={e => e.stopPropagation()}><div className={drag ? 'grab wide' : 'grab'} />{children}</div>
     </div></Portal>
   );
 }

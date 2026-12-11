@@ -1,4 +1,4 @@
-// 메모봇: 답안 화면 아래 질문창 + 옆 '메모' 탭. 싱글턴(1문 1답), 답안을 내면 메모는 지워진다.
+// 메모봇: 답안 화면 아래 질문창 + 옆 '메모' 탭. 싱글턴(1문 1답). 메모는 논제마다 따로 저장되고(key), 답안을 내면 그 논제의 메모만 지워진다.
 // 답안 화면이 열리면 메모봇 세션을 시작한다(과거시험 5회 제한, 서당 제한 없음). session을 안 주면 기본 세션(서당 규칙).
 import { useEffect, useState } from 'react';
 import { askMemo, startMemo, type MemoMode } from '../api/services';
@@ -8,16 +8,27 @@ import { Portal, Sheet } from './ui';
 
 export interface MemoSession { id: string; mode: MemoMode; problem: string }
 
-export function useMemos(session?: MemoSession | null) {
-  const [memos, set] = useState<MemoItem[]>(getMemos());
+export function useMemos(key: string, session?: MemoSession | null) {
+  const [memos, set] = useState<MemoItem[]>(() => getMemos(key));
   const [remaining, setRemaining] = useState<number | null>(null);
   const sessionId = session?.id ?? `${getConfig().studentId}:memo`;
   useEffect(() => {
     if (!session) return;
     startMemo(session.id, session.mode, session.problem).then(r => setRemaining(r.remaining)).catch(() => {});
   }, [session?.id]); // eslint-disable-line
-  const add = (m: MemoItem) => { const next = [m, ...memos]; set(next); setMemos(next); };
+  const add = (m: MemoItem) => { const next = [m, ...getMemos(key)]; set(next); setMemos(key, next); };
   return { memos, add, sessionId, remaining, setRemaining };
+}
+
+// 포스트잇 모양 메모봇 아이콘
+function MemoIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 26 26" style={{ flex: 'none' }} aria-hidden="true">
+      <path d="M3 3h20v13l-7 7H3z" fill="#ffd95a" />
+      <path d="M23 16h-7v7z" fill="#dda92f" />
+      <path d="M7 9h12M7 13.5h8" stroke="#8a6512" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
 }
 
 export function MemoBar({ memos, add, sessionId, remaining, setRemaining }: ReturnType<typeof useMemos>) {
@@ -42,15 +53,15 @@ export function MemoBar({ memos, add, sessionId, remaining, setRemaining }: Retu
   return (
     <>
       <div className="inputbar">
-        <span className="avatar av-hunjang" style={{ background: 'var(--red-soft)', color: 'var(--red)' }}>메</span>
+        <MemoIcon />
         <input value={q} disabled={used} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && ask()} placeholder={used ? '메모봇 질문 5번을 다 썼어요' : '메모봇에게 배경지식 묻기 (예: 책문이 뭐야?)'} />
         <button className="send" disabled={!q.trim() || busy || used} onClick={ask}>{busy ? '…' : '↑'}</button>
       </div>
       <div className="small muted" style={{ marginTop: -4, paddingLeft: 8 }}>고유명사·사실 정보만 답해요. 글쓰기 방법은 알려드리지 않아요. ({memos.length}개 저장됨{remaining !== null ? ` · 남은 질문 ${remaining}번` : ''})</div>
       {answer && (
-        <Sheet onClose={() => setAnswer(null)}>
+        <Sheet drag onClose={() => setAnswer(null)}>
           <div className="row" style={{ alignItems: 'center', marginBottom: 10 }}>
-            <div style={{ flex: 'none' }} className="avatar av-bot">메</div>
+            <MemoIcon />
             <div><b>메모봇</b><div className="small muted">배경지식만 알려드려요 · 한 번에 하나씩 묻고 답해요</div></div>
           </div>
           <div className="bubble me" style={{ marginLeft: 'auto', marginBottom: 10 }}>{answer.q}</div>
@@ -59,10 +70,6 @@ export function MemoBar({ memos, add, sessionId, remaining, setRemaining }: Retu
             {!answer.keep ? '이 질문은 메모로 남기지 않았어요.' : `✓ 답변이 메모로 저장됐어요 (메모 ${memos.length})`}
           </div>
           <div className="notice" style={{ background: '#efe7da', color: 'var(--ink2)', marginBottom: 12 }}>이런 질문은 답하지 않아요 · 일반 단어의 뜻, 글 구조, 글을 잘 쓰는 방법 등 답안의 품질에 관여하는 질문</div>
-          <div className="row">
-            <button className="btn light sm" onClick={() => setAnswer(null)}>다른 것 묻기</button>
-            <button className="btn red sm" onClick={() => setAnswer(null)}>글 쓰러 가기</button>
-          </div>
         </Sheet>
       )}
     </>
@@ -71,9 +78,13 @@ export function MemoBar({ memos, add, sessionId, remaining, setRemaining }: Retu
 
 export function MemoTab({ memos }: { memos: MemoItem[] }) {
   const [open, setOpen] = useState(false);
+  // 원고지를 스크롤해도 제자리에 있게 휴대폰 틀(.phone)에 붙인다. 틀이 그려진 뒤에 찾아야 해서 한 박자 늦게 보인다
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  if (!ready) return null;
   return (
-    <>
-      <button onClick={() => setOpen(true)} style={{ position: 'absolute', right: 0, top: 220, zIndex: 5, background: '#221e1c', color: '#fff', borderRadius: '12px 0 0 12px', padding: '10px 4px', fontSize: 12, lineHeight: 1.3, writingMode: 'vertical-rl', whiteSpace: 'nowrap' }}>
+    <Portal>
+      <button onClick={() => setOpen(true)} style={{ position: 'absolute', right: 0, top: 'min(284px, 36%)', zIndex: 5, background: '#221e1c', color: '#fff', borderRadius: '12px 0 0 12px', padding: '10px 4px', fontSize: 12, lineHeight: 1.3, writingMode: 'vertical-rl', whiteSpace: 'nowrap' }}>
         메모 {memos.length > 0 && <span style={{ background: 'var(--red)', borderRadius: 999, padding: '2px 0', marginTop: 4, display: 'inline-block', writingMode: 'horizontal-tb', minWidth: 16, textAlign: 'center' }}>{memos.length}</span>}
       </button>
       {open && (
@@ -97,7 +108,7 @@ export function MemoTab({ memos }: { memos: MemoItem[] }) {
           </div>
         </Portal>
       )}
-    </>
+    </Portal>
   );
 }
 

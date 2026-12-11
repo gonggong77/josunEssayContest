@@ -7,7 +7,7 @@ import { aiHealth, gradeOf, GRADE_INFO } from '../api/services';
 import Wongoji from '../components/Wongoji';
 import { MemoBar, MemoTab, useMemos, ago } from '../components/Memo';
 import { Dialog, ErrorBox, Loading, Screen, Seal, Sheet } from '../components/ui';
-import { clearMemos, handoff } from '../store';
+import { clearMemos, handoff, reviseMemoKey } from '../store';
 import { useSubmission } from './Result';
 
 // ---------- 글 고치기(서당 수업 후) → 재평가 ----------
@@ -19,7 +19,7 @@ export function Revise() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [ask, setAsk] = useState(false);
-  const memo = useMemos();
+  const memo = useMemos(reviseMemoKey(sid ?? ''));
   useEffect(() => {
     if (text || !sid) return;
     api().getSession(sid).then(t => (t.submission_id ? api().getSubmission(t.submission_id) : null)).then(d => { if (d) setText(d.text); }).catch(() => {});
@@ -27,7 +27,7 @@ export function Revise() {
   const submit = async () => {
     if (!sid) return;
     setAsk(false); setBusy(true); setErr(null);
-    try { await api().revision(sid, text); clearMemos(); nav(`/hunjang/${sid}`, { replace: true }); }
+    try { await api().revision(sid, text); clearMemos(reviseMemoKey(sid)); nav(`/hunjang/${sid}`, { replace: true }); }
     catch (e) { setErr((e as Error).message); setBusy(false); }
   };
   return (

@@ -6,7 +6,7 @@ import { MemoBar, MemoTab, useMemos } from '../components/Memo';
 import { memoSessionId } from '../api/services';
 import { Dialog, Screen, Sheet } from '../components/ui';
 import { daysLeft, deadlineLabel, isClosed, useNow } from '../data/gwageoWeek';
-import { getDraft, purgeClosedDrafts, setDraft, type Draft } from '../store';
+import { getDraft, memoKey, purgeClosedDrafts, setDraft, type Draft } from '../store';
 
 export default function Write() {
   const nav = useNavigate();
@@ -18,7 +18,7 @@ export default function Write() {
   const now = useNow();
   const closed = d?.source === 'gwageo' && !!d.week && isClosed(d.week, now);
   // 답안 화면이 열리면 메모봇 세션 시작(이 답안 기준 id, 과거시험은 5회 제한)
-  const memo = useMemos(d && !closed ? { id: memoSessionId(d.source, d.topic.id), mode: d.source === 'gwageo' ? 'gwageo' : 'seodang', problem: d.topic.text } : null);
+  const memo = useMemos(d ? memoKey(d) : '', d && !closed ? { id: memoSessionId(d.source, d.topic.id), mode: d.source === 'gwageo' ? 'gwageo' : 'seodang', problem: d.topic.text } : null);
   useEffect(() => { if (closed) purgeClosedDrafts(); if (!d || closed) nav('/', { replace: true }); }, [d, closed, nav]);
   useEffect(() => { if (!d || closed) return; const t = setTimeout(() => setDraft(d), 400); return () => clearTimeout(t); }, [d, closed]);
   if (!d || closed) return null;
@@ -26,7 +26,6 @@ export default function Write() {
   const title = gw ? '과거시험 답안' : '서당 · 글쓰기';
   return (
     <Screen back onBack={() => setLeave(true)} title={title} sun={false}
-      right={<button className="pillbtn" onClick={() => setShowTopic(true)}>논제</button>}
       bottom={<>
         <MemoBar {...memo} />
         <button className="btn dark" disabled={d.text.replace(/\s/g, '').length < 10} onClick={() => setConfirm(true)}>{gw ? '답안 제출하기' : '제출하고 평가받기'}</button>

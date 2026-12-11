@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../api/backend';
 import { getConfig } from '../api/config';
 import { memoSessionId, submitMemo } from '../api/services';
-import { clearMemos, getDraft, handoff, markGwageoDone, removeDraft, setDraft } from '../store';
+import { clearMemos, getDraft, handoff, markGwageoDone, memoKey, removeDraft, setDraft } from '../store';
 import { isClosed } from '../data/gwageoWeek';
 import { ErrorBox, Screen } from '../components/ui';
 
@@ -25,7 +25,7 @@ export default function Evaluating() {
         setStep(0);
         const r = await api().submit({ student_id: getConfig().studentId, source: d.source, input_method: d.inputMethod, topic: { id: d.topic.id, text: d.topic.text }, text: d.text, eval_json: null, parent_id: null });
         subId.current = r.submission_id;
-        clearMemos();
+        clearMemos(memoKey(d));
         submitMemo(memoSessionId(d.source, d.topic.id)).catch(() => {}); // 메모봇 세션(메모·횟수) 삭제
         removeDraft(d);
       }
