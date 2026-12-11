@@ -94,6 +94,20 @@
   outline-offset: 2px;
 }
 
+/* 넓은 화면: 설명과 SKIP을 가운데 지도(360:780) 폭 안쪽에 둔다. 휴대폰은 위 값 그대로 */
+@media (min-width: 600px) {
+  .ig-root {
+    --ig-map-w: min(100vw, max(320px, 100vh * 360 / 780));
+  }
+  .ig-cap {
+    left: calc(50% - var(--ig-map-w) / 2 + 16px);
+    right: calc(50% - var(--ig-map-w) / 2 + 96px);
+  }
+  .ig-root .ig-skip {
+    right: calc(50% - var(--ig-map-w) / 2 + 14px);
+  }
+}
+
 /* 유생 걸음 */
 .ig-legL,
 .ig-legR {
