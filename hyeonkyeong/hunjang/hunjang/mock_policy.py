@@ -219,8 +219,8 @@ def answer_kind(text):
 
 def _snip(text, n=22):
     t = re.sub(r"\s+", " ", text.strip())
-    t = re.sub(r"^((음|어|아|흠|그|저)+[.…~,]*\s*)+", "", t)   # 앞의 군말('음..')은 떼고 따온다
-    t = re.sub(r"[ㅠㅜㅎㅋ]+", "", t).strip(" .!?~")
+    t = re.sub(r"^((음|어|아|흠|그|저)+(\.+|…|~|,)\s*|(음|흠)\s+)+", "", t)   # 앞의 군말('음..')은 떼고 따온다(낱말 첫 글자는 남김)
+    t = re.sub(r"[ㅠㅜㅎㅋ'\"「」‘’“”]+", "", t).strip(" .!?~")   # 따옴표를 떼야 인용 안에 인용이 겹치지 않는다
     if len(t) <= n:
         return t
     cut = t.rfind(" ", 0, n)
@@ -377,6 +377,10 @@ def _expression(history):
     first = look[0]
     explain = _assistant_texts(history, after=first[0], speaker="expression")
     if not explain:
+        if first[1] == "spellcheck" and not first[3].get("errors"):   # 고칠 것이 없는데 고쳐 쓰라 하면 같은 문장에 칭찬하게 된다
+            return _say("검사해 보니 그대 글에서는 맞춤법이나 띄어쓰기 오류가 잡히지 않았소. 앞으로도 글을 다 쓰면 소리 내어 읽으며 "
+                        "조사와 띄어쓰기를 한 번 더 살피는 버릇을 들이시구려. 이제 훈장님께 돌아가시오.",
+                        _call("complete_lesson", lesson_id=lid, summary="검사에서 오류가 없어 살피는 버릇만 짚고 마침"))
         return _say(_explain(item, first, res, essay))
     ei = explain[0][0]
     student = [(j, u) for j, u in users if j > ei and not u.startswith("[")]
@@ -406,7 +410,8 @@ def _expression(history):
                             "어렵지 않소. 사전 풀이와 그대 문장의 뜻이 맞는지만 견주어 보시오. 더 어울리는 쉬운 낱말 하나면 되오. 다시 써 보시구려.")
             errs = (_last(ev, "spellcheck")[3].get("errors") or []) if grammar else []   # [오류N]은 가장 최근 검사 결과의 번호
             return _say(f"그럼 이 한 곳만 보시오.\n- [오류{errs[0].get('번호', 1)}]: {errs[0].get('이유', '')}\n이것 하나만 바꾸어 다시 써 보시구려." if errs else
-                        "그럼 한 가지만 보시오. 그 문장을 소리 내어 읽어 보면 어색한 곳이 들릴 것이오. 그곳만 바꾸어 다시 써 보시구려.")
+                        f"그럼 한 가지만 보시오. 문장에서 '{first[2].get('word', '')}' 자리에 비슷한 뜻의 다른 말을 넣어 소리 내어 읽어 보시오. "
+                        "더 자연스러운 쪽으로 바꾸어 다시 써 보시구려.")
         return end("괜찮소. 바른 꼴은 위에 보여 준 그대로이니, 다음에 같은 곳을 만나면 꼭 떠올려 보시구려. 이제 훈장님께 돌아가시오." if grammar else
                    "괜찮소. 낱말을 고를 때는 사전 풀이와 문장의 뜻이 맞는지 견주어 보면 되오. 이제 훈장님께 돌아가시오.",
                    "고쳐 쓰기를 어려워해 바른 꼴을 짚어 주고 마침")
@@ -427,16 +432,7 @@ def _expression(history):
 def _explain(item, look, res, essay):
     _, name, args, r = look
     if name == "spellcheck":
-        errs = r.get("errors") or []
-        if not errs:
-            mat = (res.get("material") or [{}])[0]
-            g = (mat.get("근거") or [{}])[0]
-            if g.get("인용"):
-                return (f"검사기로는 큰 오류가 잡히지 않았소. 다만 평가에서는 '{g['인용']}'을(를) 짚었구려. {g.get('이유', '')} "
-                        "이 문장을 바르게 고쳐 써 보시구려.")
-            first = _sentence_with(essay, essay.strip()[:6])
-            return ("검사기로는 큰 오류가 잡히지 않았소. 그래도 문장을 소리 내어 읽으며 조사와 띄어쓰기를 살피는 버릇을 들이면 좋소. "
-                    f"이 문장을 한 번 더 살펴 바르게 고쳐 써 보시구려: \"{first}\"")
+        errs = r.get("errors")   # 오류가 없으면 _expression 이 설명 없이 마친다
         # 틀린 말·문장은 옮겨 적지 않고 번호로만 가리킨다. 서버가 도구 결과에서 원문 그대로 채운다(fill.py)
         pts = [f"[오류{e.get('번호', i)}]: {e.get('이유', '')}" for i, e in enumerate(errs[:3], 1)]
         return ("그대 글에서 고칠 곳을 찾았소.\n" + "\n".join(f"- {p}" for p in pts) +

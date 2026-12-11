@@ -54,6 +54,6 @@ def test_checks_catch_invented_spelling(monkeypatch):
 
     monkeypatch.setattr(mock_policy, "_explain", lie)
     rt2 = Runtime(P, db_path=":memory:")
-    case = next(c for c in CASES if c["name"] == "문법만_부족")
+    case = next(c for c in CASES if c["id"] == "G28")   # 맞춤법 오류가 잡히는 글(오류가 없으면 설명 없이 마친다)
     res = check_case(case, run_case(rt2, case))
     assert res["맞춤법_일치"]["pass"] is False
