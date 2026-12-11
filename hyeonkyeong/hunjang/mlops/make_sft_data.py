@@ -82,7 +82,8 @@ def random_profile(rng):
 
 # ---------------- 가상 학생(v5) ----------------
 KINDS = {"good": 0.30, "partial": 0.25, "wrong": 0.15, "unsure": 0.20, "short": 0.10}   # 훈장님 수업의 답
-EXPR_KINDS = {"fix": 0.55, "same": 0.25, "unsure": 0.20}                               # 표현 수업의 고쳐 쓰기
+EXPR_KINDS = {"fix": 0.55, "same": 0.25, "unsure": 0.20}                               # 맞춤법 수업의 고쳐 쓰기
+WORD_KINDS = {"good": 0.45, "wrong": 0.20, "partial": 0.10, "unsure": 0.25}              # 낱말 수업(wrong = 낱말을 안 바꾸고 그대로 냄)
 POOL = {   # --student pool(빠른 확인용)과 Claude 실패 때 쓰는 답
     "good": ["제 글 둘째 문장 뒤에 우리 반에서 직접 겪은 일을 예로 넣겠습니다.", "첫 문장에 제 생각을 분명하게 밝히고, 까닭을 두 가지로 나눠 쓸게요."],
     "partial": ["예를 더 넣으면 될 것 같아요.", "좀 더 자세하게 쓰면 될 것 같아요."],
@@ -109,17 +110,20 @@ def student(rng, ev, claude, log):
     topic = evaljson.topic_text(ev)[:300]
 
     def say(last, good, q):
-        if last and last["speaker"] == "expression":
+        word = bool(last and last["speaker"] == "expression" and "낱말" in last["text"])   # 낱말 수업(목업 대사로 가린다)
+        if last and last["speaker"] == "expression" and not word:   # 맞춤법 수업: 고쳐 쓰기를 흉내 낸다
             k = rng.choices(list(EXPR_KINDS), list(EXPR_KINDS.values()))[0]
             text = {"fix": good, "same": q or good, "unsure": rng.choice(POOL["unsure"])}[k]
-            mock_policy.ANSWER_KINDS[text] = "unsure" if k == "unsure" else "good"
+            mock_policy.ANSWER_KINDS[text] = {"fix": "good", "same": "wrong"}.get(k, k)
             log.append(k)
             return text
-        k = rng.choices(list(KINDS), list(KINDS.values()))[0]
-        text = rng.choice(POOL[k])
-        if claude and k != "short":
+        kinds = WORD_KINDS if word else KINDS
+        k = rng.choices(list(kinds), list(kinds.values()))[0]
+        text = (q or good) if word and k == "wrong" else rng.choice(POOL[k])   # 낱말 수업의 딴소리 = 문장을 그대로 냄
+        if claude and k != "short" and not (word and k == "wrong"):
+            lesson = "\n[수업] 문제 낱말을 알맞은 낱말로 바꾸어 문장을 다시 쓰는 수업이다. good이면 고친 문장 한 줄만 쓴다." if word else ""
             try:
-                text = claude.ask_json(STUDENT_SYSTEM, f"[논제] {topic}\n[내 글]\n{sents}\n[스승의 마지막 말] {(last or {}).get('text', '')[:400]}\n"
+                text = claude.ask_json(STUDENT_SYSTEM, f"[논제] {topic}\n[내 글]\n{sents}{lesson}\n[스승의 마지막 말] {(last or {}).get('text', '')[:400]}\n"
                                        f"[답의 종류] {k}", STUDENT_SCHEMA)["text"].strip() or text
             except Exception as e:  # noqa: BLE001
                 print("  학생 답 짓기 실패:", e, flush=True)

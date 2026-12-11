@@ -45,3 +45,20 @@ def test_checks_catch_v4_style(monkeypatch):
     assert res["메모_연계"]["pass"] is False
     _, res = _run("G26")
     assert res["답_이어받기"]["pass"] is False
+
+
+def test_memo_reading():
+    """'힌트 없이'는 어려워한 것이 아니다. 학생 말을 따올 때 앞의 군말은 뗀다."""
+    assert not mock_policy._struggled("힌트 없이 단번에 도식으로 글의 짜임을 맞힘")
+    assert mock_policy._struggled("힌트 2단계 뒤에 스스로 답함")
+    assert mock_policy._snip("음.. 졸음 때문에 생기는 문제요 ㅠ") == "졸음 때문에 생기는 문제요"
+
+
+def test_word_lesson_does_not_praise_unchanged_answer():
+    """낱말 수업에서 문장을 그대로 낸 답(맞춤법 오류 없음)을 칭찬하며 끝내지 않는다."""
+    case = dict(CASES["G02"], script={"end": "leave", "answers": [{"kind": "wrong", "text": "{same}"}, {"kind": "good", "text": "알맞은 낱말로 바꾸어 다시 써 보았습니다."}]})
+    run = run_case(Runtime(P, db_path=":memory:"), case)
+    expr = [m for m in run["state"]["messages"] if m["role"] == "assistant" and m.get("speaker") == "expression" and m.get("content")]
+    after_wrong = expr[2]["content"]   # 인사, 설명 다음 말
+    assert "바꾸지 못했구려" in after_wrong and "훌륭" not in after_wrong
+    assert "''" not in expr[1]["content"]
