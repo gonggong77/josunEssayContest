@@ -62,7 +62,7 @@ export function History() {
     catch (e) { setErr((e as Error).message); setSel(null); } finally { setBusy(false); }
   };
   return (
-    <Screen menu={!pick} back={pick} title={pick ? '수업 받을 답안 고르기' : '답안 제출 이력'}>
+    <Screen menu={!pick} back={pick} sun={false} title={pick ? '수업 받을 답안 고르기' : '답안 제출 이력'}>
       {pick && <div className="notice" style={{ marginBottom: 10 }}>서당 답안(고친 글 포함)으로 새 수업을 받을 수 있어요. 과거시험 답안은 고를 수 없어요.</div>}
       {err && <ErrorBox error={err} onRetry={load} />}
       {!list && !err && <Loading />}
