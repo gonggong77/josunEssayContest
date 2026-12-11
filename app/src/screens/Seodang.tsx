@@ -92,17 +92,17 @@ export default function Seodang() {
           <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {m.memory && <span className="tag" style={{ alignSelf: 'flex-start' }}>기억해요 · {m.memory}</span>}
             <div className="bubble them"><div className="who"><span className="tag gray">{BOT}</span></div>{m.text}</div>
-            {m.sources && m.sources.length > 0 ? (
-              <div className="card small" style={{ padding: '8px 12px' }}>
-                <div className="muted">참고한 뉴스</div>
-                {m.sources.map(s => <div key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a> <span className="muted">· {s.press} · {s.date}</span></div>)}
-              </div>
-            ) : m.news && getConfig().mode !== 'server' && <span className="tag gray" style={{ alignSelf: 'flex-start' }}>✓ 뉴스 검색 완료 · 목업</span>}
             {m.topics?.map((t, k) => (
               <button key={t.id} className="card" style={{ textAlign: 'left', padding: '10px 12px', display: 'flex', gap: 10, fontSize: 13 }} onClick={() => setPicked(t)}>
                 <span className="tag" style={{ flex: 'none', alignSelf: 'flex-start' }}>{k + 1}</span><span className="serif">{t.text}</span>
               </button>
             ))}
+            {m.sources && m.sources.length > 0 ? (
+              <div className="muted" style={{ fontSize: 11, padding: '0 4px' }}>
+                <div>📰 참고한 뉴스</div>
+                {m.sources.map(s => <div key={s.url}><a href={s.url} target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'underline' }}>{s.title}</a> · {s.press} · <span style={{ whiteSpace: 'nowrap' }}>{s.date}</span></div>)}
+              </div>
+            ) : m.news && getConfig().mode !== 'server' && <span className="tag gray" style={{ alignSelf: 'flex-start' }}>✓ 뉴스 검색 완료 · 목업</span>}
             {i === msgs.length - 1 && <div className="chips">{suggestChips}<button className="chip" onClick={() => ask('다시 추천해 줘')}>↻ 다시 추천</button></div>}
           </div>
         ))}
