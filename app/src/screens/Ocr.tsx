@@ -1,24 +1,24 @@
 // 내 글 가져오기(OCR): 촬영/앨범 → 글자 읽기 → 인식 결과 확인(자신 없는 글자 표시) → 원고지로 변환 → 서당 제출
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { runOcr } from '../api/services';
 import { getConfig } from '../api/config';
 import type { Topic } from '../api/types';
-import { SAMPLE_TOPIC } from '../data/sample';
 import Wongoji from '../components/Wongoji';
 import { Screen } from '../components/ui';
 import { setDraft } from '../store';
+import { photoHandoff } from '../photoHandoff';
 
 export default function Ocr() {
   const nav = useNavigate();
   const loc = useLocation();
   const st = (loc.state ?? {}) as { topic: Topic | null; categoryName?: string };
-  const [stage, setStage] = useState<'shoot' | 'reading' | 'check'>('shoot');
+  const [stage, setStage] = useState<'shoot' | 'reading' | 'check'>(photoHandoff.file ? 'reading' : 'shoot');
   const [img, setImg] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [unc, setUnc] = useState<number[]>([]);
   const [err, setErr] = useState<string | null>(null);
-  const [topicText, setTopicText] = useState(st.topic?.text ?? SAMPLE_TOPIC.text);
+  const [topicText, setTopicText] = useState(st.topic?.text ?? '');
   const fileCam = useRef<HTMLInputElement>(null);
   const fileAlbum = useRef<HTMLInputElement>(null);
 
@@ -37,6 +37,8 @@ export default function Ocr() {
       setStage('shoot');
     }
   };
+  // 서당 '+'에서 사진을 골라 왔으면 바로 글자를 읽는다
+  useEffect(() => { const f = photoHandoff.file; photoHandoff.file = null; if (f) onFile(f); }, []); // eslint-disable-line
   const submit = () => {
     const topic: Topic = st.topic ?? { id: `ocr-${Date.now()}`, text: topicText, length: Number(topicText.match(/(\d{3,4})자/)?.[1] ?? 800) };
     setDraft({ source: 'seodang', topic, text, inputMethod: 'ocr', uncertain: unc, categoryName: st.categoryName });
@@ -46,19 +48,19 @@ export default function Ocr() {
   if (stage === 'check') {
     return (
       <Screen back onBack={() => setStage('shoot')} title="인식 결과 확인" sun={false}
-        bottom={<button className="btn dark" onClick={submit}>원고지로 옮기고 계속하기</button>}>
+        bottom={<button className="btn dark" disabled={!topicText.trim()} onClick={submit}>원고지로 옮기고 계속하기</button>}>
         <div className="card row" style={{ alignItems: 'center', padding: 10 }}>
           {img && <img src={img} style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 8, flex: 'none' }} />}
           <div><b className="small">원고지 1장 · {text.replace(/\s/g, '').length}자 인식</b>{getConfig().mode !== 'server' && <div className="small muted">OCR 목업 결과 · 실제 OCR 모델 연결 시 사진 내용으로 바뀜</div>}</div>
           <button className="chip" style={{ flex: 'none' }} onClick={() => setStage('shoot')}>다시 찍기</button>
         </div>
         <div className="notice" style={{ margin: '10px 0' }}>빨갛게 표시된 글자는 읽기가 자신 없는 곳이에요. 읽기가 틀린 글자만 고치세요. 평가는 원래 답안 그대로 해요.</div>
-        {!st.topic && (
-          <div className="card" style={{ marginBottom: 10 }}>
-            <div className="small muted">이 글의 논제</div>
-            <textarea value={topicText} onChange={e => setTopicText(e.target.value)} rows={3} style={{ width: '100%', border: '1px solid var(--line)', borderRadius: 10, padding: 8, background: '#fffdf8', marginTop: 4 }} />
-          </div>
-        )}
+        <div className="card" style={{ marginBottom: 10 }}>
+          <div style={{ fontSize: 15, fontWeight: 700 }}>이 글의 논제</div>
+          {st.topic
+            ? <div className="serif" style={{ marginTop: 4, whiteSpace: 'pre-line' }}>{st.topic.text}</div>
+            : <textarea value={topicText} onChange={e => setTopicText(e.target.value)} placeholder="이 글의 논제를 적어 주세요" aria-label="이 글의 논제" rows={3} style={{ width: '100%', border: '1px solid var(--line)', borderRadius: 10, padding: 8, background: '#fffdf8', marginTop: 4 }} />}
+        </div>
         <Wongoji value={text} onChange={v => { setText(v); }} uncertain={unc} note="눌러서 고치기" minRows={10} />
       </Screen>
     );

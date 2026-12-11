@@ -6,8 +6,9 @@ import { CATEGORIES, CHIPS, type CategoryId } from '../data/sample';
 import { recommendTopics, type NewsSource } from '../api/services';
 import { getConfig } from '../api/config';
 import type { Topic } from '../api/types';
-import { Screen, scrollToEnd } from '../components/ui';
+import { Screen, Sheet, scrollToEnd } from '../components/ui';
 import { getDraft, setDraft, type Draft } from '../store';
+import { photoHandoff } from '../photoHandoff';
 
 interface Msg { me?: boolean; text: string; topics?: Topic[]; memory?: string; news?: boolean; sources?: NewsSource[] }
 const BOT = '논제 도우미';
@@ -23,6 +24,9 @@ export default function Seodang() {
   const [msgs, setMsgs] = useState<Msg[]>(history[cat] ?? []);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState<CategoryId | null>(null); // 답을 기다리는 카테고리
+  const [plus, setPlus] = useState(false); // '+' 메뉴(카메라·앨범)
+  const fileCam = useRef<HTMLInputElement>(null);
+  const fileAlbum = useRef<HTMLInputElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const shown = useRef(cat); // 지금 보고 있는 카테고리(답이 늦게 와도 최신 값을 알기 위해)
   useEffect(() => { shown.current = cat; setMsgs(history[cat] ?? []); }, [cat]);
@@ -62,7 +66,12 @@ export default function Seodang() {
     setDraft(saved ?? { source: 'seodang', topic: t, text: '', inputMethod: 'typed', categoryName: catName });
     nav('/write');
   };
-  const photo = () => nav('/ocr', { state: { topic: null, categoryName: catName } });
+  // 고른 사진을 카메라 화면에 넘겨 바로 글자를 읽게 한다
+  const onPhoto = (f?: File) => {
+    if (!f) return;
+    photoHandoff.file = f;
+    nav('/ocr', { state: { topic: null, categoryName: catName } });
+  };
 
   // 추천 칩 2개: 이 카테고리에서 아직 요청을 보내지 않았을 때만
   const suggestChips = !asked[cat] && CHIPS[cat].map(c => <button key={c} className="chip" onClick={() => ask(c)}>{c}</button>);
@@ -71,7 +80,7 @@ export default function Seodang() {
     <Screen back onBack={() => nav('/')} title="서당" sun={false}
       right={<button className="pillbtn" onClick={() => nav('/history', { state: { pick: true } })}>내 답안 수업</button>}
       bottom={<div className="row" style={{ alignItems: 'center' }}>
-        <button className="camera" style={{ flex: 'none' }} aria-label="사진으로 내 글 가져오기" onClick={() => photo()}>📷</button>
+        <button className="camera" style={{ flex: 'none', fontSize: 26, lineHeight: 1 }} aria-label="사진으로 내 글 가져오기" onClick={() => setPlus(true)}>+</button>
         <div className="inputbar"><input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && ask(q)} placeholder="원하는 논제를 요청해 보세요" /><button className="send" disabled={!q.trim() || !!busy} onClick={() => ask(q)}>↑</button></div>
       </div>}>
       <div className="tabs">{CATEGORIES.map(c => <button key={c.id} className={`chip ${c.id === cat ? 'on' : ''}`} onClick={() => setCat(c.id)}>{c.name}</button>)}</div>
@@ -99,6 +108,16 @@ export default function Seodang() {
         {busy === cat && <div className="bubble them"><div className="who"><span className="tag gray">{BOT}</span></div><span className="typing"><i /><i /><i /></span></div>}
         <div ref={end} />
       </div>
+      {plus && (
+        <Sheet onClose={() => setPlus(false)}>
+          <div className="list">
+            <button className="btn light" onClick={() => { setPlus(false); fileCam.current?.click(); }}>📷 카메라로 찍기</button>
+            <button className="btn light" onClick={() => { setPlus(false); fileAlbum.current?.click(); }}>🖼 앨범에서 고르기</button>
+          </div>
+        </Sheet>
+      )}
+      <input ref={fileCam} type="file" accept="image/*" capture="environment" hidden onChange={e => onPhoto(e.target.files?.[0])} />
+      <input ref={fileAlbum} type="file" accept="image/*" hidden onChange={e => onPhoto(e.target.files?.[0])} />
     </Screen>
   );
 }
