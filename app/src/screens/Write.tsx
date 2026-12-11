@@ -1,5 +1,5 @@
 // 원고지 답안 작성(과거시험·서당 공통) + 메모봇
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import Wongoji from '../components/Wongoji';
 import { MemoBar, MemoTab, useMemos } from '../components/Memo';
@@ -20,7 +20,7 @@ export default function Write() {
     else if (leaving) nav(-1);
   }, [key]); // eslint-disable-line
   const [d, setD] = useState<Draft | null>(getDraft());
-  const [confirm, setConfirm] = useState(false);
+  const sent = useRef(false); // 제출 버튼을 빠르게 두 번 눌러도 한 번만 낸다
   const [showTopic, setShowTopic] = useState(false);
   const [leave, setLeave] = useState(false);
   const [askPhoto, setAskPhoto] = useState(false);
@@ -34,13 +34,20 @@ export default function Write() {
   if (!d || closed) return null;
   const gw = d.source === 'gwageo';
   const photo = () => { setDraft(d); nav('/ocr', { state: { topic: d.topic, categoryName: d.categoryName } }); };
+  const submit = () => {
+    if (sent.current) return;
+    sent.current = true;
+    setDraft(d);
+    nav('/evaluating', { replace: true });
+  };
   const title = gw ? '과거시험 답안' : '서당 · 글쓰기';
   return (
     <Screen back onBack={() => setLeave(true)} title={title} sun={false}
       right={!gw && <button className="camera" aria-label="사진으로 답안 내기" onClick={() => (d.text.trim() ? setAskPhoto(true) : photo())}>📷</button>}
       bottom={<>
         <MemoBar {...memo} />
-        <button className="btn dark" disabled={d.text.replace(/\s/g, '').length < 10} onClick={() => setConfirm(true)}>{gw ? '답안 제출하기' : '제출하고 평가받기'}</button>
+        <button className="btn dark" disabled={d.text.replace(/\s/g, '').length < 10} onClick={submit}>{gw ? '답안 제출하기' : '제출하고 평가받기'}</button>
+        {gw && <div className="small" style={{ textAlign: 'center', color: 'var(--red)' }}>회차마다 한 번만 낼 수 있어요</div>}
       </>}>
       <button className="card" style={{ width: '100%', textAlign: 'left', padding: '10px 14px', marginBottom: 10, display: 'flex', gap: 8 }} onClick={() => setShowTopic(true)}>
         <b style={{ color: 'var(--red)', flex: 'none' }} className="small">논제</b>
@@ -53,17 +60,6 @@ export default function Write() {
         note={d.inputMethod === 'ocr' ? '사진에서 가져옴' : '임시저장됨'} minRows={14} />
       <MemoTab memos={memo.memos} />
       {showTopic && <Sheet onClose={() => setShowTopic(false)}><div className="small muted">논제</div><div className="serif" style={{ fontSize: 16, fontWeight: 600, margin: '6px 0 16px', whiteSpace: 'pre-line' }}>{d.topic.text}</div><button className="btn light sm" onClick={() => setShowTopic(false)}>닫기</button></Sheet>}
-      {confirm && (
-        <Sheet onClose={() => setConfirm(false)}>
-          <div className="small muted">{gw ? '과거시험' : '서당'} · {d.text.replace(/\s/g, '').length}자 작성</div>
-          <h3 className="serif" style={{ margin: '4px 0 14px', fontSize: 20 }}>{gw ? '답안을 제출할까요?' : '글을 내고 평가받을까요?'}</h3>
-          {gw && <div className="notice" style={{ marginBottom: 12 }}>과거시험은 회차마다 한 번만 낼 수 있어요. 제출하면 메모는 사라져요.</div>}
-          <div className="list">
-            <button className="btn dark" onClick={() => { setDraft(d); nav('/evaluating', { replace: true }); }}>{gw ? '제출하기' : '제출하고 평가·수업 받기'}</button>
-            <button className="btn light" onClick={() => setConfirm(false)}>더 써 볼게요</button>
-          </div>
-        </Sheet>
-      )}
       {askPhoto && <Dialog title="사진으로 답안을 낼까요?" body="사진으로 바꾸면 쓰던 글이 사라져요." ok="사진 찍기" cancel="계속 쓰기" onCancel={() => setAskPhoto(false)} onOk={photo} />}
       {leave && <Dialog title="나갈까요?" body="쓰던 글은 임시저장돼요." ok="나가기" cancel="계속 쓰기" onCancel={() => setLeave(false)} onOk={() => { setDraft(d); leaving = true; nav(-1); }} />}
     </Screen>
