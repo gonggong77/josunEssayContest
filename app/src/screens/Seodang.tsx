@@ -21,10 +21,9 @@ export default function Seodang() {
   const [msgs, setMsgs] = useState<Msg[]>(history[cat] ?? []);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState<CategoryId | null>(null); // 답을 기다리는 카테고리
-  const [picked, setPicked] = useState<Topic | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const shown = useRef(cat); // 지금 보고 있는 카테고리(답이 늦게 와도 최신 값을 알기 위해)
-  useEffect(() => { shown.current = cat; setMsgs(history[cat] ?? []); setPicked(null); }, [cat]);
+  useEffect(() => { shown.current = cat; setMsgs(history[cat] ?? []); }, [cat]);
   useEffect(() => { scrollToEnd(end.current); }, [msgs, cat]);
   // 카테고리 c의 대화를 바꾸고, 지금 보고 있는 탭이면 화면에도 반영
   const put = (c: CategoryId, list: Msg[]) => { history[c] = list; if (shown.current === c) setMsgs(list); };
@@ -34,7 +33,6 @@ export default function Seodang() {
     if (!text.trim() || busy) return;
     asked[cat] = true;
     setQ('');
-    setPicked(null);
     put(cat, [...(history[cat] ?? []), { me: true, text }]);
     setBusy(cat);
     const r = rounds[cat] ?? 0;
@@ -55,27 +53,10 @@ export default function Seodang() {
     } finally { setBusy(null); }
   };
   const write = (t: Topic) => { setDraft({ source: 'seodang', topic: t, text: '', inputMethod: 'typed', categoryName: catName }); nav('/write'); };
-  const photo = (t?: Topic) => nav('/ocr', { state: { topic: t ?? null, categoryName: catName } });
+  const photo = () => nav('/ocr', { state: { topic: null, categoryName: catName } });
 
   // 추천 칩 2개: 이 카테고리에서 아직 요청을 보내지 않았을 때만
   const suggestChips = !asked[cat] && CHIPS[cat].map(c => <button key={c} className="chip" onClick={() => ask(c)}>{c}</button>);
-
-  if (picked) {
-    return (
-      <Screen back onBack={() => setPicked(null)} title="서당"
-        bottom={<>
-          <button className="btn light" onClick={() => { setPicked(null); ask('다른 논제도 추천해 줘'); }}>다른 논제 받기</button>
-          <div className="row"><button className="btn light" onClick={() => photo(picked)}>📷 사진으로 내기</button><button className="btn dark" onClick={() => write(picked)}>이 논제로 답안 쓰기</button></div>
-        </>}>
-        <div className="bubble them"><div className="who"><span className="tag gray">{BOT}</span></div>좋은 논제를 골랐어요. 이 논제로 글을 써 보세요.</div>
-        <div className="card" style={{ marginTop: 14, padding: 20 }}>
-          <div className="small" style={{ color: 'var(--red)' }}>{catName} · 추천 논제</div>
-          <div className="serif" style={{ fontSize: 20, fontWeight: 700, margin: '6px 0', lineHeight: 1.5 }}>{picked.text}</div>
-          <div className="small muted">권장 분량 {picked.length ?? 800}자 · 원고지에 직접 쓰거나 손으로 쓴 원고지를 찍어 낼 수 있어요</div>
-        </div>
-      </Screen>
-    );
-  }
 
   return (
     <Screen back onBack={() => nav('/')} title="서당" sun={false}
@@ -93,7 +74,7 @@ export default function Seodang() {
             {m.memory && <span className="tag" style={{ alignSelf: 'flex-start' }}>기억해요 · {m.memory}</span>}
             <div className="bubble them"><div className="who"><span className="tag gray">{BOT}</span></div>{m.text}</div>
             {m.topics?.map((t, k) => (
-              <button key={t.id} className="card" style={{ textAlign: 'left', padding: '10px 12px', display: 'flex', gap: 10, fontSize: 13 }} onClick={() => setPicked(t)}>
+              <button key={t.id} className="card" style={{ textAlign: 'left', padding: '10px 12px', display: 'flex', gap: 10, fontSize: 13 }} onClick={() => write(t)}>
                 <span className="tag" style={{ flex: 'none', alignSelf: 'flex-start' }}>{k + 1}</span><span className="serif">{t.text}</span>
               </button>
             ))}
