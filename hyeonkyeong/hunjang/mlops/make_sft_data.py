@@ -25,7 +25,10 @@ v5에서 달라진 점(강사님 피드백: 앞 답 기억, 답 따라 다른 �
 
 골든셋 글은 쓰지 않는다. 글: mlops/학습데이터/연습글_v2.json(없으면 v1).
 
-  python mlops/make_sft_data.py --n 900 --student claude --rewrite claude   → data/sft/hunjang_tools_v5.jsonl (+ 해시)
+  python mlops/make_sft_data.py --n 900                                     → 파일 모드(기본): 요청을 data/sft/v5_work/requests 에 뽑고 멈춘다.
+      다른 Claude가 answers 에 답을 쓰면 같은 명령을 다시 돌린다. 요청이 없을 때까지 되풀이 → data/sft/hunjang_tools_v5.jsonl (+ 해시)
+      학생 답은 훈장님 질문을 보고 지어야 해서 대화가 한 차례에 한 걸음씩 나아간다(씨앗이 같아 다시 돌려도 똑같이 흘러간다).
+  python mlops/make_sft_data.py --n 900 --via api                           → Claude API로 한 번에(키 필요)
   python mlops/make_sft_data.py --n 20 --student pool --rewrite none        → 빠른 확인용(Claude 안 씀)
 """
 import argparse
@@ -47,6 +50,7 @@ from hunjang.fill import PLACE_RE  # noqa: E402
 from hunjang.graph import model_messages, said  # noqa: E402
 from hunjang.rubric import ITEM_NAMES  # noqa: E402
 from hunjang.service import Runtime  # noqa: E402
+from sft_claude import FileClaude, Pending  # noqa: E402
 from hunjang.tools import PERSONA_TOOLS, SPECS, next_hint, run_tool, tool_specs  # noqa: E402
 
 DIR = ROOT / "mlops" / "학습데이터"
@@ -219,6 +223,13 @@ def rewrite(claude, msgs, stats):
             stats["kept"] += 1
 
 
+def rewrite_or_wait(claude, msgs, stats):
+    try:
+        rewrite(claude, msgs, stats)
+    except Pending:
+        pass
+
+
 # ---------------- 오류 회복 ----------------
 def wrong_step(rng, state, persona, target_calls, rt):
     """정답이 아닌 도구를 하나 골라 실제로 돌려 오류가 나면 (assistant, tool) 메시지 쌍을 돌려준다."""
@@ -260,7 +271,9 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--rewrite", choices=["claude", "none"], default="claude")
     ap.add_argument("--err_ratio", type=float, default=0.12, help="오류 회복 예시를 끼울 걸음 비율")
-    ap.add_argument("--workers", type=int, default=6, help="Claude 동시 요청 수(대화 돌리기·대사 다듬기)")
+    ap.add_argument("--via", choices=["files", "api"], default="files", help="files: 요청을 파일로 뽑고 다른 Claude가 쓴 답을 읽는다 / api: Claude API")
+    ap.add_argument("--work", default=str(ROOT / "data" / "sft" / "v5_work"), help="--via files 의 요청(requests)·답(answers) 폴더")
+    ap.add_argument("--workers", type=int, default=6, help="--via api 의 동시 요청 수")
     ap.add_argument("--cap", type=int, default=3, help="같은 상황(직전 메시지·정답 도구) 예시 최대 수")
     ap.add_argument("--out", default=str(ROOT / "data" / "sft" / "hunjang_tools_v5.jsonl"))
     a = ap.parse_args()
@@ -270,8 +283,13 @@ def main():
     rt = Runtime(params, db_path=":memory:")   # 오류 회복 예시용
     claude = None
     if a.rewrite == "claude" or a.student == "claude":
-        from sft_claude import Claude
-        claude = Claude(params, effort="low")
+        if a.via == "api":
+            from sft_claude import Claude
+            claude = Claude(params, effort="low")
+        else:
+            claude = FileClaude(a.work, {STUDENT_SYSTEM: ("학생", 10, {"text": "학생 답"}),
+                                         REWRITE_SYSTEM: ("다듬기", 5, {"lines": [{"id": "m_0002", "text": "다듬은 말"}]})})
+            a.workers = 1
     stats = {"conv": 0, "examples": 0, "dropped_line": 0, "dropped_dup": 0, "err_steps": 0, "rewritten": 0, "kept": 0, "rewrite_fail": 0}
     seen, bad_lines, kinds = {}, [], []
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
@@ -296,7 +314,10 @@ def main():
             item["score"] = sc[item["이름"]]
         log = []
         script["say"] = student(random.Random(seed), ev, claude if a.student == "claude" else None, log)
-        run = run_case(local.rt, {"eval_json": ev, "script": script})
+        try:
+            run = run_case(local.rt, {"eval_json": ev, "script": script})
+        except Pending:   # 학생 답이 아직 없다(파일 모드): 다음 차례에 이 대화를 처음부터 다시 돈다
+            return None
         kinds.extend(log)
         return None if run["error"] else (k, it, run["state"], copy.deepcopy(run["state"]["messages"]))
 
@@ -313,9 +334,14 @@ def main():
     # 2) 대사 다듬기(Claude, 동시에 여러 개)
     if a.rewrite == "claude":
         with ThreadPoolExecutor(a.workers) as pool_x:
-            for j, _ in enumerate(pool_x.map(lambda c: rewrite(claude, c[3], stats), convs), 1):
+            for j, _ in enumerate(pool_x.map(lambda c: rewrite_or_wait(claude, c[3], stats), convs), 1):
                 if j % 50 == 0:
                     print(f"다듬기 {j}/{len(convs)}", flush=True)
+    if getattr(claude, "pending", None):   # 파일 모드: 답이 없는 요청을 뽑고 멈춘다. 답을 채운 뒤 같은 명령을 다시 돌린다
+        n = claude.write_requests()
+        print(f"멈춤: 답이 필요한 요청 {len(claude.pending)}건 → {a.work}/requests 에 파일 {n}개. "
+              f"answers 에 답을 쓴 뒤 같은 명령을 다시 돌리세요(완성 대화 {len(convs)}/{len(jobs)}).")
+        return
     # 3) 걸음마다 예시 하나: 그 걸음 때의 상태(_snap)로 시스템 프롬프트를 똑같이 다시 만든다
     with open(a.out, "w", encoding="utf-8") as f:
         for k, it, st, msgs in convs:
