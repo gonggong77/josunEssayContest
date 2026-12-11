@@ -143,7 +143,8 @@ def _hunjang(history):
                 txt = ("이이 선생께 잘 배우고 왔는가? " + ("힌트 없이 단번에 짜임을 맞혔다니 대단하구먼. " if perfect
                                                      else "도식으로 보니 글의 뼈대가 한눈에 들어오지? ") +
                        "주장과 근거, 마무리가 어떻게 이어지는지 다음 글에서도 떠올려 보게.")
-                return _say(txt, _call("complete_lesson", lesson_id=lid, summary="도식으로 글의 짜임을 살펴봄"))
+                memo = "힌트 없이 단번에 도식으로 글의 짜임을 맞힘" if perfect else "도식 짜기를 어려워해 힌트를 받으며 글의 짜임을 살펴봄"
+                return _say(txt, _call("complete_lesson", lesson_id=lid, summary=memo))
             return _say("구성 스승과의 공부를 마저 마치고 오게나.")
         if name == "teach_content":
             taught = _assistant_texts(history, after=i, speaker="hunjang")
@@ -152,32 +153,28 @@ def _hunjang(history):
                     n, goal = res.get("글자수"), res.get("제시분량")
                     how = "짧구먼" if n and goal and n < goal else "길구먼"
                     return _say(f"자네 글은 {n}자로, 제시한 {goal}자보다 너무 {how}. 다음부터는 분량을 지켜 쓰는 연습을 하게나.",
-                                _call("complete_lesson", lesson_id=lid, summary="분량을 지켜 쓰기"))
+                                _call("complete_lesson", lesson_id=lid, summary="분량이 맞지 않아 짧게 훈수만 함"))
                 return _say(_content_lesson_text(res))
-            student = [(j, u) for j, u in users if j > taught[0][0] and not u.startswith("[")]
+            student = [u for j, u in users if j > taught[0][0] and not u.startswith("[")]
             if student:
-                ans = student[-1][1]
-                hinted = any("실마리" in m["content"] for _, m in taught)
-                if not hinted and (len(ans) < 6 or any(w in ans for w in ("모르", "힌트", "어렵"))):
-                    crit = ((res.get("material") or [{}])[0].get("기준") or "").rstrip(".")
-                    return _say(f"괜찮네, 처음엔 다 어렵지. 실마리를 하나 주지. 이 항목은 '{crit}'를 보네. 이것을 떠올리며 다시 한번 말해 보겠나?")
-                fb = ("좋은 생각일세! 바로 그런 방향으로 글을 보태면 훨씬 단단해지네. " if len(ans) >= 15
-                      else "음, 조금 짧구먼. 다음에는 왜 그렇게 생각하는지까지 한 문장 더 붙여 보게. ")
-                return _say(fb + "이 공부는 여기까지 하세.",
-                            _call("complete_lesson", lesson_id=lid, summary=f"{', '.join(res.get('items', []))} 보완 방향을 스스로 말해 봄"))
+                return _content_reply(res, lid, student)
             return _say("천천히 생각해 보고 답해 주게나.")
 
     nxt = next((l for l in lessons if l["lesson_id"] not in done), None)
     after_expr = _last(ev, "complete_lesson", ok=True)
     lead = ""
     if after_expr and history and history[-1]["role"] == "tool" and ev[-1][1] == "complete_lesson":
-        lead = "수고했네. "
+        lead = _memo_lead(after_expr, lessons)
 
     if nxt is None:
         if not _last(ev, "recommend_revision", ok=True):
             n = len(lessons)
-            msg = (f"{lead}오늘 수업은 모두 마쳤네({n}가지를 공부했구먼). " if n else f"{lead}그래, 알겠네. ")
-            msg += "배운 것을 살려 자네 글을 한번 고쳐 보면 어떻겠나? 억지로 할 것은 없으니, 고치지 않고 서당을 나가도 괜찮네."
+            msg = (f"{lead}오늘 수업은 모두 마쳤네. {n}가지나 공부했구먼. " if n else f"{lead}그래, 알겠네. ")
+            hard = [_items_of(e[2].get("lesson_id"), lessons) for e in ev if e[1] == "complete_lesson" and "error" not in e[3]
+                    and _struggled(e[2].get("summary", ""))]
+            msg += (f"특히 '{hard[0]}'에서 애를 먹었으니, 그 부분부터 살려 자네 글을 한번 고쳐 보면 어떻겠나? " if hard
+                    else "배운 것을 살려 자네 글을 한번 고쳐 보면 어떻겠나? ")
+            msg += "억지로 할 것은 없으니, 고치지 않고 서당을 나가도 괜찮네."
             return _say(msg, _call("recommend_revision"))
         return _say("글을 고쳐 보겠거든 '글 고치기'를, 오늘은 여기까지라면 '서당 나가기'를 누르게나.")
 
@@ -202,6 +199,115 @@ def _hunjang(history):
     return _say(f"{lead}이번 '{items}'은(는) 내가 직접 가르치겠네.", _call("teach_content", lesson_id=lid))
 
 
+# ---------------- 학생 답 받기(v5) ----------------
+# 학습 데이터·골든 대본이 지은 답의 종류. 목업만 본다(실제 모델은 답을 읽고 스스로 판단한다). 없으면 겉모양으로 어림한다.
+ANSWER_KINDS = {}
+UNSURE_WORDS = ("모르", "힌트", "어렵", "어려워", "글쎄", "잘 몰")
+WEAK = ("wrong", "unsure", "short")
+
+
+def answer_kind(text):
+    t = text.strip()
+    if t in ANSWER_KINDS:
+        return ANSWER_KINDS[t]
+    if any(w in t for w in UNSURE_WORDS):
+        return "unsure"
+    if len(t) < 8:
+        return "short"
+    return "good" if len(t) >= 20 else "partial"
+
+
+def _snip(text, n=22):
+    t = re.sub(r"\s+", " ", text.strip()).strip(" .!?~")
+    if len(t) <= n:
+        return t
+    cut = t.rfind(" ", 0, n)
+    return t[:cut if cut > 6 else n] + "…"
+
+
+def _struggled(summary):
+    return any(w in summary for w in ("어려워", "힌트", "남아", "정리해 줌"))
+
+
+def _items_of(lid, lessons):
+    return "', '".join(next((l["items"] for l in lessons if l["lesson_id"] == lid), []))
+
+
+def _memo_lead(done_event, lessons):
+    _, _, args, _ = done_event
+    items = _items_of(args.get("lesson_id"), lessons)
+    if not items:
+        return "수고했네. "
+    return (f"앞의 '{items}' 공부는 어려워했어도 끝까지 붙들었구먼. " if _struggled(args.get("summary", ""))
+            else f"앞의 '{items}' 공부는 잘 해냈구먼. ")
+
+
+def _pick(res):
+    mat = (res.get("material") or [{}])[0]
+    ev = [g for g in mat.get("근거", []) if g.get("인용") and g.get("인용") not in ("후보 없음",)]
+    weak = [g for g in mat.get("근거", []) if g.get("판정") in ("무관", "구체적 아님", "언급 없음", "약함") or "약함" in str(g.get("판정", ""))]
+    return mat, (weak or ev or [{}])[0]
+
+
+HINT1 = {
+    "사고의 창의성": "남들이 흔히 하는 말 말고, 자네가 직접 겪은 일에서 떠오르는 생각 하나만 말해 보겠나?",
+    "설명의 구체성": "긴 설명은 접어 두고, 자네 주변에서 실제로 본 일 하나만 떠올려 보게. 누가 무엇을 했던가?",
+    "주제의 명료성": "'나는 ~라고 생각한다' 꼴로 자네 생각만 한 문장 말해 보겠나?",
+    "프롬프트 독해력": "논제의 물음을 다시 보게. 무엇을 하라고 했는지 낱말 하나로 말해 보겠나?",
+    "구조의 일관성": "두 문장 사이가 '그래서'로 이어지는지 '하지만'으로 이어지는지만 골라 보겠나?",
+    "문장 표현의 적절성": "그 문장의 첫 낱말만 바꾼다면 무엇으로 시작하겠나?",
+}
+HINT3 = {
+    "사고의 창의성": "예컨대 '숙제를 줄여야 한다'는 글이라면, '숙제 대신 집안일 하나를 맡자'처럼 남들이 잘 하지 않는 생각을 보탤 수 있네.",
+    "설명의 구체성": "예컨대 '운동은 몸에 좋다'로 끝내지 않고, '줄넘기를 한 달 했더니 계단을 오를 때 덜 숨이 찼다'처럼 겪은 일을 붙이는 것일세.",
+    "주제의 명료성": "예컨대 '나는 교복을 입어야 한다고 생각한다. 옷값 걱정을 덜기 때문이다'처럼 첫머리에 생각을 못 박는 것일세.",
+    "프롬프트 독해력": "예컨대 논제가 '좋은 점과 나쁜 점을 함께 쓰라'면, 좋은 점만 쓰고 멈추면 물음에 다 답하지 못한 것일세.",
+    "구조의 일관성": "예컨대 '비가 왔다. 소풍이 미뤄졌다' 사이에는 '그래서'를 넣어야 자연스럽게 이어지지.",
+    "문장 표현의 적절성": "예컨대 '나는 ~했다. 나는 ~했다'를 '아침에는 ~했고, 그 뒤에는 ~했다'로 바꾸면 한결 매끄럽지.",
+}
+
+
+def _hint(level, res, kind):
+    mat, pick = _pick(res)
+    item = mat.get("item", "")
+    head = {"wrong": "음, 그건 이 항목과는 조금 거리가 있네. ", "short": "조금만 더 말해 주겠나? "}.get(kind, "괜찮네, 처음엔 다 어렵지. ")
+    if level == 1:
+        return head + "질문을 좁혀 보세. " + HINT1.get(item, "가장 쉬운 것 하나만 골라 말해 보게.")
+    if level == 2:
+        sents = res.get("sentences") or [{}]
+        s0 = sents[min(1, len(sents) - 1)]   # 근거가 비었으면 둘째 문장을 짚는다
+        where = f"{pick.get('문장') or s0.get('i', 1)}번째 문장"
+        quote = pick["인용"] if pick.get("인용") and pick.get("인용") != "후보 없음" else _snip(s0.get("text", ""), 30)
+        quote = f" '{quote}'" if quote else ""
+        return head + f"그럼 자네 글의 {where}{quote}을 다시 보게. 여기에 무엇을 보태거나 바꾸면 좋겠나?"
+    return head + "본보기를 하나 보여 주지. " + HINT3.get(item, "이 항목은 하나만 분명히 하면 되네.") + " 이렇게 자네 글로 한번 해 보겠나?"
+
+
+def _content_reply(res, lid, answers):
+    """훈장님 직접 수업에서 학생 답에 따라 다르게 이끈다: 좋은 답 칭찬, 반쯤 맞은 답 되묻기, 딴소리·모름은 힌트 1→2→3단계."""
+    mat, pick = _pick(res)
+    item = mat.get("item", "")
+    kinds = [answer_kind(a) for a in answers]
+    k, ans = kinds[-1], answers[-1]
+    level = sum(x in WEAK for x in kinds[:-1])
+    asked_more = "partial" in kinds[:-1]
+    end = lambda txt, memo: _say(txt, _call("complete_lesson", lesson_id=lid, summary=f"{item}: {memo}"))  # noqa: E731
+    if k == "good" or (k == "partial" and (asked_more or len(answers) >= 4)):
+        how = ("처음엔 막연했으나 되묻자 구체적으로 답함" if asked_more else
+               f"힌트 {level}단계 뒤에 스스로 답함" if level else "바로 스스로 답함")
+        praise = ("아까보다 한결 또렷해졌네. " if asked_more else "좋은 생각일세! ")
+        return end(f"'{_snip(ans)}'라, {praise}바로 그렇게 글에 보태면 훨씬 단단해지네. 이 공부는 여기까지 하세.",
+                   f"{how}('{_snip(ans, 30)}')")
+    if k == "partial":
+        where = f"자네 글 {pick['문장']}번째 문장 뒤에" if pick.get("문장") else "자네 글에"
+        return _say(f"'{_snip(ans)}'라, 방향은 옳네. 다만 아직 조금 막연하구먼. 그것을 {where} 넣는다면 어떤 문장이 되겠나? 한 문장으로 말해 보게.")
+    if level < 3 and len(answers) < 4:
+        return _say(_hint(level + 1, res, k))
+    crit = (mat.get("기준") or "").rstrip(".")
+    return end(f"괜찮네, 오늘은 내가 정리해 주지. 이 항목의 요점은 '{crit}'일세. 다음 글을 쓸 때 이것 하나만 떠올려 보게.",
+               "힌트 3단계에도 어려워해 요점을 정리해 줌")
+
+
 def _content_lesson_text(res):
     mat = (res.get("material") or [{}])[0]
     item = mat.get("item", "")
@@ -214,11 +320,13 @@ def _content_lesson_text(res):
     if pick.get("인용") or pick.get("이유"):
         where = f"{pick.get('문장')}번째 문장 " if pick.get("문장") else ""
         quote = f"'{pick['인용']}'" if pick.get("인용") and pick.get("인용") != "후보 없음" else ""
-        txt += f"자네 글의 {where}{quote}을 보게. {pick.get('이유', '')} "
+        why = (pick.get("이유") or "").strip().rstrip(".")
+        why = f"평가에서는 {why}고 보았네. " if why.endswith("다") else (f"{why}. " if why else "")   # 평가 근거는 '~다'체라 하게체로 감싼다
+        txt += (f"자네 글의 {where}{quote}을 보게. " if where or quote else "") + why
     q = {
         "사고의 창의성": "자네만이 할 수 있는 새로운 생각이 있다면 무엇이겠나? 남들과 다르게 이 문제를 바라본다면 어떻게 말해 보겠나?",
         "설명의 구체성": "그 부분에 구체적인 예나 까닭을 하나 붙인다면 무엇을 들겠나?",
-        "주제의 명료성": "자네 글의 주제를 한 문장으로 말해 보겠나? 그리고 그 주제와 먼 문장은 어느 것인가?",
+        "주제의 명료성": "자네 글의 주제를 한 문장으로 말해 보겠나? 그리고 그 주제와 먼 문장은 어느 것이라 보나?",
         "프롬프트 독해력": "논제가 요구한 것 가운데 자네가 빠뜨린 것은 무엇이라 보나?",
         "구조의 일관성": "끊긴 두 문장 사이에 어떤 이음말을 넣으면 자연스럽겠나?",
         "문장 표현의 적절성": "같은 꼴로 시작하는 문장 하나를 다른 짜임으로 바꿔 써 보겠나?",
@@ -246,15 +354,20 @@ def _expression(history):
     lid, item = res["lesson_id"], res["items"][0]
     essay = res.get("essay", "")
     look = [e for e in ev if e[0] > si and e[1] in ("spellcheck", "dict_lookup")]
+    prev = [e for e in ev if e[1] == "complete_lesson" and "error" not in e[3] and e[0] < si]
+    hi = "반갑소, 나는 표현 스승이오. "
+    if prev:
+        hi += ("훈장님께 들으니 앞 수업에서 애를 먹었다 하던데, 여기서는 천천히 함께 보겠소. " if _struggled(prev[-1][2].get("summary", ""))
+               else "앞 수업을 잘 해냈다고 훈장님께 들었소. ")
     if not look:
         if item == "문법의 정확성":
-            return _say("반갑소, 나는 표현 스승이오. 훈장님의 부탁으로 그대 글의 맞춤법과 문법을 살피러 왔소. 먼저 글을 꼼꼼히 검사해 보겠소.",
+            return _say(hi + "훈장님의 부탁으로 그대 글의 맞춤법과 문법을 살피러 왔소. 먼저 글을 꼼꼼히 검사해 보겠소.",
                         _call("spellcheck", target="essay"))
         mat = (res.get("material") or [{}])[0]
         g = next((g for g in mat.get("근거", []) if g.get("판정") == "단어 부적절"), None) or (mat.get("근거") or [{}])[0]
         quote_words = (g.get("인용") or "").split()
         word = (g.get("사전") or {}).get("낱말") or (quote_words[-1] if quote_words else "")
-        return _say("반갑소, 나는 표현 스승이오. 오늘은 낱말을 알맞게 쓰는 법을 함께 보겠소. 먼저 사전부터 펼쳐 보겠소.",
+        return _say(hi + "오늘은 낱말을 알맞게 쓰는 법을 함께 보겠소. 먼저 사전부터 펼쳐 보겠소.",
                     _call("dict_lookup", word=word or "중요하다"))
     first = look[0]
     explain = _assistant_texts(history, after=first[0], speaker="expression")
@@ -265,17 +378,39 @@ def _expression(history):
     if not student:
         return _say("고쳐 쓴 문장을 적어 보시구려.")
     sj, ans = student[-1]
+    # 앞선 답마다: 모르겠다(검사 없이 힌트) 또는 고쳐 씀(검사 결과 오류가 남았나)
+    misses = 0
+    for (a, u), nxt in zip(student, student[1:] + [(len(history), "")]):
+        if answer_kind(u) in ("unsure", "short"):
+            misses += a != sj
+        else:
+            chk = [e for e in ev if a < e[0] < nxt[0] and e[1] == "spellcheck"]
+            misses += bool(chk and chk[-1][3].get("errors")) and a != sj
+    end = lambda txt, memo: _say(txt, _call("complete_lesson", lesson_id=lid, summary=f"{item}: {memo}"))  # noqa: E731
+    grammar = first[1] == "spellcheck"
+    if answer_kind(ans) in ("unsure", "short"):
+        if misses < 2 and len(student) < 4:
+            if misses == 0:
+                return _say("어렵지 않소. 위에서 보여 준 고친 말을 그대 문장에 그대로 옮겨 넣으면 되오. 천천히 다시 써 보시구려." if grammar else
+                            "어렵지 않소. 사전 풀이와 그대 문장의 뜻이 맞는지만 견주어 보시오. 더 어울리는 쉬운 낱말 하나면 되오. 다시 써 보시구려.")
+            errs = (_last(ev, "spellcheck")[3].get("errors") or []) if grammar else []   # [오류N]은 가장 최근 검사 결과의 번호
+            return _say(f"그럼 이 한 곳만 보시오.\n- [오류{errs[0].get('번호', 1)}]: {errs[0].get('이유', '')}\n이것 하나만 바꾸어 다시 써 보시구려." if errs else
+                        "그럼 한 가지만 보시오. 그 문장을 소리 내어 읽어 보면 어색한 곳이 들릴 것이오. 그곳만 바꾸어 다시 써 보시구려.")
+        return end("괜찮소. 바른 꼴은 위에 보여 준 그대로이니, 다음에 같은 곳을 만나면 꼭 떠올려 보시구려. 이제 훈장님께 돌아가시오." if grammar else
+                   "괜찮소. 낱말을 고를 때는 사전 풀이와 문장의 뜻이 맞는지 견주어 보면 되오. 이제 훈장님께 돌아가시오.",
+                   "고쳐 쓰기를 어려워해 바른 꼴을 짚어 주고 마침")
     chk = [e for e in ev if e[0] > sj and e[1] == "spellcheck"]
     if not chk:
         return _say("", _call("spellcheck", target="answer"))
     errs = chk[-1][3].get("errors") or []
-    if errs:
-        e = errs[0]
-        fb = (f"아깝소. 아직 [오류{e.get('번호', 1)}] 한 곳이 남았구려. {e.get('이유', '')} "
-              "이 점만 기억하면 되오. 이제 훈장님께 돌려보내 드리겠소.")
-    else:
-        fb = "훌륭하오! 고친 문장에는 더 고칠 곳이 없소. 이렇게 하나씩 바로잡으면 글이 한결 깔끔해지오. 이제 훈장님께 돌아가시오."
-    return _say(fb, _call("complete_lesson", lesson_id=lid, summary=f"{item}: 스스로 고쳐 써 봄"))
+    if not errs:
+        memo = "한 번에 바르게 고쳐 씀" if misses == 0 else f"처음엔 어려워했으나 {len(student)}번째 답에서 바르게 고쳐 씀"
+        return end("훌륭하오! 고친 문장에는 더 고칠 곳이 없소. 이렇게 하나씩 바로잡으면 글이 한결 깔끔해지오. 이제 훈장님께 돌아가시오.", memo)
+    e = errs[0]
+    if misses == 0 and len(student) < 4:
+        return _say(f"아깝소. 아직 한 곳이 남았구려.\n- [오류{e.get('번호', 1)}]: {e.get('이유', '')}\n이 곳만 고쳐 한 번 더 써 보시구려.")
+    return end(f"이번에도 한 곳이 남았구려.\n- [오류{e.get('번호', 1)}]: {e.get('이유', '')}\n바른 꼴은 이러하니, 다음엔 이 점을 꼭 기억하시구려. 이제 훈장님께 돌아가시오.",
+               f"두 번 고쳐 써도 오류 {len(errs)}곳이 남아 바른 꼴을 보여 줌")
 
 
 def _explain(item, look, res, essay):

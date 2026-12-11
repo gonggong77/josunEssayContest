@@ -16,10 +16,17 @@ v4에서 달라진 점(v3 골든셋에서 표현 스승이 맞춤법 쌍을 잘�
   서버가 spellcheck 결과에서 원문 그대로 채운다(hunjang/fill.py). 학습 정답은 자리표시 꼴(메시지의 raw)이다.
 - 대사 다듬기에서 자리표시가 하나라도 바뀌거나 빠지면 원래 대사를 쓴다.
 
+v5에서 달라진 점(강사님 피드백: 앞 답 기억, 답 따라 다른 지도, 단계별 힌트, 스승 간 학습 연계):
+- 가상 학생: 답할 차례마다 답의 종류(좋은 답·반쯤 맞은 답·딴소리·모르겠음·짧은 답)를 뽑고, 훈장님 수업의 답은 Claude가
+  학생 글과 스승 질문을 보고 그 종류대로 짓는다(--student claude). 표현 수업은 바르게 고침·그대로 냄·모르겠음.
+- 목업 정책이 답 종류에 따라 칭찬·되묻기·힌트 1→2→3단계로 갈라지고, complete_lesson summary 에 학생이 어려워한 점을 적는다.
+  서버가 그 메모를 [앞 수업 메모]로 다음 스승 프롬프트에 넣는다(걸음마다 그때까지의 메모만: _snap.done_lessons).
+- 같은 글·같은 평가로 학생만 바꾼 대화를 짝지어 만든다(같은 질문, 다른 지도).
+
 골든셋 글은 쓰지 않는다. 글: mlops/학습데이터/연습글_v2.json(없으면 v1).
 
-  python mlops/make_sft_data.py --n 800 --rewrite claude     → data/sft/hunjang_tools_v4.jsonl (+ 해시)
-  python mlops/make_sft_data.py --n 20 --rewrite none        → 빠른 확인용
+  python mlops/make_sft_data.py --n 900 --student claude --rewrite claude   → data/sft/hunjang_tools_v5.jsonl (+ 해시)
+  python mlops/make_sft_data.py --n 20 --student pool --rewrite none        → 빠른 확인용(Claude 안 씀)
 """
 import argparse
 import copy
@@ -28,13 +35,14 @@ import json
 import random
 import re
 import sys
+import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "mlops"))
 from golden_runner import EXPR_END, EXPR_MARK, HUNJANG_END, JUNK_RE, MODERN, QUOTE_RE, run_case  # noqa: E402
-from hunjang import config, mock_evaluator  # noqa: E402
+from hunjang import config, evaljson, korean_tools, mock_evaluator, mock_policy  # noqa: E402
 from hunjang.fill import PLACE_RE  # noqa: E402
 from hunjang.graph import model_messages, said  # noqa: E402
 from hunjang.rubric import ITEM_NAMES  # noqa: E402
@@ -68,22 +76,56 @@ def random_profile(rng):
     cands = [n for n, v in sc.items() if v == 2]
     script = {"structure": rng.choice(["solve", "give_up"]), "end": rng.choice(["revise", "leave"]),
               "choose": rng.sample(cands, rng.randint(0, len(cands))) if kind == "choice" else [],
-              "confirm": rng.choice(CONFIRM), "say": student(rng)}
+              "confirm": rng.choice(CONFIRM)}
     return sc, script
 
 
-def student(rng):
-    """가상 학생: 대개 성실히 답하지만 가끔 모르겠다고 하거나 짧게 답하거나 틀리게 고쳐 쓴다."""
-    def say(last, good):
-        r = rng.random()
-        if r < 0.15:
-            return rng.choice(UNSURE)
-        if r < 0.25:
-            return "네."
-        if r < 0.35 and last and last["speaker"] == "expression":
-            q = re.search(r'"([^"]{4,})"', last["text"])
-            return q.group(1) if q else good          # 고치지 않고 그대로 냄
-        return good
+# ---------------- 가상 학생(v5) ----------------
+KINDS = {"good": 0.30, "partial": 0.25, "wrong": 0.15, "unsure": 0.20, "short": 0.10}   # 훈장님 수업의 답
+EXPR_KINDS = {"fix": 0.55, "same": 0.25, "unsure": 0.20}                               # 표현 수업의 고쳐 쓰기
+POOL = {   # --student pool(빠른 확인용)과 Claude 실패 때 쓰는 답
+    "good": ["제 글 둘째 문장 뒤에 우리 반에서 직접 겪은 일을 예로 넣겠습니다.", "첫 문장에 제 생각을 분명하게 밝히고, 까닭을 두 가지로 나눠 쓸게요."],
+    "partial": ["예를 더 넣으면 될 것 같아요.", "좀 더 자세하게 쓰면 될 것 같아요."],
+    "wrong": ["글씨를 더 또박또박 쓰면 될 것 같아요.", "맞춤법을 고치면 될 것 같아요."],
+    "unsure": UNSURE + ["어떻게 해야 할지 모르겠어요 ㅠ", "힌트 좀 주세요."],
+    "short": ["네.", "예시요", "음.."],
+}
+STUDENT_SYSTEM = """너는 논술 서당 앱으로 공부하는 중학생이다. 스승의 마지막 말에 학생으로서 답한다.
+- 평범한 중학생 말투("~요", "~것 같아요", "~할게요"). 가끔 "ㅠ", "음.." 정도. 스승의 사극 말투를 흉내 내지 않는다.
+- 아래 '답의 종류'를 반드시 지킨다. 한두 문장, 60자 안쪽.
+  good: 질문에 딱 맞고 구체적이다. 학생 자기 글의 내용·문장과 이어지는 겪은 일, 예, 까닭, 이음말 등을 말한다.
+  partial: 방향은 맞지만 막연하다. 무엇을 어떻게 할지 구체적으로 말하지 않는다.
+  wrong: 질문과 어긋난다(글씨, 맞춤법, 분량, 엉뚱한 주제 등).
+  unsure: 모르겠다, 어렵다, 힌트를 달라고 한다. 매번 다르게 말한다.
+  short: 한두 낱말.
+- 글 전체를 다시 쓰지 않는다."""
+STUDENT_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["text"], "properties": {"text": {"type": "string"}}}
+
+
+def student(rng, ev, claude, log):
+    """가상 학생. 훈장님 수업은 종류를 뽑아 Claude(또는 POOL)가 짓고, 표현 수업은 고쳐 쓰기를 흉내 낸다.
+    뽑은 종류는 mock_policy.ANSWER_KINDS 에 알린다(목업 훈장님만 본다. 실제 모델은 답을 읽고 판단해야 한다)."""
+    sents = "\n".join(f"{i}. {s['text']}" for i, s in enumerate(ev["답안"]["문장"][:15], 1))
+    topic = evaljson.topic_text(ev)[:300]
+
+    def say(last, good, q):
+        if last and last["speaker"] == "expression":
+            k = rng.choices(list(EXPR_KINDS), list(EXPR_KINDS.values()))[0]
+            text = {"fix": good, "same": q or good, "unsure": rng.choice(POOL["unsure"])}[k]
+            mock_policy.ANSWER_KINDS[text] = "unsure" if k == "unsure" else "good"
+            log.append(k)
+            return text
+        k = rng.choices(list(KINDS), list(KINDS.values()))[0]
+        text = rng.choice(POOL[k])
+        if claude and k != "short":
+            try:
+                text = claude.ask_json(STUDENT_SYSTEM, f"[논제] {topic}\n[내 글]\n{sents}\n[스승의 마지막 말] {(last or {}).get('text', '')[:400]}\n"
+                                       f"[답의 종류] {k}", STUDENT_SCHEMA)["text"].strip() or text
+            except Exception as e:  # noqa: BLE001
+                print("  학생 답 짓기 실패:", e, flush=True)
+        mock_policy.ANSWER_KINDS[text] = k
+        log.append(k)
+        return text
     return say
 
 
@@ -131,6 +173,9 @@ REWRITE_SYSTEM = """너는 청소년 논술 서당 앱의 대사 작가다. 대�
 - 원래 줄의 뜻과 할 일을 바꾸지 않는다. 원래 줄에 없는 사실(점수, 오류, 문장)을 보태지 않는다.
 - 원래 줄의 따옴표 인용("…", 「…」)과 숫자는 글자 하나 바꾸지 않고 그대로 넣는다.
 - 바로 앞 학생의 말에 어울리게 받는다(모르겠다고 하면 다독이고, 짧게 답하면 한 번 더 생각해 보게 하는 식). 앞에서 한 말을 되풀이하지 않는다.
+- 학생의 답을 받는 줄은 학생이 한 말의 낱말을 짚어 받는다. 원래 줄에 있는 학생 말 인용('…')은 줄이거나 다듬어도 되지만 빼지 않는다.
+- 칭찬, 되묻기, 바로잡기, 힌트, 요점 정리 가운데 원래 줄이 하는 일을 그대로 한다. 힌트는 단계(질문 좁히기 → 학생 글 문장 짚기 → 다른 소재 본보기)를 지키고 앞 힌트와 겹치지 않게 쓴다.
+- '앞의 … 공부'처럼 앞 수업을 이어 받는 말과 글 고치기 권유에서 어려워한 항목을 짚는 말은 남긴다.
 - 도구 이름이나 내부 절차를 말하지 않는다."""
 REWRITE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["lines"], "properties": {"lines": {"type": "array", "items": {
     "type": "object", "additionalProperties": False, "required": ["id", "text"],
@@ -206,43 +251,63 @@ def write_review(path, rng, n=20):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--n", type=int, default=800, help="만들 대화 수")
+    ap.add_argument("--n", type=int, default=900, help="만들 대화 수(같은 글·평가로 학생만 바꾼 두 대화씩 짝)")
+    ap.add_argument("--student", choices=["claude", "pool"], default="claude", help="훈장님 수업의 학생 답을 지을 곳")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--rewrite", choices=["claude", "none"], default="claude")
     ap.add_argument("--err_ratio", type=float, default=0.12, help="오류 회복 예시를 끼울 걸음 비율")
-    ap.add_argument("--workers", type=int, default=6, help="대사 다듬기 동시 요청 수")
+    ap.add_argument("--workers", type=int, default=6, help="Claude 동시 요청 수(대화 돌리기·대사 다듬기)")
     ap.add_argument("--cap", type=int, default=3, help="같은 상황(직전 메시지·정답 도구) 예시 최대 수")
-    ap.add_argument("--out", default=str(ROOT / "data" / "sft" / "hunjang_tools_v4.jsonl"))
+    ap.add_argument("--out", default=str(ROOT / "data" / "sft" / "hunjang_tools_v5.jsonl"))
     a = ap.parse_args()
     params = config.load_params(overrides={"모델.backend": "mock"})
     pool = essays()
     rng = random.Random(a.seed)
-    rt = Runtime(params, db_path=":memory:")
+    rt = Runtime(params, db_path=":memory:")   # 오류 회복 예시용
     claude = None
-    if a.rewrite == "claude":
+    if a.rewrite == "claude" or a.student == "claude":
         from sft_claude import Claude
         claude = Claude(params, effort="low")
     stats = {"conv": 0, "examples": 0, "dropped_line": 0, "dropped_dup": 0, "err_steps": 0, "rewritten": 0, "kept": 0, "rewrite_fail": 0}
-    seen, bad_lines = {}, []
+    seen, bad_lines, kinds = {}, [], []
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-    # 1) 목업 훈장님으로 대화를 돈다
-    convs = []
-    for k in range(a.n):
-        it = rng.choice(pool)
+    # 1) 목업 훈장님으로 대화를 돈다. 같은 글·평가로 학생만 바꾼 두 대화씩(학생 답을 지으려고 Claude를 부르니 동시에 여럿)
+    jobs = []
+    typo = [it for it in pool if korean_tools.mock_spellcheck(it["text"])["errors"]]   # 맞춤법 목업이 오류를 잡는 글(105편 중 12편)
+    for k in range(0, a.n, 2):
         sc, script = random_profile(rng)
+        # 문법 수업이면 대개 오류가 잡히는 글로: 그래야 [오류N]·다시 고쳐 쓰기 예시가 생긴다
+        it = rng.choice(typo if sc["문법의 정확성"] <= 1 and typo and rng.random() < 0.7 else pool)
+        jobs += [(k + d, it, sc, dict(script), rng.randrange(1 << 30)) for d in range(min(2, a.n - k))]
+    local = threading.local()
+
+    def one(job):
+        k, it, sc, script, seed = job
+        if not hasattr(local, "rt"):
+            local.rt = Runtime(params, db_path=":memory:")
         topic = it["input"]["논제"].replace("\r", "")
         ev = mock_evaluator.evaluate(topic, it["text"])
         ev["답안"]["문장"] = it["input"]["문장"]
         for item in ev["항목"]:
             item["score"] = sc[item["이름"]]
-        run = run_case(rt, {"eval_json": ev, "script": script})
-        if not run["error"]:
-            convs.append((k, it, run["state"], copy.deepcopy(run["state"]["messages"])))
+        log = []
+        script["say"] = student(random.Random(seed), ev, claude if a.student == "claude" else None, log)
+        run = run_case(local.rt, {"eval_json": ev, "script": script})
+        kinds.extend(log)
+        return None if run["error"] else (k, it, run["state"], copy.deepcopy(run["state"]["messages"]))
+
+    from concurrent.futures import ThreadPoolExecutor
+    convs = []
+    with ThreadPoolExecutor(a.workers if a.student == "claude" else 1) as px:
+        for j, c in enumerate(px.map(one, jobs), 1):
+            if c:
+                convs.append(c)
+            if j % 50 == 0:
+                print(f"대화 {j}/{len(jobs)}", flush=True)
     stats["conv"] = len(convs)
     print(f"대화 {len(convs)}개 생성", flush=True)
     # 2) 대사 다듬기(Claude, 동시에 여러 개)
-    if claude:
-        from concurrent.futures import ThreadPoolExecutor
+    if a.rewrite == "claude":
         with ThreadPoolExecutor(a.workers) as pool_x:
             for j, _ in enumerate(pool_x.map(lambda c: rewrite(claude, c[3], stats), convs), 1):
                 if j % 50 == 0:
@@ -277,7 +342,8 @@ def main():
                 stats["examples"] += 1
     sha = hashlib.sha256(Path(a.out).read_bytes()).hexdigest()[:12]
     Path(a.out + ".sha").write_text(sha)
-    json.dump(dict(stats, sha=sha, essays=len(pool), rewrite=a.rewrite, seed=a.seed),
+    stats["student_kinds"] = {k: kinds.count(k) for k in sorted(set(kinds))}
+    json.dump(dict(stats, sha=sha, essays=len(pool), rewrite=a.rewrite, student=a.student, seed=a.seed),
               open(a.out + ".stats.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     write_review(a.out, rng)
     print(f"대화 {stats['conv']}개 → 학습 예시 {stats['examples']}개: {a.out} (sha {sha})")

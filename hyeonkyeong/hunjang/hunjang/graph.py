@@ -14,7 +14,7 @@ from langgraph.graph import END, START, StateGraph
 
 from . import config, evaljson, rubric
 from .fill import fill
-from .tools import next_hint, run_tool, tool_specs
+from .tools import memo_lines, next_hint, run_tool, tool_specs
 
 KST = timezone(timedelta(hours=9))
 
@@ -59,6 +59,9 @@ def system_prompt(persona, state, params):
     plan = state.get("plan")
     if plan and plan.get("lessons"):
         ctx.append("[수업 계획] " + "; ".join(f"{l['lesson_id']}:{l['teacher']}:{'/'.join(l['items'])}:{l.get('status')}" for l in plan["lessons"]))
+    memo = memo_lines(state)
+    if memo:
+        ctx.append("[앞 수업 메모] 앞 수업에서 알게 된 학생의 모습이다. 이어지는 수업과 글 고치기 권유에 살려 쓴다.\n" + "\n".join(memo))
     return base + "\n".join(ctx)
 
 
@@ -102,7 +105,8 @@ def build_graph(rt, checkpointer=None):
         shown, dropped = fill(text, state.get("spell_last")) if speak_as == "expression" else (text, [])
         msg = {"id": f"m_{n + 1:04d}", "role": "assistant", "speaker": speak_as, "content": shown,
                "tool_calls": out.get("tool_calls") or [], "ts": now(),
-               "_snap": {"phase": state.get("phase"), "active_lesson": state.get("active_lesson"), "plan": state.get("plan")}}
+               "_snap": {"phase": state.get("phase"), "active_lesson": state.get("active_lesson"), "plan": state.get("plan"),
+                         "done_lessons": state.get("done_lessons")}}
         if shown != text:
             msg["raw"] = text           # 모델에는 자기가 쓴 자리표시 꼴을 돌려준다(학습 데이터도 이 꼴)
         if dropped:

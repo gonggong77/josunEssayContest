@@ -36,7 +36,7 @@ SPECS = {
     "teach_content": ("훈장님이 직접 가르칠 수업(teacher=hunjang)의 재료(평가 근거, 루브릭 기준)를 받는다. 받은 뒤 학생에게 설명하고 질문한다.",
                       {"lesson_id": {"type": "string"}}, ["lesson_id"]),
     "complete_lesson": ("지금 수업을 끝낸다. 표현 스승이 부르면 훈장님께 돌아간다.",
-                        {"lesson_id": {"type": "string"}, "summary": {"type": "string", "description": "학생이 배운 것 한 줄"}}, ["lesson_id"]),
+                        {"lesson_id": {"type": "string"}, "summary": {"type": "string", "description": "학생이 어려워한 점과 해낸 것 한 줄. 다음 스승이 본다"}}, ["lesson_id"]),
     "recommend_revision": ("모든 수업이 끝난 뒤 학생에게 글 고치기를 권하는 화면(글 고치기 / 서당 나가기)을 띄운다.", {}, []),
     "report_reevaluation": ("학생이 고친 글의 재평가 결과를 처음 평가와 견주어 받는다. 이것으로 서당 수업이 끝난다.", {}, []),
     "end_class": ("서당 수업을 마친다(학생이 나가겠다고 할 때, 또는 모든 항목이 최상일 때).",
@@ -264,10 +264,35 @@ def t_complete_lesson(args, state, rt):
     if l["teacher"] == "structure" and not state.get("answer_key_failed") and not state.get("structure_result"):
         return _err("구성 스승 수업이 아직 끝나지 않았다.")
     plan = _set_status(state, lid, "done")
-    done = list(state.get("done_lessons") or []) + [{"lesson_id": lid, "items": l["items"], "summary": args.get("summary", "")}]
+    done = list(state.get("done_lessons") or []) + [dict(lesson_facts(state, lid), lesson_id=lid, items=l["items"],
+                                                         teacher=l["teacher"], summary=args.get("summary", ""))]
     rem = _remaining(plan)
     return ({"completed": lid, "remaining": rem, "all_done": not rem},
             {"plan": plan, "done_lessons": done, "active_lesson": None, "persona": "hunjang"}, False)
+
+
+def lesson_facts(state, lid):
+    """수업 메모에 서버가 덧붙이는 사실(모델이 틀릴 일 없게 서버가 센다): 학생이 답한 횟수, 표현 수업이면 남은 오류 수."""
+    msgs = state.get("messages") or []
+    starts = {"call_expression_teacher", "teach_content", "call_structure_teacher"}
+    calls = {c["id"]: c for m in msgs if m["role"] == "assistant" for c in m.get("tool_calls") or []}
+    begin = max((i for i, m in enumerate(msgs) if m["role"] == "tool" and m.get("name") in starts
+                 and (calls.get(m["tool_call_id"]) or {}).get("arguments", {}).get("lesson_id") == lid), default=len(msgs))
+    facts = {"student_turns": sum(1 for m in msgs[begin:] if m["role"] == "user" and not m["content"].startswith("["))}
+    last = state.get("spell_last")
+    if last and last.get("lesson") == lid and last.get("target") == "answer":
+        facts["left_errors"] = len(last.get("errors") or [])
+    return facts
+
+
+def memo_lines(state):
+    """시스템 프롬프트의 [앞 수업 메모]: 다음 스승·훈장님이 앞 수업에서 알게 된 점을 이어 쓴다."""
+    out = []
+    for d in state.get("done_lessons") or []:
+        who = {"expression": "표현 스승", "structure": "구성 스승", "manuscript": "원고지 스승"}.get(d.get("teacher"), "훈장님")
+        fact = f"학생 답 {d.get('student_turns', 0)}번" + (f", 남은 오류 {d['left_errors']}개" if "left_errors" in d else "")
+        out.append(f"- {d['lesson_id']} {who} '{'/'.join(d['items'])}': {d.get('summary') or '(메모 없음)'} ({fact})")
+    return out
 
 
 def t_recommend_revision(args, state, rt):
@@ -323,7 +348,7 @@ def t_spellcheck(args, state, rt):
     r = korean_tools.spellcheck(text, rt.params["도구"].get("맞춤법", "auto"))
     errs = [dict(e, 번호=i) for i, e in enumerate(r.get("errors", [])[:12], 1)]   # 표현 스승은 [오류N]으로 번호만 쓴다(fill.py)
     r = dict(r, errors=errs)
-    return r, {"spell_last": {"text": text, "errors": errs}}, False
+    return r, {"spell_last": {"text": text, "errors": errs, "target": args.get("target"), "lesson": state.get("active_lesson")}}, False
 
 
 def t_dict_lookup(args, state, rt):
