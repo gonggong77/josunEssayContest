@@ -277,7 +277,7 @@ def main():
     ap.add_argument("--cap", type=int, default=3, help="같은 상황(직전 메시지·정답 도구) 예시 최대 수")
     ap.add_argument("--out", default=str(ROOT / "data" / "sft" / "hunjang_tools_v5.jsonl"))
     a = ap.parse_args()
-    params = config.load_params(overrides={"모델.backend": "mock"})
+    params = config.load_params(overrides={"모델.backend": "mock", "도구.맞춤법": "mock"})   # 맞춤법도 목업: 컴퓨터마다 같은 데이터(바른 AI 키가 있어도)
     pool = essays()
     rng = random.Random(a.seed)
     rt = Runtime(params, db_path=":memory:")   # 오류 회복 예시용
