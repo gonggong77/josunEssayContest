@@ -1,8 +1,8 @@
 // 과거시험 회차: 매주 월요일 0시(한국 시간)에 다음 책문으로 넘어가고, 그 회차는 일요일 23:59에 마감한다.
 import { useEffect, useState } from 'react';
 
-// 1주차가 시작되는 월요일 0시(한국 시간). 팀원과 시작일 정하면 여기만 바꾸기
-export const GWAGEO_START_DATE = '2026-12-07T00:00:00+09:00';
+// 1주차가 시작되는 월요일 0시(한국 시간). 그 전에는 1회를 미리 보여 준다(마감은 1주차 일요일). 팀원과 시작일 정하면 여기만 바꾸기
+export const GWAGEO_START_DATE = '2026-12-14T00:00:00+09:00';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
