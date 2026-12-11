@@ -69,7 +69,7 @@ export default function Ocr() {
         <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'center' }}>
           <button className="camera" onClick={() => fileAlbum.current?.click()} aria-label="앨범">🖼</button>
           <button onClick={() => fileCam.current?.click()} aria-label="촬영" style={{ width: 70, height: 70, borderRadius: '50%', border: '4px solid #2a2522', background: 'var(--red)', boxShadow: 'inset 0 0 0 4px #fff' }} />
-          <button className="camera" onClick={() => onFile(new File(['sample'], 'sample.jpg'))} aria-label="예시 사진으로 시험">예</button>
+          <span style={{ width: 42 }} />{/* 빨간 버튼을 가운데에 두기 위한 빈칸 */}
         </div>
       )}>
       <div style={{ background: '#221e1c', borderRadius: 18, padding: 14, position: 'relative' }}>

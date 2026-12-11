@@ -7,13 +7,15 @@ import { recommendTopics, type NewsSource } from '../api/services';
 import { getConfig } from '../api/config';
 import type { Topic } from '../api/types';
 import { Screen, scrollToEnd } from '../components/ui';
-import { setDraft } from '../store';
+import { getDraft, setDraft, type Draft } from '../store';
 
 interface Msg { me?: boolean; text: string; topics?: Topic[]; memory?: string; news?: boolean; sources?: NewsSource[] }
 const BOT = '논제 도우미';
 const history: Record<string, Msg[]> = {}; // 카테고리별 대화(앱 켜져 있는 동안)
 const rounds: Record<string, number> = {};
 const asked: Partial<Record<CategoryId, boolean>> = {}; // 첫 요청을 보낸 카테고리(그 뒤에는 추천 칩 2개를 숨김)
+const drafts: Record<string, Draft> = {}; // 논제별로 쓰다 만 글(앱 켜져 있는 동안). 논제 글이 이름표
+const keepDraft = () => { const d = getDraft(); if (d?.source === 'seodang' && d.text.trim()) drafts[d.topic.text] = d; };
 
 export default function Seodang() {
   const nav = useNavigate();
@@ -25,6 +27,7 @@ export default function Seodang() {
   const shown = useRef(cat); // 지금 보고 있는 카테고리(답이 늦게 와도 최신 값을 알기 위해)
   useEffect(() => { shown.current = cat; setMsgs(history[cat] ?? []); }, [cat]);
   useEffect(() => { scrollToEnd(end.current); }, [msgs, cat]);
+  useEffect(keepDraft, []); // 글쓰기에서 나왔을 때 쓰던 글을 챙겨 둔다
   // 카테고리 c의 대화를 바꾸고, 지금 보고 있는 탭이면 화면에도 반영
   const put = (c: CategoryId, list: Msg[]) => { history[c] = list; if (shown.current === c) setMsgs(list); };
   const catName = CATEGORIES.find(c => c.id === cat)!.name;
@@ -52,7 +55,13 @@ export default function Seodang() {
       put(cat, [...(history[cat] ?? []), { text: (e as Error).message }]);
     } finally { setBusy(null); }
   };
-  const write = (t: Topic) => { setDraft({ source: 'seodang', topic: t, text: '', inputMethod: 'typed', categoryName: catName }); nav('/write'); };
+  const write = (t: Topic) => {
+    keepDraft();
+    const saved = drafts[t.text]; // 같은 논제를 다시 누르면 이어 쓰기
+    delete drafts[t.text]; // 글쓰기로 옮겼으니 지운다(제출한 글이 되살아나지 않게)
+    setDraft(saved ?? { source: 'seodang', topic: t, text: '', inputMethod: 'typed', categoryName: catName });
+    nav('/write');
+  };
   const photo = () => nav('/ocr', { state: { topic: null, categoryName: catName } });
 
   // 추천 칩 2개: 이 카테고리에서 아직 요청을 보내지 않았을 때만
