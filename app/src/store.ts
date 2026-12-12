@@ -53,12 +53,17 @@ export function purgeClosedDrafts() {
   if (cur?.source === 'gwageo' && isClosed(draftWeek(cur))) localStorage.removeItem(DKEY);
 }
 
-// 메모봇 메모: 답안 작성이 끝나면(제출) 지운다
-const MKEY = 'josun.memos.v1';
+// 메모봇 메모: 논제마다 따로 저장하고, 그 논제의 답안을 내면 지운다
+const MKEY = 'josun.memos.v2';
+localStorage.removeItem('josun.memos.v1'); // 모든 논제의 메모가 섞여 있던 예전 칸
 export interface MemoItem { id: string; q: string; a: string; refused: boolean; at: string }
-export function getMemos(): MemoItem[] { try { return JSON.parse(localStorage.getItem(MKEY) || '[]'); } catch { return []; } }
-export function setMemos(m: MemoItem[]) { localStorage.setItem(MKEY, JSON.stringify(m)); }
-export function clearMemos() { localStorage.removeItem(MKEY); }
+/** 메모를 나누는 이름표. 서당은 다른 논제가 같은 id를 다시 쓰기도 해서 논제 글까지 넣는다. */
+export const memoKey = (d: Draft) => `${d.source}|${d.topic.id}|${d.topic.text}`;
+export const reviseMemoKey = (sessionId: string) => `revise|${sessionId}`;
+function allMemos(): Record<string, MemoItem[]> { try { return JSON.parse(localStorage.getItem(MKEY) || '{}'); } catch { return {}; } }
+export function getMemos(key: string): MemoItem[] { return allMemos()[key] ?? []; }
+export function setMemos(key: string, m: MemoItem[]) { localStorage.setItem(MKEY, JSON.stringify({ ...allMemos(), [key]: m })); }
+export function clearMemos(key: string) { const all = allMemos(); delete all[key]; localStorage.setItem(MKEY, JSON.stringify(all)); }
 
 // 서당 세션 첫 턴(평가 직후 훈장님 등장)을 훈장님 화면으로 넘길 때 쓰는 임시 칸
 export const handoff: { turn: TurnResponse | null } = { turn: null };
