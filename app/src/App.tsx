@@ -8,7 +8,7 @@ import Result, { Detail, Rank } from './screens/Result';
 import Seodang from './screens/Seodang';
 import Ocr from './screens/Ocr';
 import Hunjang from './screens/Hunjang';
-import { AnswerView, History, Others, Revise, Settings } from './screens/Misc';
+import { AnswerView, History, Others, Revise, SeodangCompare, Settings } from './screens/Misc';
 
 export default function App() {
   // 앱을 열 때마다 인트로를 먼저 보여 주고, SKIP·시작하기를 누르면 메인 화면으로 간다
@@ -34,6 +34,7 @@ export default function App() {
         <Route path="/hunjang/:sid" element={<Hunjang />} />
         <Route path="/revise/:sid" element={<Revise />} />
         <Route path="/history" element={<History />} />
+        <Route path="/history/seodang/:rootId" element={<SeodangCompare />} />
         <Route path="/answer/:id" element={<AnswerView />} />
         <Route path="/others" element={<Others />} />
         <Route path="/settings" element={<Settings />} />
