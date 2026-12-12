@@ -94,6 +94,7 @@ def test_direct545_subprocess_passes_validation(monkeypatch):
     assert [i["이름"] for i in ev["항목"]] == [n for n, _ in ITEMS]
     assert ev["측정조건"]["평가기"] == "direct545"
     assert ev["측정조건"]["판이름"] == "direct545-v2-교사분포"
+    assert ev["측정조건"]["레지스트리"]["alias"] == "champion"      # 레지스트리 josun-eval@champion 판을 쓴다
 
 
 def test_direct545_through_service(monkeypatch):

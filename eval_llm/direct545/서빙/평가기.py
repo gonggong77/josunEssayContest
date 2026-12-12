@@ -137,6 +137,10 @@ def 평가(topic, text, topic_id="T-app", 점수기=None, 설명="claude", P=Non
           "설명": {"모델": meta.get("model"), "프롬프트": meta.get("prompt_version"), "시도": meta.get("tries"),
                  "맞춤법": meta.get("spell_ok")},
           "점수초": round(t1 - t0, 1), "설명초": round(time.time() - t1, 1)}
+    판정보 = HERE / S["판폴더"] / "판정보.json"
+    if 판정보.exists():   # 레지스트리에서 받은 판이면 어느 버전인지 남긴다
+        j = json.loads(판정보.read_text(encoding="utf-8"))
+        측정["레지스트리"] = {k: j.get(k) for k in ("name", "alias", "version", "run_id", "학습실행")}
     return make_eval_json(topic, text, sents, scores, 설명결과, topic_id=topic_id, 측정조건=측정)
 
 

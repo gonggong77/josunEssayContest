@@ -5,7 +5,7 @@
 
 ## 흐름 (`서빙/평가기.py`)
 1. 문장 분리: 저장소 `tools/split_sentences.py`(앱과 같은 분리기)
-2. 점수: 4090 vLLM의 LoRA `josun-eval`에 학습 때와 같은 프롬프트(`make_samples.py` v2)를 보내 탐욕 생성 → 점수 자리마다 0~3 토큰 확률의 기댓값 → `판/direct545_soft/cutpoints.json` 절단점으로 0~3점
+2. 점수: 4090 vLLM의 LoRA `josun-eval`에 학습 때와 같은 프롬프트(`make_samples.py` v2)를 보내 탐욕 생성 → 점수 자리마다 0~3 토큰 확률의 기댓값 → `판/champion/cutpoints.json` 절단점으로 0~3점
 3. 문법 점수: 바른 API 오류 문장 비율 규칙(`params.yaml` 문법규칙). API가 실패하면 모델 점수로 대신하고 `측정조건.문법점수`에 적는다
 4. 설명: `explain/` (Claude Sonnet 또는 목업, 단어는 한국어기초사전 캐시 `tools/krdict_cache.json`)
 5. 조립: `평가JSON.py` → 훈장님 `hunjang/evaljson.validate`를 통과하는 꼴
@@ -25,4 +25,4 @@ echo '{"topic":"…","text":"…"}' | python -X utf8 eval_llm/direct545/서빙/�
 ## 모델
 - 어댑터: 4090 `~/josun/finetune/direct545/runs/direct545_soft/best_adapter` (r16, 학습 MLflow 39f47b70, 게이트 e66ab730 초록불)
 - 기준: 처음 보는 논제(test_unseen)에서 문법 제외 9개 항목 모델-교사 QWK 평균 0.413 > floor 0.359
-- 절단점은 레지스트리 등록 전이라 `results/direct545_soft.json`의 cutpoints를 파일로 옮겨 두었다. 등록 뒤에는 판받기로 바꾼다.
+- 레지스트리: `josun-eval` 버전 1, 별칭 champion(승인 현경, 2026-12-12). `판/champion/`은 원본 폴더에서 `make -f 평가LLM.mk 판받기`로 받은 절단점·판정보다. champion이 바뀌면 다시 받아 복사한다.

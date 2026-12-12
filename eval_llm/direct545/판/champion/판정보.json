@@ -1,0 +1,14 @@
+{
+ "name": "josun-eval",
+ "alias": "champion",
+ "version": "1",
+ "run_id": "e66ab7301c8048dd970a2bf352c175f7",
+ "게이트실행": "e66ab7301c8048dd970a2bf352c175f7",
+ "학습실행": "39f47b70ead14c2ca20ff55007252b3c",
+ "데이터번호": "28f7024d754e",
+ "어댑터_uri": "runs:/39f47b70ead14c2ca20ff55007252b3c/best_adapter",
+ "프롬프트": "v2",
+ "원본모델": "skt/A.X-4.0-Light",
+ "주기준": "0.413",
+ "승인_champion": "현경"
+}
