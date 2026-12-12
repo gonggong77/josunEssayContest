@@ -26,8 +26,11 @@
   최대_도구_걸음: 12           # 한 턴에 에이전트가 도구를 부를 수 있는 최대 횟수(무한 반복 방지)
 
 평가:                         # 답안을 낼 때 eval_json 이 없으면 서버가 평가 JSON을 만든다
-  backend: mock               # mock(규칙 기반 목업) | llm(파인튜닝한 평가 LLM, Ollama). 환경 변수 HUNJANG_EVALUATOR가 우선
-  model: ax4light-ft-main150:q4_k_m   # Ollama 모델 이름 (eval_llm/README.md 로 만든다)
+  backend: mock               # mock(규칙 기반 목업) | llm(파인튜닝한 평가 LLM). 환경 변수 HUNJANG_EVALUATOR가 우선
+  엔진: direct545             # direct545(545 교사 점수 직접 학습, eval_llm/direct545) | pipeline_v7(이전 평가 LLM, eval_llm/pipeline)
+  model: josun-eval           # direct545: vLLM 어댑터 이름(--lora-modules josun-eval=…). pipeline_v7: Ollama 모델 이름 또는 vLLM eval-lora
+  설명: mock                  # direct545 점수 근거 설명: claude(Sonnet, 비용 듦) | mock. 앱 첫 시험은 mock(2026-12-12)
+  맞춤법: api                 # direct545 문법 점수: api(바른 API 오류 문장 비율) | mock(모델 점수). API가 실패하면 모델 점수로 대신하고 표시
   timeout_sec: 1800           # 글 한 편 평가 제한 시간(글 한 편에 약 1~5분, 장비에 따라)
   python: null                # 평가 LLM 실행에 쓸 파이썬(null이면 서버와 같은 파이썬). kiwipiepy가 있어야 함
 

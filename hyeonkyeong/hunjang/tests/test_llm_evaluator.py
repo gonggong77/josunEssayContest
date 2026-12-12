@@ -61,7 +61,7 @@ def test_grammar_score_bands():
 
 
 def test_llm_backend_used_and_fallback_to_mock(monkeypatch):
-    rt = Runtime(config.load_params(overrides={"모델.backend": "mock"}), db_path=":memory:")
+    rt = Runtime(config.load_params(overrides={"모델.backend": "mock", "평가.엔진": "pipeline_v7"}), db_path=":memory:")
     monkeypatch.setenv("HUNJANG_EVALUATOR", "llm")
     monkeypatch.setattr(L.korean_tools, "spellcheck", lambda text, mode="auto": {
         "ok": True, "errors": [], "error_sentences": 0, "total_sentences": 3, "backend": "mock"})
@@ -81,3 +81,32 @@ def test_default_backend_is_mock(monkeypatch):
     monkeypatch.delenv("HUNJANG_EVALUATOR", raising=False)
     rt = Runtime(config.load_params(overrides={"모델.backend": "mock"}), db_path=":memory:")
     assert rt.submit("s2", "gwageo", "typed", {"id": "T1", "text": TOPIC}, TEXT)["evaluator"] == "mock"
+
+
+# ---------- direct545 (eval_llm/direct545/서빙/평가기.py 를 실제 다른 프로세스로 돌린다. 점수·설명·맞춤법은 목업) ----------
+D545 = {"모델.backend": "mock", "평가.엔진": "direct545", "평가.점수": "mock", "평가.설명": "mock", "평가.맞춤법": "mock"}
+
+
+def test_direct545_subprocess_passes_validation(monkeypatch):
+    monkeypatch.delenv("EVAL_LLM_URL", raising=False)
+    ev = L.evaluate(TOPIC, TEXT, "T1", config.load_params(overrides=D545))
+    assert evaljson.validate(ev) == []
+    assert [i["이름"] for i in ev["항목"]] == [n for n, _ in ITEMS]
+    assert ev["측정조건"]["평가기"] == "direct545"
+    assert ev["측정조건"]["판이름"] == "direct545-v2-교사분포"
+
+
+def test_direct545_through_service(monkeypatch):
+    monkeypatch.delenv("EVAL_LLM_URL", raising=False)
+    monkeypatch.setenv("HUNJANG_EVALUATOR", "llm")
+    rt = Runtime(config.load_params(overrides=D545), db_path=":memory:")
+    r = rt.submit("s3", "gwageo", "typed", {"id": "T1", "text": TOPIC}, TEXT)
+    assert r["evaluator"] == "llm"
+
+
+def test_direct545_vllm_down_falls_back_to_mock(monkeypatch):
+    monkeypatch.setenv("EVAL_LLM_URL", "http://127.0.0.1:9/v1")     # 아무것도 없는 포트
+    monkeypatch.setenv("HUNJANG_EVALUATOR", "llm")
+    rt = Runtime(config.load_params(overrides={**D545, "평가.점수": "vllm"}), db_path=":memory:")
+    r = rt.submit("s4", "gwageo", "typed", {"id": "T1", "text": TOPIC}, TEXT)
+    assert r["evaluator"] == "mock(llm 실패)"
