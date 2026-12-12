@@ -4,7 +4,8 @@
  "dropped_line": 0,
  "dropped_dup": 243,
  "err_steps": 962,
- "rewritten": 10926,
+ "rewritten": 3808,
+ "same": 7118,
  "kept": 2,
  "rewrite_fail": 0,
  "student_kinds": {
@@ -16,7 +17,7 @@
   "unsure": 624,
   "wrong": 412
  },
- "sha": "5deddd843941",
+ "sha": "9b51186fb5fa",
  "essays": 105,
  "rewrite": "claude",
  "student": "claude",
