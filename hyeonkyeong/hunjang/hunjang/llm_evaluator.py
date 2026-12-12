@@ -9,6 +9,7 @@
 LLM이 안 되면(Ollama 꺼짐 등) 예외를 던진다. 목업으로 바꿀지는 부르는 쪽(service)이 정한다.
 """
 import json
+import os
 import re
 import subprocess
 import sys
@@ -48,9 +49,24 @@ def check_ollama(model, url="http://127.0.0.1:11434"):
         raise LLMEvalError(f"Ollama에 모델 '{model}' 이 없음. eval_llm/README.md 대로 만들어 올려야 함")
 
 
+def check_openai(model, url):
+    """vLLM(OpenAI 호환)에 그 모델(어댑터 이름)이 올라와 있는지 본다. 아니면 LLMEvalError."""
+    try:
+        with urllib.request.urlopen(url.rstrip("/") + "/models", timeout=5) as r:
+            names = {m.get("id") for m in json.loads(r.read()).get("data", [])}
+    except Exception as e:  # noqa: BLE001
+        raise LLMEvalError(f"vLLM에 연결할 수 없음({url}): {type(e).__name__}") from e
+    if model not in names:
+        raise LLMEvalError(f"vLLM에 모델 '{model}' 이 없음(--lora-modules 로 올려야 함). 있는 것: {sorted(names)}")
+
+
 def run_pipeline(task, text, model, python=None, timeout=1800):
-    """app_eval.py 를 돌려 평가 LLM 결과를 받는다. 실패하면 LLMEvalError."""
-    check_ollama(model)
+    """app_eval.py 를 돌려 평가 LLM 결과를 받는다. 실패하면 LLMEvalError.
+    환경 변수 EVAL_LLM_URL(OpenAI 호환, 예: vLLM)이 있으면 그쪽을 쓴다(app_eval 도 같은 변수를 본다)."""
+    if os.environ.get("EVAL_LLM_URL"):
+        check_openai(model, os.environ["EVAL_LLM_URL"])
+    else:
+        check_ollama(model)
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     req = json.dumps({"task": task, "text": text, "model": model, "cache_dir": str(CACHE_DIR)}, ensure_ascii=False)
     try:

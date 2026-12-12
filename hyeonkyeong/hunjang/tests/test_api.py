@@ -77,6 +77,6 @@ def test_choice_flow_and_leave():
 
 def test_version_and_bad_eval_json():
     c = client()
-    assert c.get("/version").json()["prompt_version"] == "v3"
+    assert c.get("/version").json()["prompt_version"] == "v5"
     r = c.post("/submissions", json={"student_id": "d", "topic": {"text": "x"}, "text": "글", "eval_json": {"항목": []}})
     assert r.status_code == 422

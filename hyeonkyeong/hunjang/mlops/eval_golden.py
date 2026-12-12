@@ -1,6 +1,6 @@
 """골든셋 게이트(수업 킷 본보기 llm/eval_golden.py 를 훈장님에 맞춘 것).
 
-골든셋 24건을 가상 학생과 끝까지 돌려 자동 체크 6종 + 말투(1~5)를 매기고,
+골든셋(v1: 24건 + 다중 턴 6건)을 가상 학생과 끝까지 돌려 자동 체크 6종 + 말투(1~5)를 매기고,
 통과 기준(params.yaml 추적.통과기준)을 넘으면 초록불(종료 코드 0), 아니면 빨간불(1). 결과는 MLflow에 실행(run) 하나로 남긴다.
 
   python mlops/eval_golden.py                                  params.yaml 그대로(기본 mock)
@@ -26,7 +26,8 @@ from hunjang import config  # noqa: E402
 from hunjang.service import Runtime  # noqa: E402
 
 CHECKS = ["진단_정확도", "스승_연결", "맞춤법_일치", "도식_정답지_형식", "표현스승_페르소나", "흐름",
-          "반복_없음", "이상한_글자_없음", "말투_섞임_없음", "분량_짧은_훈수"]
+          "반복_없음", "이상한_글자_없음", "말투_섞임_없음", "분량_짧은_훈수",
+          "답_이어받기", "힌트_단계", "틀린답_바로잡기", "메모_연계"]   # 뒤 4종은 다중 턴 대본(G25~)에만(v5)
 
 
 def judge_tone(url, model, state):
@@ -82,6 +83,7 @@ def main():
     for c in cases:
         run = run_case(rt, c)
         res = check_case(c, run)
+        res = {k: res.get(k, {"pass": None}) for k in CHECKS}
         tone = tone_score(run["state"])
         jt = judge_tone(params["모델"]["ollama"]["url"], a.채점관, run["state"]) if a.채점관 else None
         sym = lambda v: "-" if v is None else ("○" if v else "×")  # noqa: E731
@@ -89,7 +91,9 @@ def main():
               f"{tone or 0:>5.2f} {run['elapsed_s']:>6.1f}" + (f"  !{run['error']}" if run["error"] else ""))
         rows.append({"id": c["id"], "name": c["name"], "checks": res, "tone": tone, "tone_judge": jt,
                      "latency_ms": run["latency_ms"], "error": run["error"],
+                     "resampled": sum(t.get("resampled", 0) for t in run["state"].get("trace", [])),
                      "transcript": [{"speaker": m.get("speaker"), "role": m["role"], "content": m.get("content"),
+                                     **({"raw": m["raw"]} if "raw" in m else {}),
                                      "tool_calls": [{"name": x["name"], "arguments": x["arguments"]} for x in m.get("tool_calls") or []]}
                                     for m in run["state"].get("messages", [])]})
 
@@ -99,6 +103,11 @@ def main():
         metrics[f"체크_{k}"] = sum(vals) / len(vals) if vals else 1.0
     all_pass = [all(r["checks"][k]["pass"] is not False for k in CHECKS) for r in rows]
     metrics["자동체크_통과율"] = sum(all_pass) / len(rows)
+    base = [ok for ok, c in zip(all_pass, cases) if not c.get("multiturn")]   # v4 이전과 견줄 기존 24건
+    metrics["자동체크_통과율_기존"] = sum(base) / len(base) if base else 1.0
+    multi = [ok for ok, c in zip(all_pass, cases) if c.get("multiturn")]
+    if multi:
+        metrics["자동체크_통과율_다중턴"] = sum(multi) / len(multi)
     tones = [r["tone"] for r in rows if r["tone"] is not None]
     metrics["말투_평균"] = round(sum(tones) / len(tones), 3) if tones else 0
     jts = [r["tone_judge"] for r in rows if r["tone_judge"] is not None]
@@ -108,7 +117,13 @@ def main():
     if lat:
         metrics["턴_지연_p50_ms"] = lat[len(lat) // 2]
         metrics["턴_지연_p95_ms"] = lat[min(len(lat) - 1, int(len(lat) * 0.95))]
-    metrics["도구오류_수"] = sum(1 for r in rows for m in r["transcript"] if m["role"] == "tool" and '"error"' in (m["content"] or ""))
+    sp = [r["checks"].get("맞춤법_일치") or {} for r in rows]
+    metrics["표현스승_직접쓴쌍_수"] = sum(len(c.get("self_written") or []) for c in sp)    # 0이어야 [오류N]을 제대로 배운 것
+    metrics["표현스승_뺀줄_수"] = sum(len(c.get("fill_dropped") or []) for c in sp)        # 없는 번호를 써서 서버가 뺀 줄
+    for k in ("announce_filled", "plan_filled", "selected_items_filled", "lesson_id_filled"):   # 모델 실수를 서버가 메운 횟수
+        metrics[f"서버채움_{k}"] = sum(1 for r in rows for m in r["transcript"] if m["role"] == "tool" and f'"{k}"' in (m["content"] or ""))
+    metrics["다시뽑기_수"] = sum(r["resampled"] for r in rows)   # 앞선 말 되풀이로 다시 뽑은 횟수
+    metrics["도구오류_수"] =sum(1 for r in rows for m in r["transcript"] if m["role"] == "tool" and '"error"' in (m["content"] or ""))
     th = params["추적"]["통과기준"]
     tone_for_gate = metrics.get("말투_채점관_평균", metrics["말투_평균"])
     green = metrics["자동체크_통과율"] >= th["자동체크_통과율"] and tone_for_gate >= th["말투_평균"]

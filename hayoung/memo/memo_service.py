@@ -282,8 +282,16 @@ def wiki_lookup(term):
 
 # ---------------- 서비스 ----------------
 class MemoService:
-    def __init__(self, quant="nf4", tools_dir=None, model=None, tok=None):
-        """model/tok을 주면 그 모델을 같이 쓴다(예: 문제생성 서비스의 A.X를 어댑터 끄고 공유)."""
+    def __init__(self, quant="nf4", tools_dir=None, model=None, tok=None, chat_fn=None):
+        """model/tok을 주면 그 모델을 같이 쓴다(예: 문제생성 서비스의 A.X를 어댑터 끄고 공유).
+        chat_fn(messages, max_new_tokens, temperature, top_p)을 주면 모델을 올리지 않고 그 함수로 답한다
+        (예: vLLM의 원본 A.X — QGService(mode="vllm").base_chat)."""
+        self.chat_fn = chat_fn
+        self.dict = DictTool(tools_dir)
+        self.sessions = {}
+        if chat_fn is not None:
+            self.model = self.tok = self.torch = None
+            return
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
         self.torch = torch
@@ -295,11 +303,11 @@ class MemoService:
             tok = AutoTokenizer.from_pretrained(BASE)
             model = AutoModelForCausalLM.from_pretrained(BASE, **kw).eval()
         self.model, self.tok = model, tok
-        self.dict = DictTool(tools_dir)
-        self.sessions = {}
 
     def _chat(self, system, user, max_new_tokens, temperature=0.0):
         msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        if self.chat_fn is not None:
+            return self.chat_fn(msgs, max_new_tokens, temperature, 0.9)
         text = self.tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
         enc = self.tok(text, return_tensors="pt", add_special_tokens=False).to(self.model.device)
         kw = {"do_sample": True, "temperature": temperature, "top_p": 0.9} if temperature > 0 else {"do_sample": False}

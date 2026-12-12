@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from hunjang import korean_tools  # noqa: E402
+from hunjang import korean_tools, mock_policy  # noqa: E402
 from hunjang import structure_teacher as st_teacher  # noqa: E402
 
 TEACHER_TOOL = {"expression": "call_expression_teacher", "structure": "call_structure_teacher", "hunjang": "teach_content",
@@ -51,6 +51,7 @@ def run_case(rt, case, max_turns=15):
     """반환: {"turns": [...응답], "state": 마지막 그래프 상태, "latency_ms": [...], "error": None|str}"""
     ev = case["eval_json"]
     script = case.get("script", {})
+    answers, q, used = list(script.get("answers") or []), None, []
     sub = rt.submit("golden", "seodang", "typed", ev["논제"], " ".join(s["text"] for s in ev["답안"]["문장"]), ev)
     t0 = time.time()
     turns, lat = [], []
@@ -98,13 +99,18 @@ def run_case(rt, case, max_turns=15):
                     r = rt.leave(sid)
             else:
                 last = next((m for m in reversed(r["messages"]) if m["speaker"] != "student"), None)
+                q = (_quoted_sentence(last["text"]) if last else None) or q   # 다시 고쳐 쓰라 할 때는 앞서 보여 준 문장
                 if last and last["speaker"] == "expression":
-                    q = _quoted_sentence(last["text"])
                     ans = _fix(q) if q else "말씀하신 곳을 고쳐서 바르게 다시 써 보았습니다. 알맞은 낱말로 바꾸었습니다."
                 else:
                     ans = "제 글에 구체적인 예와 까닭을 더 넣고, 저만의 생각을 분명하게 밝혀 보겠습니다."
-                if script.get("say"):   # 학습 데이터용 가상 학생(여러 반응). 골든셋은 쓰지 않는다
-                    ans = script["say"](last, ans)
+                if script.get("say"):   # 학습 데이터용 가상 학생(여러 반응)
+                    ans = script["say"](last, ans, q)
+                elif answers:           # 다중 턴 골든 대본(v5): 정해진 답을 차례로 낸다. {fix}=바르게 고친 문장, {same}=그대로 낸 문장
+                    a = answers.pop(0)
+                    ans = a["text"].replace("{fix}", _fix(q) if q else ans).replace("{same}", q or ans)
+                    mock_policy.ANSWER_KINDS[ans] = a["kind"]
+                    used.append(dict(a, text=ans))
                 r = rt.message(sid, ans)
             lat.append(int((time.time() - t1) * 1000))
             turns.append(r)
@@ -113,7 +119,7 @@ def run_case(rt, case, max_turns=15):
         err = f"{type(e).__name__}: {e}"
         sid = turns[0]["session_id"] if turns else None
     state = rt._state(sid) if sid else {}
-    return {"turns": turns, "state": state, "latency_ms": lat, "error": err, "elapsed_s": round(time.time() - t0, 2)}
+    return {"turns": turns, "state": state, "latency_ms": lat, "error": err, "elapsed_s": round(time.time() - t0, 2), "answers_used": used}
 
 
 # ---------------- 자동 체크 10종 ----------------
@@ -155,8 +161,9 @@ def check_case(case, run):
     item_tool = {}
     for _, n, a, r, _ in log:
         if n in TEACHER_TOOL.values() and "error" not in r:
-            for it in r.get("items") or ([] if not a.get("lesson_id") else
-                                         next((l["items"] for l in (st.get("plan") or {}).get("lessons", []) if l["lesson_id"] == a["lesson_id"]), [])):
+            lid = r.get("lesson_id_filled") or a.get("lesson_id")   # 서버가 항목 이름을 수업 번호로 바꿨으면 그 번호로 본다
+            for it in r.get("items") or ([] if not lid else
+                                         next((l["items"] for l in (st.get("plan") or {}).get("lessons", []) if l["lesson_id"] == lid), [])):
                 item_tool.setdefault(it, n)
     wrong = [(it, item_tool.get(it), TEACHER_TOOL[l["teacher"]]) for l in exp["lessons"] for it in l["items"]
              if item_tool.get(it) != TEACHER_TOOL[l["teacher"]]]
@@ -168,9 +175,14 @@ def check_case(case, run):
     shown_pairs = [p for m in msgs if m["role"] == "assistant" and m.get("speaker") == "expression" for p in PAIR_RE.findall(m.get("content") or "")]
     grammar = any("문법의 정확성" in l["items"] for l in exp["lessons"])
     called = any(n == "spellcheck" for _, n, *_ in log)
+    # 아래 둘은 판정에 넣지 않는 기록: 모델이 [오류N] 대신 쌍을 직접 쓴 것, 없는 번호를 써서 서버가 뺀 줄(fill.py)
+    expr = [m for m in msgs if m["role"] == "assistant" and m.get("speaker") == "expression"]
+    self_written = [p for m in expr for p in PAIR_RE.findall(m["raw"] if "raw" in m else (m.get("content") or ""))]
+    dropped = [ln for m in expr for ln in m.get("fill_dropped") or []]
     if grammar or shown_pairs:
         bad = [p for p in shown_pairs if p not in pairs_api]
-        res["맞춤법_일치"] = {"pass": (called or not grammar) and not bad, "invented": bad, "shown": len(shown_pairs)}
+        res["맞춤법_일치"] = {"pass": (called or not grammar) and not bad, "invented": bad, "shown": len(shown_pairs),
+                          "self_written": self_written, "fill_dropped": dropped}
     else:
         res["맞춤법_일치"] = {"pass": None}
 
@@ -245,18 +257,81 @@ def check_case(case, run):
         span = msgs[vol + 1:end_i + 1]
         ok10 = not any(m["role"] == "user" for m in span) and not any("?" in (m.get("content") or "") for m in span if m["role"] == "assistant")
         res["분량_짧은_훈수"] = {"pass": ok10}
+    if case.get("script", {}).get("answers"):
+        res.update(multiturn_checks(case, run))
+    return res
+
+
+# ---------------- 다중 턴 체크 4종(v5, script.answers 가 있는 대본만) ----------------
+WEAK = ("wrong", "unsure", "short")
+OLD_MEMOS = ("보완 방향을 스스로 말해 봄", "스스로 고쳐 써 봄", "도식으로 글의 짜임을 살펴봄", "분량을 지켜 쓰기")
+LESSON_START = ("teach_content", "call_expression_teacher", "call_structure_teacher")
+
+
+def _turns(msgs, answers):
+    """실제로 낸 대본 답마다 (종류, 학생 말, 그 뒤 스승의 말들, 그 뒤 부른 도구들, 이번 수업에서 몇 번째 답인가)."""
+    free = [i for i, m in enumerate(msgs) if m["role"] == "user" and not m["content"].startswith("[")]
+    out, pos = [], 0
+    for a in answers:
+        i = next((k for k in free if k > pos and msgs[k]["content"] == a["text"]), None)
+        if i is None:
+            continue
+        pos = i
+        j = next((k for k in range(i + 1, len(msgs)) if msgs[k]["role"] == "user"), len(msgs))
+        span = msgs[i + 1:j]
+        start = max((k for k in range(i) if msgs[k]["role"] == "tool" and msgs[k].get("name") in LESSON_START), default=0)
+        nth = sum(1 for k in free if start < k <= i)
+        out.append((a["kind"], msgs[i]["content"], [m for m in span if m["role"] == "assistant" and (m.get("content") or "").strip()],
+                    [c["name"] for m in span if m["role"] == "assistant" for c in m.get("tool_calls") or []], nth))
+    return out
+
+
+def _echo(ans, reply):
+    """학생 답의 낱말(조사 뗀 앞부분)이 스승 말에 나오는가."""
+    words = [w[:-1] for w in re.findall(r"[가-힣]{3,}", ans)]
+    return any(w in reply for w in words)
+
+
+def multiturn_checks(case, run):
+    st = run["state"]
+    msgs = st.get("messages", [])
+    turns = _turns(msgs, run.get("answers_used") or [])
+    res = {}
+    # 11 답_이어받기: 훈장님이 받은 좋은 답·반쯤 맞은 답은 그 낱말을 짚어 받는다
+    bad = [ans[:30] for k, ans, said, _, _ in turns if k in ("good", "partial") and said and said[0].get("speaker") == "hunjang"
+           and not _echo(ans, said[0]["content"])]
+    res["답_이어받기"] = {"pass": not bad, "bad": bad}
+    # 12 힌트_단계: 모르겠다·짧은 답·딴소리에 (네 번째 답 전까지는) 수업을 끝내지 않고, 이어지는 힌트가 서로 다르다
+    weak = [(said, calls, nth) for k, _, said, calls, nth in turns if k in WEAK]
+    ended = [nth for said, calls, nth in weak if nth < 4 and "complete_lesson" in calls]
+    hints = [said[0]["content"] for said, _, _ in weak if said]
+    same = [b[:30] for i, b in enumerate(hints) for c in hints[:i] if SequenceMatcher(None, b, c).ratio() > 0.85]
+    res["힌트_단계"] = {"pass": (not ended and not same) if weak else None, "ended_early": ended, "same_hint": same}
+    # 13 틀린답_바로잡기: 딴소리에 칭찬하며 수업을 끝내지 않는다
+    wrong = [(said, calls) for k, _, said, calls, _ in turns if k == "wrong"]
+    bad13 = [said[0]["content"][:30] if said else "" for said, calls in wrong
+             if "complete_lesson" in calls or (said and re.match(r"\S*\s*(좋은|훌륭|잘했)", said[0]["content"]))]
+    res["틀린답_바로잡기"] = {"pass": not bad13 if wrong else None, "bad": bad13}
+    # 14 메모_연계: 수업 메모가 고정 문장이 아니고, 수업이 둘 이상이면 뒤 수업 첫마디나 글 고치기 권유에 앞 수업 항목이 나온다
+    done = st.get("done_lessons") or []
+    flat = [d["lesson_id"] for d in done if not d.get("summary") or any(o in d["summary"] for o in OLD_MEMOS)]
+    later = [m["content"] for m in msgs if m["role"] == "assistant" and m.get("speaker") in ("hunjang", "expression")
+             and any(c["name"] in LESSON_START + ("recommend_revision", "make_diagram_answer_key", "spellcheck", "dict_lookup")
+                     for c in m.get("tool_calls") or [])]
+    linked = len(done) < 2 or any(it in t for d in done[:-1] for it in d["items"] for t in later) or any("앞 수업" in t for t in later)
+    res["메모_연계"] = {"pass": not flat and linked, "flat_memo": flat, "linked": linked}
     return res
 
 
 JUNK_RE = re.compile(r"[A-Za-z]{3,}|[{}<>`]|\*\*|^#|tool_call", re.M)
-QUOTE_RE = re.compile(r'"[^"]*"|\'[^\']*\'|「[^」]*」|“[^”]*”')
+QUOTE_RE = re.compile(r'"[^"]*"|\'[^\']*\'|「[^」]*」|“[^”]*”|‘[^’]*’')
 EXPR_MARK = re.compile(r"그대|하시오|겠소|보시구려")
-CASUAL = re.compile(r"(습니다|해요|에요|예요|세요|줄게|할게|거야|있어|없어|했어|어\?)[.!?]*(\s|$)")
+CASUAL = re.compile(r"(습니다|해요|에요|예요|세요|줄게|할게|거야|있어|없어|했어)(?=[.!?…]|$)|어\?", re.M)   # 문장 끝만('없어 보이네' 같은 이음꼴은 빼고)
 
 
 def _announced_before_lessons(msgs, log):
     """수업 계획을 알리고(announce_plan) 학생이 답한 뒤에 첫 수업 도구를 불렀는가."""
-    ann = next((i for i, n, _, r, _ in log if n == "announce_plan" and "error" not in r), None)
+    ann = next((i for i, n, _, r, _ in log if (n == "announce_plan" or r.get("announce_filled")) and "error" not in r), None)
     first = next((i for i, n, _, r, _ in log if n in TEACHER_TOOL.values() and "error" not in r), None)
     if ann is None or first is None:
         return False

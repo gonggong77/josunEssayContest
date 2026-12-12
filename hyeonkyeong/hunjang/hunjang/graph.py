@@ -6,6 +6,7 @@
 """
 import json
 import operator
+from difflib import SequenceMatcher
 from datetime import datetime, timezone, timedelta
 from typing import Annotated, Any, Optional, TypedDict
 
@@ -13,7 +14,8 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 
 from . import config, evaljson, rubric
-from .tools import next_hint, run_tool, tool_specs
+from .fill import fill
+from .tools import memo_lines, next_hint, run_tool, tool_specs
 
 KST = timezone(timedelta(hours=9))
 
@@ -35,6 +37,7 @@ class State(TypedDict, total=False):
     answer_key_failed: bool
     manuscript_unavailable: bool
     structure_result: Optional[dict]
+    spell_last: Optional[dict]  # 가장 최근 spellcheck: {text, errors}. 표현 스승의 [오류N] 채우기용(서버만 씀)
     steps: int                # 이번 턴에 모델을 부른 횟수
     yielded: bool
     trace: Annotated[list, operator.add]      # 골든셋 검사·학습 데이터용 기록(도구 호출, 오류, 지연)
@@ -57,7 +60,15 @@ def system_prompt(persona, state, params):
     plan = state.get("plan")
     if plan and plan.get("lessons"):
         ctx.append("[수업 계획] " + "; ".join(f"{l['lesson_id']}:{l['teacher']}:{'/'.join(l['items'])}:{l.get('status')}" for l in plan["lessons"]))
+    memo = memo_lines(state)
+    if memo:
+        ctx.append("[앞 수업 메모] 앞 수업에서 알게 된 학생의 모습이다. 이어지는 수업과 글 고치기 권유에 살려 쓴다.\n" + "\n".join(memo))
     return base + "\n".join(ctx)
+
+
+def said(m):
+    """모델이 실제로 쓴 말(자리표시 그대로). 학생에게 보인 말은 content."""
+    return m["raw"] if "raw" in m else (m.get("content") or "")
 
 
 def model_messages(state, params):
@@ -67,15 +78,31 @@ def model_messages(state, params):
     for m in state["messages"]:
         if m["role"] == "assistant":
             calls = [c for c in m.get("tool_calls") or [] if c["id"] in answered]   # 걸음 한도로 실행 못 한 호출은 뺀다
-            if not calls and not (m.get("content") or "").strip():
+            if not calls and not said(m).strip():
                 continue
-            msgs.append({"role": "assistant", "content": m.get("content") or "", "tool_calls": calls})
+            msgs.append({"role": "assistant", "content": said(m), "tool_calls": calls})
         elif m["role"] == "tool":
             msgs.append({"role": "tool", "content": m["content"], "tool_call_id": m["tool_call_id"], "name": m["name"]})
         elif m["role"] == "user":
             msgs.append({"role": "user", "content": m["content"]})
         # role=event(앱 화면용 말풍선: 구성 스승 마무리 멘트 등)는 모델에 보내지 않는다
     return msgs
+
+
+def repeats(text, msgs):
+    """앞서 한 말과 같거나 거의 같다(골든 '반복_없음'과 같은 잣대: 60자 넘는 말의 앞 200자가 85% 넘게 겹침)."""
+    return bool(text) and any(m["role"] == "assistant" and (said(m) == text or (len(text) >= 60 and SequenceMatcher(
+        None, text[:200], said(m)[:200]).ratio() > 0.85)) for m in msgs)
+
+
+def chat_fresh(llm, messages, tools, history, persona):
+    """모델이 앞선 말을 거의 그대로 되풀이하면 같은 입력으로 두 번까지 다시 뽑는다(씨앗만 바꿈, 학습 때 없던 안내는 넣지 않는다)."""
+    out, k = llm.chat(messages, tools, persona=persona, history=history), 0
+    while k < 2 and repeats((out.get("content") or "").strip(), history):
+        k += 1
+        out = llm.chat(messages, tools, persona=persona, history=history,
+                       gen={"seed": llm.seed + k, "temperature": max(llm.temperature, 0.7)})
+    return dict(out, resampled=k)
 
 
 def build_graph(rt, checkpointer=None):
@@ -87,16 +114,22 @@ def build_graph(rt, checkpointer=None):
         speak_as = persona if persona in ("hunjang", "expression") else "hunjang"
         st = dict(state, persona=speak_as)
         tools = tool_specs(speak_as)
-        out = rt.llm.chat(model_messages(st, params), tools, persona=speak_as, history=state["messages"])
+        out = chat_fresh(rt.llm, model_messages(st, params), tools, state["messages"], speak_as)
         n = len(state["messages"])
         text = (out.get("content") or "").strip()
-        if any(m["role"] == "assistant" and m.get("content") == text for m in state["messages"]):
+        if any(m["role"] == "assistant" and said(m) == text for m in state["messages"]):
             text = ""   # 앞서 한 말을 되풀이하면(작은 모델에서 잦음) 말풍선을 다시 내보내지 않는다
-        msg = {"id": f"m_{n + 1:04d}", "role": "assistant", "speaker": speak_as, "content": text,
+        shown, dropped = fill(text, state.get("spell_last")) if speak_as == "expression" else (text, [])
+        msg = {"id": f"m_{n + 1:04d}", "role": "assistant", "speaker": speak_as, "content": shown,
                "tool_calls": out.get("tool_calls") or [], "ts": now(),
-               "_snap": {"phase": state.get("phase"), "active_lesson": state.get("active_lesson"), "plan": state.get("plan")}}
+               "_snap": {"phase": state.get("phase"), "active_lesson": state.get("active_lesson"), "plan": state.get("plan"),
+                         "done_lessons": state.get("done_lessons")}}
+        if shown != text:
+            msg["raw"] = text           # 모델에는 자기가 쓴 자리표시 꼴을 돌려준다(학습 데이터도 이 꼴)
+        if dropped:
+            msg["fill_dropped"] = dropped
         tr = {"kind": "llm", "persona": speak_as, "latency_ms": rt.llm.last_latency_ms,
-              "tool_calls": [c["name"] for c in msg["tool_calls"]]}
+              "tool_calls": [c["name"] for c in msg["tool_calls"]], "fill_dropped": len(dropped), "resampled": out["resampled"]}
         return {"messages": [msg], "steps": state.get("steps", 0) + 1, "persona": speak_as, "trace": [tr]}
 
     def tools(state: State):

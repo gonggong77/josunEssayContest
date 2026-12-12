@@ -6,7 +6,6 @@ handler(args, state, rt) -> (결과 dict, 상태 갱신 dict, 앱으로 넘길�
   '앱으로 넘김'이 참이면 이번 턴을 끝내고 앱 화면(구성 스승 도식 수업)으로 넘어간다.
 """
 import json
-import uuid
 
 from . import diagram_key, evaljson, korean_tools, rubric
 from . import diagram_templates as dt
@@ -36,13 +35,14 @@ SPECS = {
     "teach_content": ("훈장님이 직접 가르칠 수업(teacher=hunjang)의 재료(평가 근거, 루브릭 기준)를 받는다. 받은 뒤 학생에게 설명하고 질문한다.",
                       {"lesson_id": {"type": "string"}}, ["lesson_id"]),
     "complete_lesson": ("지금 수업을 끝낸다. 표현 스승이 부르면 훈장님께 돌아간다.",
-                        {"lesson_id": {"type": "string"}, "summary": {"type": "string", "description": "학생이 배운 것 한 줄"}}, ["lesson_id"]),
+                        {"lesson_id": {"type": "string"}, "summary": {"type": "string", "description": "학생이 어려워한 점과 해낸 것 한 줄. 다음 스승이 본다"}}, ["lesson_id"]),
     "recommend_revision": ("모든 수업이 끝난 뒤 학생에게 글 고치기를 권하는 화면(글 고치기 / 서당 나가기)을 띄운다.", {}, []),
     "report_reevaluation": ("학생이 고친 글의 재평가 결과를 처음 평가와 견주어 받는다. 이것으로 서당 수업이 끝난다.", {}, []),
     "end_class": ("서당 수업을 마친다(학생이 나가겠다고 할 때, 또는 모든 항목이 최상일 때).",
                   {"reason": {"type": "string"}}, []),
     "spellcheck": ("학생 글의 맞춤법·띄어쓰기·문법을 검사한다(바른 AI). 글은 서버가 원문 그대로 넣으니 옮겨 적지 않는다. "
-                   "target: essay(서당에 낸 글 전체) | answer(학생이 방금 고쳐 쓴 문장). errors[{origin, revised, 이유, 규정}].",
+                   "target: essay(서당에 낸 글 전체) | answer(학생이 방금 고쳐 쓴 문장). errors[{번호, origin, revised, 이유, 규정}]. "
+                   "학생에게 보일 때는 [오류번호]로 쓴다.",
                    {"target": {"type": "string", "enum": ["essay", "answer"]}}, ["target"]),
     "dict_lookup": ("국어사전(국립국어원 한국어기초사전)에서 낱말의 뜻풀이를 찾는다.",
                     {"word": {"type": "string"}}, ["word"]),
@@ -114,6 +114,11 @@ def t_diagnose(args, state, rt):
     ev = state["eval_json"]
     sel = args.get("selected_items")
     plan_now = state.get("plan")
+    filled = False
+    if sel is None and plan_now and plan_now.get("needs_choice"):
+        picked = _picked(state)
+        if picked is not None:   # 모델이 학생이 고른 항목을 옮겨 적지 않았다 → 서버가 [선택] 그대로 넣는다
+            sel, filled = picked, True
     if plan_now and not plan_now.get("needs_choice") and sel is None:
         return {"plan": _public_plan(plan_now), "note": "이미 받은 계획이다"}, {}, False
     try:
@@ -126,7 +131,10 @@ def t_diagnose(args, state, rt):
     if sel is not None:
         upd["phase"] = "lesson"
         upd["ui"] = {"mode": "chat"}
-    return {"plan": _public_plan(d), "한줄평": evaljson.one_liners(ev)}, upd, False
+    res = {"plan": _public_plan(d), "한줄평": evaljson.one_liners(ev)}
+    if filled:
+        res["selected_items_filled"] = sel   # 서버가 채웠다는 표시(골든·학습 데이터 확인용)
+    return res, upd, False
 
 
 def _public_plan(d):
@@ -154,6 +162,8 @@ def t_ask_student_choice(args, state, rt):
     plan = state.get("plan")
     if not plan or plan.get("mode") != "choice" or not plan.get("needs_choice"):
         return _err("지금은 학생이 항목을 고를 때가 아니다(diagnose 의 mode가 choice이고 아직 고르지 않았을 때만).")
+    if _picked(state) is not None:
+        return _err("학생이 이미 [선택]으로 골랐다. 다시 묻지 말고 diagnose 를 불러 수업 계획을 세운다.")
     cands = [{k: c[k] for k in ("item", "area", "score", "label")} for c in plan["candidates"]]
     return ({"shown": [c["item"] for c in cands], "note": "학생이 고르면 [선택] 메시지가 온다"},
             {"phase": "choosing", "ui": {"mode": "choose_items", "candidates": cands}}, True)
@@ -210,7 +220,7 @@ def t_call_structure_teacher(args, state, rt):
         sess = st_teacher.start_lesson(key, seed=rt.params["모델"]["생성"].get("seed"))
     except dt.AnswerKeyError as ex:
         return {"ok": False, "error": f"구성 스승이 정답지를 받지 않았다: {ex}"}, {"answer_key": None, "answer_key_failed": True}, False
-    gid = "g_" + uuid.uuid4().hex[:8]
+    gid = f"g_{len(rt.lessons) + 1:08d}"   # 차례 번호(학습 데이터를 다시 만들어도 같게)
     rt.lessons[gid] = {"session": sess, "session_id": state["session_id"], "lesson_id": l["lesson_id"], "ended": False}
     return ({"started": True, "structure_lesson_id": gid, "type_label": key["type_label"],
              "note": "학생이 앱에서 도식 수업을 한다. 끝나면 [알림]이 온다."},
@@ -263,10 +273,35 @@ def t_complete_lesson(args, state, rt):
     if l["teacher"] == "structure" and not state.get("answer_key_failed") and not state.get("structure_result"):
         return _err("구성 스승 수업이 아직 끝나지 않았다.")
     plan = _set_status(state, lid, "done")
-    done = list(state.get("done_lessons") or []) + [{"lesson_id": lid, "items": l["items"], "summary": args.get("summary", "")}]
+    done = list(state.get("done_lessons") or []) + [dict(lesson_facts(state, lid), lesson_id=lid, items=l["items"],
+                                                         teacher=l["teacher"], summary=args.get("summary", ""))]
     rem = _remaining(plan)
     return ({"completed": lid, "remaining": rem, "all_done": not rem},
             {"plan": plan, "done_lessons": done, "active_lesson": None, "persona": "hunjang"}, False)
+
+
+def lesson_facts(state, lid):
+    """수업 메모에 서버가 덧붙이는 사실(모델이 틀릴 일 없게 서버가 센다): 학생이 답한 횟수, 표현 수업이면 남은 오류 수."""
+    msgs = state.get("messages") or []
+    starts = {"call_expression_teacher", "teach_content", "call_structure_teacher"}
+    calls = {c["id"]: c for m in msgs if m["role"] == "assistant" for c in m.get("tool_calls") or []}
+    begin = max((i for i, m in enumerate(msgs) if m["role"] == "tool" and m.get("name") in starts
+                 and (calls.get(m["tool_call_id"]) or {}).get("arguments", {}).get("lesson_id") == lid), default=len(msgs))
+    facts = {"student_turns": sum(1 for m in msgs[begin:] if m["role"] == "user" and not m["content"].startswith("["))}
+    last = state.get("spell_last")
+    if last and last.get("lesson") == lid and last.get("target") == "answer":
+        facts["left_errors"] = len(last.get("errors") or [])
+    return facts
+
+
+def memo_lines(state):
+    """시스템 프롬프트의 [앞 수업 메모]: 다음 스승·훈장님이 앞 수업에서 알게 된 점을 이어 쓴다."""
+    out = []
+    for d in state.get("done_lessons") or []:
+        who = {"expression": "표현 스승", "structure": "구성 스승", "manuscript": "원고지 스승"}.get(d.get("teacher"), "훈장님")
+        fact = f"학생 답 {d.get('student_turns', 0)}번" + (f", 남은 오류 {d['left_errors']}개" if "left_errors" in d else "")
+        out.append(f"- {d['lesson_id']} {who} '{'/'.join(d['items'])}': {d.get('summary') or '(메모 없음)'} ({fact})")
+    return out
 
 
 def t_recommend_revision(args, state, rt):
@@ -320,8 +355,9 @@ def t_spellcheck(args, state, rt):
     if not text.strip():
         return _err("검사할 글이 없다(학생이 아직 고쳐 쓰지 않았다)")
     r = korean_tools.spellcheck(text, rt.params["도구"].get("맞춤법", "auto"))
-    r = dict(r, errors=r.get("errors", [])[:12])
-    return r, {}, False
+    errs = [dict(e, 번호=i) for i, e in enumerate(r.get("errors", [])[:12], 1)]   # 표현 스승은 [오류N]으로 번호만 쓴다(fill.py)
+    r = dict(r, errors=errs)
+    return r, {"spell_last": {"text": text, "errors": errs, "target": args.get("target"), "lesson": state.get("active_lesson")}}, False
 
 
 def t_dict_lookup(args, state, rt):
@@ -330,6 +366,18 @@ def t_dict_lookup(args, state, rt):
 
 HANDLERS = {name[2:]: fn for name, fn in globals().items() if name.startswith("t_")}
 assert set(HANDLERS) == set(SPECS), set(HANDLERS) ^ set(SPECS)
+
+
+def _picked(state):
+    """가장 최근 학생 말이 [선택] 이면 고른 항목 목록, 아니면 None."""
+    for m in reversed(state.get("messages") or []):
+        if m.get("role") == "user":
+            c = (m.get("content") or "").strip()
+            if not c.startswith("[선택]"):
+                return None
+            rest = c[len("[선택]"):].strip()
+            return [] if rest in ("", "(없음)") else [x.strip() for x in rest.split(",") if x.strip()]
+    return None
 
 
 def next_hint(state):
@@ -350,6 +398,11 @@ def next_hint(state):
     if phase == "ready":
         return "학생의 대답을 기다린다."
     if plan.get("needs_choice"):
+        picked = _picked(state)
+        if picked is not None:   # 학생이 이미 골랐다: 계획부터 다시 세워야 수업 id(L1…)가 생긴다
+            who = f"학생이 {', '.join(picked)}을(를) 골랐다" if picked else "학생이 아무 항목도 고르지 않았다"
+            return (f"{who}. 수업을 열기 전에 먼저 "
+                    f"diagnose(selected_items={json.dumps(picked, ensure_ascii=False)}) 를 불러 수업 계획을 세운다.")
         return "ask_student_choice 로 고를 항목을 보여 준다(이미 보여 줬으면 학생의 [선택]을 기다린다)."
     if active:
         l = _lesson(state, active)
@@ -375,6 +428,18 @@ def next_hint(state):
     return f"다음 수업 {l['lesson_id']}({', '.join(l['items'])}): {tool}(lesson_id='{l['lesson_id']}')."
 
 
+def _lesson_id_from_item(state, lesson_id):
+    """lesson_id 가 수업 번호가 아니고 계획 속 한 수업의 항목 이름과 같으면 그 수업 번호, 아니면 None."""
+    if not isinstance(lesson_id, str) or not lesson_id or _lesson(state, lesson_id):
+        return None
+    hits = [l["lesson_id"] for l in _plan_lessons(state) if lesson_id.strip() in l["items"]]
+    return hits[0] if len(hits) == 1 else None
+
+
+LESSON_TOOLS = ("teach_content", "call_expression_teacher", "make_diagram_answer_key", "call_structure_teacher",
+                "call_manuscript_teacher", "complete_lesson")
+
+
 def run_tool(name, args, state, rt):
     persona = state.get("persona", "hunjang")
     if name not in HANDLERS:
@@ -383,7 +448,26 @@ def run_tool(name, args, state, rt):
         return _err(f"{rubric.TEACHER_NAME.get(persona, persona)}은(는) {name} 도구를 쓸 수 없다.")
     if not isinstance(args, dict):
         return _err("arguments 가 객체가 아니다")
+    pre, plan = {}, state.get("plan") or {}
+    if name in LESSON_TOOLS and plan.get("mode") == "required" and not plan.get("announced"):
+        # 계획 알리기(announce_plan)를 건너뛰고 수업 도구를 불렀다 → 서버가 계획을 화면에 보여 주고 학생 대답을 기다린다
+        res, upd, y = t_announce_plan({}, state, rt)
+        return dict(res, announce_filled=name), upd, y
+    if name in LESSON_TOOLS and plan.get("needs_choice") and _picked(state) is not None:
+        # 학생이 고른 뒤 계획(diagnose)을 건너뛰고 수업 도구를 불렀다 → 서버가 고른 항목으로 계획을 세운 뒤 이어 간다
+        r0, pre, _ = t_diagnose({}, state, rt)
+        if "error" in r0:
+            return r0, {}, False
+        state = dict(state, **pre)
+    mapped = _lesson_id_from_item(state, args.get("lesson_id"))
+    if mapped:   # 모델이 수업 번호(L1…) 대신 항목 이름을 적었다 → 그 항목을 맡은 수업이 하나뿐이면 서버가 번호로 바꾼다
+        args = dict(args, lesson_id=mapped)
     try:
-        return HANDLERS[name](args, state, rt)
+        res, upd, y = HANDLERS[name](args, state, rt)
+        if mapped and isinstance(res, dict):
+            res = dict(res, lesson_id_filled=mapped)   # 서버가 바꿨다는 표시(골든·학습 데이터 확인용)
+        if pre and isinstance(res, dict):
+            res, upd = dict(res, plan_filled=[l["lesson_id"] for l in pre["plan"]["lessons"]]), {**pre, **upd}
+        return res, upd, y
     except Exception as e:  # noqa: BLE001
         return _err(f"도구 실행 오류: {type(e).__name__}: {e}")
