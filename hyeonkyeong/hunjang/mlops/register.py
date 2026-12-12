@@ -78,6 +78,9 @@ def main():
         (tmp / "prompts").mkdir()
         for f in (ROOT / "prompts").glob(f"*_{v}.txt"):
             shutil.copy(f, tmp / "prompts" / f.name)
+        dk = ROOT / "prompts" / f"diagram_key_{(p.get('도식정답지') or {}).get('프롬프트', 'v1')}.txt"   # 도식 정답지는 버전이 따로다
+        if dk.exists():
+            shutil.copy(dk, tmp / "prompts" / dk.name)
         from hunjang_pyfunc import HunjangPan
         with mlflow.start_run(run_id=run.info.run_id):
             info = mlflow.pyfunc.log_model(name="hunjang_pan", python_model=HunjangPan(),

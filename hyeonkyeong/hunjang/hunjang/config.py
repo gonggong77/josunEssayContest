@@ -26,6 +26,13 @@ def load_params(path=None, overrides=None):
     if info.exists():
         meta = json.load(open(info, encoding="utf-8"))
         params["_registry_alias"], params["_registry_version"], params["_registry_run"] = meta["alias"], meta["version"], meta["run_id"]
+    # 서비스 덮어쓰기(HUNJANG_OVERRIDES=yaml 파일, {"점.으로.이은.키": 값}): 레지스트리 판은 그대로 두고 서버마다 다른 값만 얹는다
+    # (예: 골든 때 vLLM 포트 8003 → 서비스 8002, 평가 엔진). 코드에서 준 overrides가 그 위에 온다.
+    env_over = os.environ.get("HUNJANG_OVERRIDES")
+    if env_over:
+        file_over = yaml.safe_load(open(env_over, encoding="utf-8")) or {}
+        params["_service_overrides"] = {"file": Path(env_over).name, "keys": sorted(file_over)}
+        overrides = {**file_over, **(overrides or {})}
     for dotted, value in (overrides or {}).items():   # 예: {"모델.backend": "ollama"}
         cur = params
         keys = dotted.split(".")
@@ -56,9 +63,16 @@ def params_hash(params):
     return hashlib.sha256(json.dumps(params, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
 
 
+def prompt_path(name, version):
+    """prompts/{name}_{version}.txt. 레지스트리 판(data/판/<별칭>/prompts)에 없으면 저장소 prompts/에서 찾는다
+    (예: 도식 정답지 diagram_key_v1 은 버전을 따로 두어 예전 판에는 담기지 않았다)."""
+    f = PROMPTS / f"{name}_{version}.txt"
+    return f if f.exists() else ROOT / "prompts" / f.name
+
+
 def load_prompt(name, version):
     """prompts/{name}_{version}.txt"""
-    return (PROMPTS / f"{name}_{version}.txt").read_text(encoding="utf-8")
+    return prompt_path(name, version).read_text(encoding="utf-8")
 
 
 def file_hash(path):

@@ -1,0 +1,12 @@
+# 4090(ws6) 앱 서비스 덮어쓰기: 레지스트리 hunjang@champion 판(data/판/champion/params.yaml)은 그대로 두고 이 값만 얹는다.
+# 실행: HUNJANG_PARAMS=data/판/champion/params.yaml HUNJANG_OVERRIDES=serving_4090.yaml uvicorn api.app:app ...
+# 판의 vLLM 주소는 골든을 잰 포트(8003)라, 서비스용 멀티 LoRA vLLM(8002)으로 바꾼다. 어댑터 이름 hunjang-lora는 같다.
+모델.backend: openai
+모델.openai.url: http://127.0.0.1:8002/v1
+모델.openai.model: hunjang-lora
+# 평가: 판(코드 61ae222)에는 평가 엔진 설정이 없어서 지금 서비스 값을 얹는다(평가 LLM direct545, josun-eval@champion)
+평가.backend: llm
+평가.엔진: direct545
+평가.model: josun-eval
+평가.설명: mock
+평가.맞춤법: api

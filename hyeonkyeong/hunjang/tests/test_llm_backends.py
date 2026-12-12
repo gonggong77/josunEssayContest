@@ -73,3 +73,33 @@ def test_backend_roundtrip(server, backend, mode):
     else:
         assert "tools" not in second and "<tool_response>" in second["messages"][-1]["content"]
         assert "<tools>" in second["messages"][0]["content"]
+
+
+def test_service_overrides_file(tmp_path, monkeypatch):
+    """HUNJANG_OVERRIDES: 판은 그대로, 서버 값만 얹는다(12/12 4090 bf16 서빙)."""
+    from hunjang import config
+    f = tmp_path / "over.yaml"
+    f.write_text("모델.openai.url: http://127.0.0.1:8002/v1\n평가.엔진: direct545\n", encoding="utf-8")
+    monkeypatch.setenv("HUNJANG_OVERRIDES", str(f))
+    p = config.load_params(overrides={"평가.엔진": "pipeline_v7"})
+    assert p["모델"]["openai"]["url"] == "http://127.0.0.1:8002/v1"
+    assert p["평가"]["엔진"] == "pipeline_v7"            # 코드에서 준 값이 위
+    assert p["_service_overrides"] == {"file": "over.yaml", "keys": ["모델.openai.url", "평가.엔진"]}
+    monkeypatch.delenv("HUNJANG_OVERRIDES")
+    assert "_service_overrides" not in config.load_params()
+
+
+def test_prompt_falls_back_to_repo_when_pan_lacks_it(tmp_path, monkeypatch):
+    """판(prompts에 *_v5만)에 없는 도식 정답지 프롬프트는 저장소 prompts/에서 읽는다(12/12)."""
+    from hunjang import config
+    pan = tmp_path / "champion"
+    (pan / "prompts").mkdir(parents=True)
+    (pan / "prompts" / "hunjang_v5.txt").write_text("판 프롬프트", encoding="utf-8")
+    (pan / "params.yaml").write_text((config.ROOT / "params.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+    try:
+        config.load_params(pan / "params.yaml")
+        assert config.load_prompt("hunjang", "v5") == "판 프롬프트"
+        assert config.prompt_path("diagram_key", "v1") == config.ROOT / "prompts" / "diagram_key_v1.txt"
+        assert config.load_prompt("diagram_key", "v1")
+    finally:
+        monkeypatch.setattr(config, "PROMPTS", config.ROOT / "prompts")
