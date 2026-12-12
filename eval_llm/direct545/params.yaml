@@ -65,7 +65,7 @@
 서빙:                         # 앱에서 평가할 때 (서빙/평가기.py). 걸음 7
   vllm_url: http://127.0.0.1:8002/v1   # 4090 vLLM(OpenAI 호환), 훈장님과 같은 서버에 LoRA 하나로 올린다
   어댑터이름: josun-eval              # vLLM --lora-modules josun-eval=<best_adapter>
-  판폴더: 판/direct545_soft           # 앱 복사본: 교사분포 모델의 절단점(results/direct545_soft.json의 cutpoints). 레지스트리 등록 전이라 판받기 대신 파일로 둠
+  판폴더: 판/champion                # 레지스트리 josun-eval@champion 판(2026-12-12 버전 1, 게이트 e66ab730). 바꿀 때는 원본 폴더에서 make 판받기 뒤 cutpoints.json·판정보.json을 복사
   판이름: direct545-v2-교사분포       # 측정조건에 적는 이름(서버 어댑터 runs/direct545_soft/best_adapter, 학습 MLflow 39f47b70)
   top_logprobs: 20                    # 점수 자리에서 0~3 네 토큰 확률을 읽는다
   설명: mock                          # claude | mock  (앱 첫 시험은 mock, 2026-12-12 사용자 결정)
