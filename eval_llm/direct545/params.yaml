@@ -1,0 +1,72 @@
+# 평가 LLM(direct545) 설정. 값은 학습설정_direct545.md에 결과를 보기 전에 정한 그대로 옮겼다.
+# 값을 바꾸려면 학습설정 문서의 "변경 기록"에 날짜와 이유를 먼저 남긴다. 코드에는 값을 적지 않는다.
+판이름: direct545-v1
+
+데이터:                       # 학습설정 1·2장 (make_split.py)
+  시드: 20261210
+  처음보는논제_논제당: 200     # test_unseen: 글 종류마다 논제 1개, 논제마다 200편
+  test_seen: 1000
+  val: 500
+
+학습:                         # 학습설정 4장 (train_direct.py)
+  원본모델: skt/A.X-4.0-Light  # 환경 변수 AX_BASE가 있으면 그것이 우선
+  최대길이: 1536               # make_samples stats 최대 1,479 토큰. 넘는 샘플이 있으면 멈춘다
+  검증손실_편수: 250           # val 앞 250편으로 검증 손실
+  양자화:
+    4비트: nf4
+    이중양자화: true
+    계산dtype: bfloat16
+  lora:
+    r: 16
+    alpha: 32
+    dropout: 0.05
+    대상층: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+  학습률: 2.0e-4
+  스케줄러: cosine
+  워밍업비율: 0.03
+  weight_decay: 0.0
+  장치당배치: 1                # SuffixLossTrainer가 배치 1 전용
+  누적: 16                     # 실효 배치 16
+  최적화기: paged_adamw_8bit
+  클리핑: 1.0
+  최대에폭: 2
+  기록주기: 10
+  검증주기: 100                # 스텝. 저장도 같은 주기
+  저장개수: 4
+  조기종료_인내: 3             # 검증 3번 연속 좋아지지 않으면 멈춤
+  점검:                        # --smoke: 가장 긴 샘플로 메모리·속도만 잰다
+    학습편수: 32
+    검증편수: 8
+    스텝: 4
+    검증주기: 2
+
+예측:                         # 학습설정 5장 (predict_direct.py)
+  배치: 8
+  최대새토큰: 96               # 답은 최대 69 토큰
+  나눔: [val, test_unseen, main100]
+
+합격기준:                     # 학습설정 6장 (게이트에서 쓴다)
+  판정실패율_최대: 0.02
+  주기준_세트: test_unseen     # 앱은 문제생성 LLM이 낸 처음 보는 논제를 채점한다
+  주기준_지표: 모델교사1명QWK_문법제외9개   # 문법은 규칙 점수라 모델 판정에서 뺀다(학습설정 변경 기록 2026-12-11)
+  floor_모델교사1명QWK: 0.359  # results/floor.md test_unseen 문법 제외 9개 평균
+
+문법규칙:                     # 문법 점수 = 바른 맞춤법 API 오류 문장 비율 → 코드 (학습설정 변경 기록 2026-12-11, 확정안 4장 표)
+  3점_오류문장수: 0            # 오류 문장이 하나도 없으면 3점
+  2점_비율미만: 0.10           # 오류 문장 비율 10% 미만이면 2점
+  1점_비율이하: 0.30           # 10% 이상 30% 이하면 1점, 30% 초과면 0점
+  API실패시: 모델점수          # 맞춤법 검사가 실패하면 평가 모델의 문법 점수를 대신 쓰고 그렇게 표시한다
+
+추적:                         # MLOps (MLOps_적용/내_계획.md)
+  서버: http://localhost:5000  # 노트북 MLflow. 4090에서는 ssh -R 5000:localhost:5000 터널로 같은 주소
+  실험이름: josun-eval-평가LLM
+  등록이름: josun-eval
+
+서빙:                         # 앱에서 평가할 때 (서빙/평가기.py). 걸음 7
+  vllm_url: http://127.0.0.1:8002/v1   # 4090 vLLM(OpenAI 호환), 훈장님과 같은 서버에 LoRA 하나로 올린다
+  어댑터이름: josun-eval              # vLLM --lora-modules josun-eval=<best_adapter>
+  판폴더: 판/direct545_soft           # 앱 복사본: 교사분포 모델의 절단점(results/direct545_soft.json의 cutpoints). 레지스트리 등록 전이라 판받기 대신 파일로 둠
+  판이름: direct545-v2-교사분포       # 측정조건에 적는 이름(서버 어댑터 runs/direct545_soft/best_adapter, 학습 MLflow 39f47b70)
+  top_logprobs: 20                    # 점수 자리에서 0~3 네 토큰 확률을 읽는다
+  설명: mock                          # claude | mock  (앱 첫 시험은 mock, 2026-12-12 사용자 결정)
+  맞춤법: api                         # api(바른 API로 문법 점수·근거) | mock(부르지 않음 → 문법은 모델 점수)

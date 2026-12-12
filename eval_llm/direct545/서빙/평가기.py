@@ -1,0 +1,161 @@
+"""앱용 평가기: 학생 글 → (평가 모델 점수 + Claude 설명 + 바른 API + 사전) → 훈장님이 받는 평가JSON (MLOps 걸음 7).
+
+흐름
+  1. 문장 분리: 앱과 같은 tools/split_sentences.py
+  2. 점수: 4090 vLLM(OpenAI 호환 /completions)에 올린 LoRA(josun-eval)로 학습 때와 같은 프롬프트(make_samples.build_prompt)를
+     탐욕 생성하고, 점수 자리마다 top_logprobs에서 0~3 네 토큰 확률을 읽어 기댓값 E = Σ k·p(k)를 낸 뒤
+     레지스트리 판의 절단점(cutpoints.json)으로 0~3점을 정한다(학습설정 5장, predict_direct.py·score_direct.py와 같은 방식).
+  3. 문법 점수: 바른 API 오류 문장 비율로 규칙 채점(params 문법규칙, 2026-12-11). API 실패 시 모델 점수로 대신하고 표시한다
+  4. 설명: explain.explain_scores (Sonnet 설명·잘한 점·한줄평, 문법은 바른 API, 단어는 사전)
+  5. 조립: 평가JSON.make_eval_json
+
+입력은 앱이 넘기는 논제와 학생 답안뿐이다. 학습 프롬프트도 같은 것만 받는다(프롬프트 v2, 학년·글 종류 없음).
+
+명령줄(훈장님이 다른 프로세스로 부를 때): 표준 입력 JSON {"topic", "text", "topic_id"?} → 표준 출력 평가JSON
+  python -X utf8 서빙/평가기.py [--점수 vllm|mock] [--설명 claude|mock] [--맞춤법 api|mock]
+  vLLM 주소는 환경 변수 EVAL_LLM_URL이 있으면 그것(훈장님 API와 같은 변수), 없으면 params 서빙.vllm_url
+"""
+import argparse
+import json
+import math
+import os
+import re
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent.parent           # direct545
+sys.path.insert(0, str(HERE)); sys.path.insert(0, str(HERE / "explain"))
+from common import CODES, load_params                     # noqa: E402
+from make_samples import PROMPT_VERSION, chat, prompt_from   # noqa: E402
+from 평가JSON import make_eval_json, volume_item          # noqa: E402
+
+KEY_BEFORE = re.compile(r'"([a-z_]+)":$')                 # predict_direct.py와 같다
+
+
+class 평가기오류(RuntimeError):
+    pass
+
+
+def 문장나누기(text):
+    sys.path.insert(0, str(HERE.parent.parent / "tools"))   # 저장소 루트 tools/ (앱과 같은 분리기)
+    from split_sentences import split_sentences
+    return [(i, s) for i, s in enumerate(split_sentences(text), 1)]
+
+
+def 프롬프트(topic, text, codes=CODES):
+    return prompt_from(topic, text.replace("#@문장구분#", ""), list(codes))
+
+
+def 자르기(ev, th):
+    """score_direct.cut과 같다: np.searchsorted(th, x, side='right')"""
+    return sum(1 for t in th if t <= ev)
+
+
+def logprobs_점수(tokens, top, cutpoints):
+    """vLLM completions logprobs → ({코드: 기댓값}, {코드: [p0..p3]}, {코드: 점수})."""
+    probs, prefix = {}, ""
+    for t, cand in zip(tokens, top):
+        if t in ("0", "1", "2", "3"):
+            m = KEY_BEFORE.search(prefix)
+            if m and m.group(1) not in probs:
+                probs[m.group(1)] = [math.exp(cand[str(k)]) if cand and str(k) in cand else 0.0 for k in range(4)]
+        prefix += t
+    ev = {c: sum(k * p for k, p in enumerate(ps)) for c, ps in probs.items()}
+    return ev, probs, {c: 자르기(v, cutpoints[c]) for c, v in ev.items() if c in cutpoints}
+
+
+class VLLM점수기:
+    def __init__(self, url, model, cutpoints, top_logprobs=20, max_tokens=96, timeout=120):
+        self.url, self.model, self.th = url.rstrip("/"), model, cutpoints
+        self.top, self.max_tokens, self.timeout = top_logprobs, max_tokens, timeout
+
+    def __call__(self, prompt_text):
+        body = {"model": self.model, "prompt": chat(prompt_text), "max_tokens": self.max_tokens, "temperature": 0,
+                "logprobs": self.top, "skip_special_tokens": False}
+        req = urllib.request.Request(self.url + "/completions", data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                ch = json.loads(r.read())["choices"][0]
+        except Exception as e:  # noqa: BLE001
+            raise 평가기오류(f"vLLM 호출 실패({self.url}, {self.model}): {type(e).__name__}: {e}") from e
+        lp = ch.get("logprobs") or {}
+        ev, probs, sc = logprobs_점수(lp.get("tokens") or [], lp.get("top_logprobs") or [], self.th)
+        return {"raw": ch.get("text", ""), "기댓값": ev, "probs": probs, "점수": sc}
+
+
+class 목업점수기:
+    """GPU 없이 흐름을 시험할 때. 글 길이로 정한 가짜 점수(진짜 평가가 아니다)."""
+    def __call__(self, prompt_text):
+        n = len(prompt_text)
+        return {"raw": "", "기댓값": {}, "probs": {}, "점수": {c: (n + i) % 4 for i, c in enumerate(CODES)}}
+
+
+def 판_절단점(P):
+    p = HERE / P["서빙"]["판폴더"] / "cutpoints.json"
+    if not p.exists():
+        raise 평가기오류(f"절단점이 없다: {p} (make -f 평가LLM.mk 판받기)")
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def 평가(topic, text, topic_id="T-app", 점수기=None, 설명="claude", P=None, 맞춤법=None):
+    P = P or load_params()
+    S = P["서빙"]
+    맞춤법 = 맞춤법 or S.get("맞춤법") or ("mock" if 설명 == "mock" else "api")
+    t0 = time.time()
+    점수기 = 점수기 or VLLM점수기(os.environ.get("EVAL_LLM_URL") or S["vllm_url"], S["어댑터이름"], 판_절단점(P), S["top_logprobs"], P["예측"]["최대새토큰"])
+    sents = 문장나누기(text)
+    r = 점수기(프롬프트(topic, text))
+    scores = {c: r["점수"].get(c) for c in CODES}
+    빠진 = [c for c, v in scores.items() if v is None]
+    if len(빠진) == len(CODES):
+        raise 평가기오류(f"평가 모델이 어떤 항목도 판정하지 못했다(답: {r['raw'][:120]!r})")
+    t1 = time.time()
+    from explain import explain_scores
+    from grammar import grammar_rule_score, spellcheck
+    # 문법 점수는 규칙: 바른 API 오류 문장 비율 → params "문법규칙" (학습설정 변경 기록 2026-12-11)
+    spell, 문법 = None, {"방식": "모델", "이유": "문법 항목 없음"}
+    if "exp_grammar" in scores:
+        spell = spellcheck(text) if 맞춤법 != "mock" else None   # 설명이 목업이어도 문법 점수는 바른 API로 낼 수 있다
+        문장 = [(int(i), t) for i, t in sents if isinstance(t, str) and t.strip()]
+        rs = grammar_rule_score(text, 문장, spell, P["문법규칙"])
+        if rs is not None:
+            문법 = {"방식": "규칙(바른 API 오류 문장 비율)", **{k: v for k, v in rs.items() if k != "score"}, "모델점수": scores["exp_grammar"]}
+            scores["exp_grammar"] = rs["score"]
+        else:
+            if P["문법규칙"]["API실패시"] != "모델점수":
+                raise 평가기오류("맞춤법 검사 실패, 문법 점수를 낼 수 없다")
+            문법 = {"방식": "모델(맞춤법 검사 실패로 대신 씀)"}
+    vol = volume_item(text, topic)
+    설명결과, meta = explain_scores(topic, sents, {c: v for c, v in scores.items() if v is not None}, text=text, spell=spell,
+                                 backend=설명, extra={"분량의 적절성": ("구성", vol["score"])})
+    측정 = {"모델": f"{P['학습']['원본모델']} + {S['어댑터이름']}", "점수방식": "기댓값+절단점", "판이름": S.get("판이름", P["판이름"]),
+          "점수프롬프트": PROMPT_VERSION, "판정실패": 빠진 or None,
+          "문법점수": 문법,
+          "설명": {"모델": meta.get("model"), "프롬프트": meta.get("prompt_version"), "시도": meta.get("tries"),
+                 "맞춤법": meta.get("spell_ok")},
+          "점수초": round(t1 - t0, 1), "설명초": round(time.time() - t1, 1)}
+    return make_eval_json(topic, text, sents, scores, 설명결과, topic_id=topic_id, 측정조건=측정)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--점수", default="vllm", choices=["vllm", "mock"])
+    ap.add_argument("--설명", default=None, choices=["claude", "mock"])
+    ap.add_argument("--맞춤법", default=None, choices=["api", "mock"])
+    a = ap.parse_args()
+    q = json.loads(sys.stdin.buffer.read().decode("utf-8"))
+    P = load_params()
+    try:
+        ev = 평가(q["topic"], q["text"], q.get("topic_id", "T-app"),
+                점수기=목업점수기() if a.점수 == "mock" else None, 설명=a.설명 or P["서빙"]["설명"], P=P, 맞춤법=a.맞춤법)
+    except Exception as e:  # noqa: BLE001
+        sys.stdout.buffer.write(json.dumps({"error": f"{type(e).__name__}: {e}"}, ensure_ascii=False).encode("utf-8"))
+        sys.exit(1)
+    sys.stdout.buffer.write(json.dumps(ev, ensure_ascii=False).encode("utf-8"))
+
+
+if __name__ == "__main__":
+    main()

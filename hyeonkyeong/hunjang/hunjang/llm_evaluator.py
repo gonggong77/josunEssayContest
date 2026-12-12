@@ -1,4 +1,10 @@
-"""평가 LLM 평가기: 파인튜닝한 A.X 4.0 Light(Ollama)로 평가 JSON을 만든다. 형식은 hyeonkyeong/평가JSON예시.json.
+"""평가 LLM 평가기: 파인튜닝한 A.X 4.0 Light로 평가 JSON을 만든다. 형식은 hyeonkyeong/평가JSON예시.json.
+
+엔진은 params 평가.엔진으로 고른다.
+  - direct545(기본, 2026-12-12~): 545 교사 점수를 직접 배운 평가 모델(교사분포). eval_llm/direct545/서빙/평가기.py 를
+    다른 프로세스로 돌려 평가 JSON을 통째로 받는다(점수 = vLLM josun-eval 어댑터 logprobs 기댓값 + 절단점,
+    문법 = 바른 API 오류 문장 비율 규칙, 설명 = Claude Sonnet 또는 목업). 아래 항목별 설명은 pipeline_v7 이야기다.
+  - pipeline_v7: 이전 평가 LLM(eval_llm/pipeline/app_eval.py, Ollama 또는 vLLM eval-lora).
 
 항목별로 어디서 점수가 나오나(근거: eval_llm/README.md '항목별로 어떻게 쓰나')
   - 평가 LLM: 단어 사용 · 문장 표현 · 문단 내 구조 · 글 구조의 완결성 · 구조의 일관성 · 주제의 명료성 · 설명의 구체성 · 프롬프트 독해력
@@ -20,6 +26,7 @@ from . import config, korean_tools
 from .rubric import ITEMS
 
 PIPELINE_DIR = config.REPO / "eval_llm" / "pipeline"
+DIRECT545 = config.REPO / "eval_llm" / "direct545" / "서빙" / "평가기.py"
 CACHE_DIR = config.ROOT / "data" / "평가" / "eval_llm_cache"      # data/평가/ 는 .gitignore
 SCORE_NAMES = {n for n, _ in ITEMS}
 STRUCTURE = ("글 구조의 완결성", "문단 내 구조의 적절성", "구조의 일관성")
@@ -31,7 +38,11 @@ class LLMEvalError(RuntimeError):
 
 def settings(params):
     s = dict((params or {}).get("평가") or {})
+    s.setdefault("엔진", "pipeline_v7")
     s.setdefault("model", "ax4light-ft-main150:q4_k_m")
+    s.setdefault("설명", "mock")        # direct545: claude | mock
+    s.setdefault("맞춤법", "api")       # direct545: api | mock
+    s.setdefault("점수", "vllm")        # direct545: vllm | mock(GPU 없이 흐름 시험, 가짜 점수)
     s.setdefault("python", None)
     s.setdefault("timeout_sec", 1800)
     return s
@@ -167,8 +178,31 @@ def assemble(topic_text, text, topic_id, result, grammar, model):
     }
 
 
+def run_direct545(topic_text, text, topic_id, st):
+    """eval_llm/direct545/서빙/평가기.py → 평가 JSON. vLLM 주소는 EVAL_LLM_URL(없으면 평가기 params의 서빙.vllm_url)."""
+    url = os.environ.get("EVAL_LLM_URL")
+    if url and st["점수"] != "mock":
+        check_openai(st["model"], url)
+    req = json.dumps({"topic": topic_text, "text": text, "topic_id": topic_id}, ensure_ascii=False)
+    cmd = [st["python"] or sys.executable, "-X", "utf8", str(DIRECT545), "--점수", st["점수"], "--설명", st["설명"], "--맞춤법", st["맞춤법"]]
+    try:
+        p = subprocess.run(cmd, input=req.encode("utf8"), capture_output=True, timeout=st["timeout_sec"], cwd=str(DIRECT545.parent))
+    except subprocess.TimeoutExpired as e:
+        raise LLMEvalError(f"평가 모델 시간 초과({st['timeout_sec']}초)") from e
+    out = p.stdout.decode("utf8", "replace")
+    try:
+        ev = json.loads(out)
+    except ValueError as e:
+        raise LLMEvalError("평가 모델 출력을 읽을 수 없음: " + (out[:200] or p.stderr.decode("utf8", "replace")[-400:])) from e
+    if p.returncode != 0 or "error" in ev:
+        raise LLMEvalError("평가 모델 실행 실패: " + str(ev.get("error") or p.stderr.decode("utf8", "replace")[-400:]))
+    return ev
+
+
 def evaluate(topic_text, text, topic_id="T-llm", params=None):
     st = settings(params)
+    if st["엔진"] == "direct545":
+        return run_direct545(topic_text, text, topic_id, st)
     result = run_pipeline(topic_text, text, st["model"], st["python"], st["timeout_sec"])
     judged = [v for v in result["항목"].values() if v.get("score") is not None]
     if not judged:
