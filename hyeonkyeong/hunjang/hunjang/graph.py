@@ -6,6 +6,7 @@
 """
 import json
 import operator
+from difflib import SequenceMatcher
 from datetime import datetime, timezone, timedelta
 from typing import Annotated, Any, Optional, TypedDict
 
@@ -88,6 +89,22 @@ def model_messages(state, params):
     return msgs
 
 
+def repeats(text, msgs):
+    """앞서 한 말과 같거나 거의 같다(골든 '반복_없음'과 같은 잣대: 60자 넘는 말의 앞 200자가 85% 넘게 겹침)."""
+    return bool(text) and any(m["role"] == "assistant" and (said(m) == text or (len(text) >= 60 and SequenceMatcher(
+        None, text[:200], said(m)[:200]).ratio() > 0.85)) for m in msgs)
+
+
+def chat_fresh(llm, messages, tools, history, persona):
+    """모델이 앞선 말을 거의 그대로 되풀이하면 같은 입력으로 두 번까지 다시 뽑는다(씨앗만 바꿈, 학습 때 없던 안내는 넣지 않는다)."""
+    out, k = llm.chat(messages, tools, persona=persona, history=history), 0
+    while k < 2 and repeats((out.get("content") or "").strip(), history):
+        k += 1
+        out = llm.chat(messages, tools, persona=persona, history=history,
+                       gen={"seed": llm.seed + k, "temperature": max(llm.temperature, 0.7)})
+    return dict(out, resampled=k)
+
+
 def build_graph(rt, checkpointer=None):
     params = rt.params
     max_steps = params["모델"].get("최대_도구_걸음", 12)
@@ -97,7 +114,7 @@ def build_graph(rt, checkpointer=None):
         speak_as = persona if persona in ("hunjang", "expression") else "hunjang"
         st = dict(state, persona=speak_as)
         tools = tool_specs(speak_as)
-        out = rt.llm.chat(model_messages(st, params), tools, persona=speak_as, history=state["messages"])
+        out = chat_fresh(rt.llm, model_messages(st, params), tools, state["messages"], speak_as)
         n = len(state["messages"])
         text = (out.get("content") or "").strip()
         if any(m["role"] == "assistant" and said(m) == text for m in state["messages"]):
@@ -112,7 +129,7 @@ def build_graph(rt, checkpointer=None):
         if dropped:
             msg["fill_dropped"] = dropped
         tr = {"kind": "llm", "persona": speak_as, "latency_ms": rt.llm.last_latency_ms,
-              "tool_calls": [c["name"] for c in msg["tool_calls"]], "fill_dropped": len(dropped)}
+              "tool_calls": [c["name"] for c in msg["tool_calls"]], "fill_dropped": len(dropped), "resampled": out["resampled"]}
         return {"messages": [msg], "steps": state.get("steps", 0) + 1, "persona": speak_as, "trace": [tr]}
 
     def tools(state: State):

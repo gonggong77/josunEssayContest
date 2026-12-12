@@ -91,6 +91,7 @@ def main():
               f"{tone or 0:>5.2f} {run['elapsed_s']:>6.1f}" + (f"  !{run['error']}" if run["error"] else ""))
         rows.append({"id": c["id"], "name": c["name"], "checks": res, "tone": tone, "tone_judge": jt,
                      "latency_ms": run["latency_ms"], "error": run["error"],
+                     "resampled": sum(t.get("resampled", 0) for t in run["state"].get("trace", [])),
                      "transcript": [{"speaker": m.get("speaker"), "role": m["role"], "content": m.get("content"),
                                      **({"raw": m["raw"]} if "raw" in m else {}),
                                      "tool_calls": [{"name": x["name"], "arguments": x["arguments"]} for x in m.get("tool_calls") or []]}
@@ -121,6 +122,7 @@ def main():
     metrics["표현스승_뺀줄_수"] = sum(len(c.get("fill_dropped") or []) for c in sp)        # 없는 번호를 써서 서버가 뺀 줄
     for k in ("announce_filled", "plan_filled", "selected_items_filled", "lesson_id_filled"):   # 모델 실수를 서버가 메운 횟수
         metrics[f"서버채움_{k}"] = sum(1 for r in rows for m in r["transcript"] if m["role"] == "tool" and f'"{k}"' in (m["content"] or ""))
+    metrics["다시뽑기_수"] = sum(r["resampled"] for r in rows)   # 앞선 말 되풀이로 다시 뽑은 횟수
     metrics["도구오류_수"] =sum(1 for r in rows for m in r["transcript"] if m["role"] == "tool" and '"error"' in (m["content"] or ""))
     th = params["추적"]["통과기준"]
     tone_for_gate = metrics.get("말투_채점관_평균", metrics["말투_평균"])
