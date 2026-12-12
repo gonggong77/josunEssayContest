@@ -9,7 +9,7 @@ export interface AppConfig {
 }
 
 const KEY = 'josun.config.v1';
-const DEFAULT: AppConfig = { mode: 'local', serverUrl: 'http://10.0.2.2:8000', aiServerUrl: 'http://210.94.172.166:8001', studentId: 'stu_001', studentName: '유생', mockScenario: 'many' };
+const DEFAULT: AppConfig = { mode: 'server', serverUrl: 'http://210.94.172.166:8000', aiServerUrl: 'http://210.94.172.166:8001', studentId: 'stu_001', studentName: '유생', mockScenario: 'many' };
 
 export function getConfig(): AppConfig {
   try { return { ...DEFAULT, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return DEFAULT; }

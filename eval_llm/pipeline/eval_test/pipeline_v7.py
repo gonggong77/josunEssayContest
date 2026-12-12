@@ -5,6 +5,7 @@
 """
 import hashlib
 import json
+import os
 import re
 import statistics
 import sys
@@ -84,14 +85,24 @@ class LLM:
         if f.exists():
             self.cache_hits += 1
             return f.read_text(encoding="utf8")
-        body = json.dumps({"model": self.model, "stream": False, "format": "json", "keep_alive": "30m",
-                           "options": {"temperature": temp, "seed": seed, "num_ctx": 8192, "num_predict": 2500},
-                           "messages": [{"role": "user", "content": prompt}]}).encode("utf8")
-        req = urllib.request.Request("http://127.0.0.1:11434/api/chat", data=body,
-                                     headers={"Content-Type": "application/json"})
+        # EVAL_LLM_URL(OpenAI 호환, 예: vLLM http://127.0.0.1:8002/v1)이 있으면 그쪽, 없으면 Ollama.
+        # vLLM에서는 self.model 이 어댑터 이름(예: eval-lora)이다. JSON만 내게 하는 것은 Ollama format=json 과 같은 뜻.
+        oai = os.environ.get("EVAL_LLM_URL")
+        if oai:
+            body = json.dumps({"model": self.model, "temperature": temp, "seed": seed, "max_tokens": 2500,
+                               "response_format": {"type": "json_object"},
+                               "messages": [{"role": "user", "content": prompt}]}).encode("utf8")
+            url = oai.rstrip("/") + "/chat/completions"
+        else:
+            body = json.dumps({"model": self.model, "stream": False, "format": "json", "keep_alive": "30m",
+                               "options": {"temperature": temp, "seed": seed, "num_ctx": 8192, "num_predict": 2500},
+                               "messages": [{"role": "user", "content": prompt}]}).encode("utf8")
+            url = "http://127.0.0.1:11434/api/chat"
+        req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
         t0 = time.time()
         with urllib.request.urlopen(req, timeout=900) as r:
-            content = json.loads(r.read())["message"]["content"]
+            d = json.loads(r.read())
+            content = d["choices"][0]["message"]["content"] if oai else d["message"]["content"]
         self.secs += time.time() - t0
         self.calls += 1
         f.write_text(content, encoding="utf8")

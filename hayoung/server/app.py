@@ -20,6 +20,8 @@ GPU를 쓰는 호출은 asyncio.Lock 하나로 한 번에 하나씩 처리한다
  - OCR_ENGINE   : "kohand"(기본) 또는 "axvl"(예전 A.X VL)
  - OCR_PYTHON   : OCR 작업 프로세스를 돌릴 파이썬(기본 kohand → .venv_ocr/bin/python, axvl → ../ocr/page/.venv_tf4/bin/python)
  - LOAD_QG / LOAD_MEMO / LOAD_OCR : "0"이면 그 기능을 올리지 않음(기본 모두 "1")
+ - QG_MODE      : "adapter"(기본, 이 프로세스에 A.X NF4 + 어댑터를 올림) 또는 "vllm"(모델을 올리지 않고 vLLM을 HTTP로 부름.
+                  문제생성 = 어댑터 qg-lora, 판단·검수·메모봇 = 원본. VLLM_URL·QG_LORA_NAME·VLLM_BASE_NAME은 qg_service.py 참고)
  - PORT         : python app.py로 실행할 때 포트(기본 8001)
 """
 import asyncio, base64, binascii, json, os, sys, tempfile, threading, time, traceback
@@ -41,6 +43,7 @@ for p in (QG_DIR / "ft", QG_DIR, MEMO_DIR):
 
 os.environ.setdefault("NEWS_OFFLINE", "0")  # 실제 정책브리핑 API(실패하면 policy_news가 news_cache.json으로 대체)
 QG_RUN_DIR = Path(os.environ.get("QG_RUN_DIR") or QG_DIR / "runs" / "ax_qg_v1")
+QG_MODE = os.environ.get("QG_MODE", "adapter").strip().lower()
 OCR_ENGINE = os.environ.get("OCR_ENGINE", "kohand").strip().lower()
 OCR_PYTHON = os.environ.get("OCR_PYTHON") or str(
     OCR_DIR / ".venv_tf4" / "bin" / "python" if OCR_ENGINE == "axvl" else HERE / ".venv_ocr" / "bin" / "python")
@@ -140,18 +143,23 @@ async def lifespan(app):
 
             async def _load_qg():
                 news = await NewsMCP().start()
-                return news, QGService(str(QG_RUN_DIR), news, mode="adapter")
+                return news, QGService(str(QG_RUN_DIR), news, mode=QG_MODE)
 
             S.news, S.qg = await S.loop.run(_load_qg())
             S.status["qg"] = {"loaded": True, "sec": round(time.time() - t, 1), "run_dir": QG_RUN_DIR.name,
-                              "news_offline": os.environ.get("NEWS_OFFLINE") == "1"}
+                              "news_offline": os.environ.get("NEWS_OFFLINE") == "1", "mode": QG_MODE}
+            if QG_MODE == "vllm":
+                S.status["qg"].update(vllm=S.qg.vllm_url, model=S.qg.lora_name)
         except Exception as e:
             traceback.print_exc()
             S.status["qg"] = {"loaded": False, "error": f"{type(e).__name__}: {e}"}
     if _on("LOAD_MEMO") and S.qg is not None:
         try:
             from memo_service import MemoService
-            S.memo = MemoService(model=S.qg.model, tok=S.qg.tok)  # A.X 원본 공유(부를 때 어댑터 끔)
+            if QG_MODE == "vllm":
+                S.memo = MemoService(chat_fn=S.qg.base_chat)  # vLLM의 원본 A.X(어댑터 없음)
+            else:
+                S.memo = MemoService(model=S.qg.model, tok=S.qg.tok)  # A.X 원본 공유(부를 때 어댑터 끔)
             S.status["memo"] = {"loaded": True, "shared_with": "qg", "dict_tool": S.memo.dict.fn is not None}
         except Exception as e:
             traceback.print_exc()

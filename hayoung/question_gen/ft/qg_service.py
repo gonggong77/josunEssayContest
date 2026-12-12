@@ -15,6 +15,9 @@
  - "adapter"(기본, 4060 8GB용): A.X 원본을 NF4로 한 번 올리고 LoRA 어댑터를 붙인다.
    판단·검수는 어댑터를 끄고(원본 그대로), 생성은 어댑터를 켜고 한다 → 7B 하나(약 5.5GB)로 전부 처리.
  - "merged": 병합·양자화 모델(merged_nf4) 하나로 판단·검수·생성을 모두 한다.
+ - "vllm": 모델을 이 프로세스에 올리지 않고, vLLM(OpenAI 호환) 서버 하나에 원본 A.X + 어댑터 여럿을 올려 두고 HTTP로 부른다.
+   생성은 어댑터 이름(QG_LORA_NAME, 기본 qg-lora), 판단·검수는 원본 이름(VLLM_BASE_NAME, 기본 skt/A.X-4.0-Light).
+   주소는 VLLM_URL(기본 http://127.0.0.1:8002/v1). 훈장님·평가 LLM과 같은 vLLM을 같이 써서 GPU에 원본이 한 번만 올라간다.
 
 사용 예(서버):
     NEWS_OFFLINE=1 python ft/run_service_demo.py
@@ -45,10 +48,31 @@ VERIFY_SYS = ("당신은 청소년 논술 논제 검수자입니다. 아래 세 
               '각 번호에 "통과", "뻔함", "비문", "사실오류" 중 하나를 적은 JSON 하나만 출력합니다. 예: {"1": "통과", "2": "뻔함"}')
 
 
+def vllm_chat(url, model, messages, max_tokens, temperature=0.0, top_p=1.0, timeout=300):
+    """vLLM(OpenAI 호환) chat/completions 한 번. temperature 0이면 greedy(HF generate의 do_sample=False와 같음)."""
+    import urllib.request
+    body = {"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": temperature}
+    if temperature > 0:
+        body["top_p"] = top_p
+    req = urllib.request.Request(url.rstrip("/") + "/chat/completions", data=json.dumps(body).encode("utf-8"),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return (json.loads(r.read())["choices"][0]["message"]["content"] or "").strip()
+
+
 class QGService:
     def __init__(self, run_dir, news, mode="adapter"):
         """run_dir: runs/ax_qg_v1, news: 시작된 news_client.NewsMCP."""
         self.news, self.mode = news, mode
+        self.log = []
+        self.sessions = {}  # 학생별 대화 상태(student_id → state)
+        if mode == "vllm":
+            self.model = self.tok = None
+            self.vllm_url = os.environ.get("VLLM_URL", "http://127.0.0.1:8002/v1")
+            self.lora_name = os.environ.get("QG_LORA_NAME", "qg-lora")
+            self.base_name = os.environ.get("VLLM_BASE_NAME", BASE)
+            self._use_base = False
+            return
         run = Path(run_dir)
         bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.bfloat16,
                                  bnb_4bit_use_double_quant=True)
@@ -60,16 +84,32 @@ class QGService:
         else:  # merged_nf4는 저장할 때 이미 4비트
             self.tok = AutoTokenizer.from_pretrained(run / "merged_nf4")
             self.model = AutoModelForCausalLM.from_pretrained(run / "merged_nf4", device_map={"": 0}).eval()
-        self.log = []
-        self.sessions = {}  # 학생별 대화 상태(student_id → state)
 
     # ---------- 공통 ----------
     def _base(self):
         """판단·검수용: 어댑터를 끈 원본 A.X(merged 모드에서는 그대로)."""
+        if self.mode == "vllm":
+            return self._vllm_base_ctx()
         return self.model.disable_adapter() if self.mode == "adapter" else contextlib.nullcontext()
+
+    @contextlib.contextmanager
+    def _vllm_base_ctx(self):
+        prev, self._use_base = self._use_base, True
+        try:
+            yield
+        finally:
+            self._use_base = prev
+
+    def base_chat(self, messages, max_new_tokens, temperature=0.0, top_p=1.0):
+        """어댑터 없는 원본 A.X로 답한다(vllm 모드). 메모봇이 같이 쓴다."""
+        return vllm_chat(self.vllm_url, self.base_name, messages, max_new_tokens, temperature, top_p)
 
     @torch.no_grad()
     def _chat(self, messages, max_new_tokens, sample=False):
+        if self.mode == "vllm":
+            temp, top_p = (0.8, 0.95) if sample else (0.0, 1.0)
+            name = self.base_name if self._use_base else self.lora_name
+            return vllm_chat(self.vllm_url, name, messages, max_new_tokens, temp, top_p)
         text = self.tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
         enc = self.tok(text, return_tensors="pt", add_special_tokens=False).to(self.model.device)
         kw = {"do_sample": True, "temperature": 0.8, "top_p": 0.95} if sample else {"do_sample": False}

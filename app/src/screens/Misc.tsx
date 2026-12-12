@@ -174,8 +174,8 @@ export function Settings() {
           </div>
           <div className="small muted" style={{ marginTop: 6 }}>목업: 서버 없이 정해진 대본으로 흐름을 끝까지 볼 수 있어요. 서버: 시연용 서버(훈장님 에이전트 FastAPI)를 불러요.</div>
         </div>
-        <label>서버 주소<input style={field} value={c.serverUrl} onChange={e => upd({ serverUrl: e.target.value.trim() })} placeholder="http://192.168.0.10:8000" /></label>
-        <div className="small muted">에뮬레이터에서 이 PC의 서버는 http://10.0.2.2:8000, 실제 폰은 서버 PC의 IP 주소를 넣으세요.</div>
+        <label>서버 주소<input style={field} value={c.serverUrl} onChange={e => upd({ serverUrl: e.target.value.trim() })} placeholder="http://210.94.172.166:8000" /></label>
+        <div className="small muted">기본은 4090 서버의 훈장님(학습한 LoRA)이에요. 에뮬레이터에서 이 PC의 서버는 http://10.0.2.2:8000, 같은 와이파이의 PC는 그 PC의 IP 주소를 넣으세요.</div>
         <button className="btn light sm" onClick={check}>서버 연결 확인</button>
         {health && <div className="small">{health}</div>}
         <label>AI 서버 주소<input style={field} value={c.aiServerUrl} onChange={e => upd({ aiServerUrl: e.target.value.trim() })} placeholder="http://210.94.172.166:8001" /></label>
