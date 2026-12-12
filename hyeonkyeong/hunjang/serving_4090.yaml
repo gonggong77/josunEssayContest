@@ -8,5 +8,5 @@
 평가.backend: llm
 평가.엔진: direct545
 평가.model: josun-eval
-평가.설명: mock
+평가.설명: claude      # Sonnet 설명 켬(2026-12-12 사용자 결정). 첫 호출 설명 20.5초, 다시 쓰기 0회. 저장소 params.yaml 기본은 mock
 평가.맞춤법: api
