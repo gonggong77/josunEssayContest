@@ -9,7 +9,10 @@
 
 백엔드
   mock    규칙 기반 목업(hunjang.mock_policy). GPU·인터넷 없이 흐름 전체를 시험한다.
-  ollama  Ollama /api/chat (노트북·PC의 A.X 4.0 Light)
+  ollama  Ollama (노트북·PC의 A.X 4.0 Light). 모델.ollama.template:
+            ollama  /api/chat + Modelfile TEMPLATE
+            hf      학습 때와 같은 HF chat template 으로 프롬프트를 만들어 /api/generate(raw)로 보낸다(transformers 필요).
+                    vLLM(bf16)과 같은 입력을 받게 해서 4비트에서 생기는 차이를 양자화 탓만 남긴다.
   openai  OpenAI 호환 서버(4090의 vLLM + LoRA 어댑터)
 tool_mode
   native    서버의 tools 기능을 쓴다(vLLM은 --enable-auto-tool-choice --tool-call-parser hermes 필요)
@@ -81,6 +84,22 @@ def to_prompted_messages(messages, tools):
     return out
 
 
+def hf_messages(messages):
+    """학습 데이터(make_sft_data.to_hf)와 같은 꼴."""
+    out = []
+    for m in messages:
+        if m["role"] == "assistant":
+            d = {"role": "assistant", "content": m.get("content") or ""}
+            if m.get("tool_calls"):
+                d["tool_calls"] = [{"type": "function", "function": {"name": c["name"], "arguments": c["arguments"]}} for c in m["tool_calls"]]
+            out.append(d)
+        elif m["role"] == "tool":
+            out.append({"role": "tool", "name": m.get("name"), "content": m["content"]})
+        else:
+            out.append({"role": m["role"], "content": m["content"]})
+    return out
+
+
 class BaseLLM:
     name = "base"
     model = None
@@ -118,14 +137,27 @@ class OllamaLLM(BaseLLM):
         super().__init__(params)
         c = params["모델"]["ollama"]
         self.url, self.model, self.num_ctx = c["url"].rstrip("/"), c["model"], c.get("num_ctx", 8192)
+        self.template, self.tokenizer, self.extra = c.get("template", "ollama"), c.get("tokenizer", "skt/A.X-4.0-Light"), c.get("options") or {}
+        self._tok = None
 
     def _opts(self, temperature=None, seed=None, num_predict=None):
         return {"temperature": self.temperature if temperature is None else temperature, "seed": self.seed if seed is None else seed,
-                "num_ctx": self.num_ctx, "num_predict": num_predict or self.max_tokens}
+                "num_ctx": self.num_ctx, "num_predict": num_predict or self.max_tokens, **self.extra}
+
+    def _hf_chat(self, messages, tools):
+        if self._tok is None:
+            from transformers import AutoTokenizer
+            self._tok = AutoTokenizer.from_pretrained(self.tokenizer)
+        prompt = self._tok.apply_chat_template(hf_messages(messages), tools=tools, tokenize=False, add_generation_prompt=True)
+        r = _post(f"{self.url}/api/generate", {"model": self.model, "prompt": prompt, "raw": True, "stream": False, "keep_alive": "30m",
+                                               "options": dict(self._opts(), stop=["<|im_end|>"])})
+        return parse_prompted(r.get("response", ""))
 
     def chat(self, messages, tools, *, persona="hunjang", history=None):
         t0 = time.time()
-        if self.tool_mode == "prompted":
+        if self.template == "hf":
+            out = self._hf_chat(messages, tools)
+        elif self.tool_mode == "prompted":
             r = _post(f"{self.url}/api/chat", {"model": self.model, "stream": False, "keep_alive": "30m", "options": self._opts(),
                                                "messages": to_prompted_messages(messages, tools)})
             out = parse_prompted(r["message"].get("content", ""))

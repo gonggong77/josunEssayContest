@@ -298,6 +298,8 @@ def main():
     ap.add_argument("--out", default=str(ROOT / "data" / "sft" / "hunjang_tools_v5.jsonl"))
     a = ap.parse_args()
     params = config.load_params(overrides={"모델.backend": "mock", "도구.맞춤법": "mock"})   # 맞춤법도 목업: 컴퓨터마다 같은 데이터(바른 AI 키가 있어도)
+    if params["도구"].get("사전", "auto") != "mock" and not (config.REPO_TOOLS / "krdict_cache.json").exists():
+        raise SystemExit("멈춤: tools/krdict_cache.json 이 없다(git에 없음). 사전 결과가 달라져 저장된 답과 맞지 않으니, 데이터를 만든 컴퓨터에서 옮겨 온다.")
     pool = essays()
     rng = random.Random(a.seed)
     rt = Runtime(params, db_path=":memory:")   # 오류 회복 예시용

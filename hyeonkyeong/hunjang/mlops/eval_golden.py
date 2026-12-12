@@ -119,6 +119,8 @@ def main():
     sp = [r["checks"].get("맞춤법_일치") or {} for r in rows]
     metrics["표현스승_직접쓴쌍_수"] = sum(len(c.get("self_written") or []) for c in sp)    # 0이어야 [오류N]을 제대로 배운 것
     metrics["표현스승_뺀줄_수"] = sum(len(c.get("fill_dropped") or []) for c in sp)        # 없는 번호를 써서 서버가 뺀 줄
+    for k in ("announce_filled", "plan_filled", "selected_items_filled", "lesson_id_filled"):   # 모델 실수를 서버가 메운 횟수
+        metrics[f"서버채움_{k}"] = sum(1 for r in rows for m in r["transcript"] if m["role"] == "tool" and f'"{k}"' in (m["content"] or ""))
     metrics["도구오류_수"] =sum(1 for r in rows for m in r["transcript"] if m["role"] == "tool" and '"error"' in (m["content"] or ""))
     th = params["추적"]["통과기준"]
     tone_for_gate = metrics.get("말투_채점관_평균", metrics["말투_평균"])

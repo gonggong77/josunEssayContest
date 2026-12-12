@@ -6,7 +6,6 @@ handler(args, state, rt) -> (결과 dict, 상태 갱신 dict, 앱으로 넘길�
   '앱으로 넘김'이 참이면 이번 턴을 끝내고 앱 화면(구성 스승 도식 수업)으로 넘어간다.
 """
 import json
-import uuid
 
 from . import diagram_key, evaljson, korean_tools, rubric
 from . import diagram_templates as dt
@@ -221,7 +220,7 @@ def t_call_structure_teacher(args, state, rt):
         sess = st_teacher.start_lesson(key, seed=rt.params["모델"]["생성"].get("seed"))
     except dt.AnswerKeyError as ex:
         return {"ok": False, "error": f"구성 스승이 정답지를 받지 않았다: {ex}"}, {"answer_key": None, "answer_key_failed": True}, False
-    gid = "g_" + uuid.uuid4().hex[:8]
+    gid = f"g_{len(rt.lessons) + 1:08d}"   # 차례 번호(학습 데이터를 다시 만들어도 같게)
     rt.lessons[gid] = {"session": sess, "session_id": state["session_id"], "lesson_id": l["lesson_id"], "ended": False}
     return ({"started": True, "structure_lesson_id": gid, "type_label": key["type_label"],
              "note": "학생이 앱에서 도식 수업을 한다. 끝나면 [알림]이 온다."},
@@ -437,6 +436,10 @@ def _lesson_id_from_item(state, lesson_id):
     return hits[0] if len(hits) == 1 else None
 
 
+LESSON_TOOLS = ("teach_content", "call_expression_teacher", "make_diagram_answer_key", "call_structure_teacher",
+                "call_manuscript_teacher", "complete_lesson")
+
+
 def run_tool(name, args, state, rt):
     persona = state.get("persona", "hunjang")
     if name not in HANDLERS:
@@ -445,6 +448,17 @@ def run_tool(name, args, state, rt):
         return _err(f"{rubric.TEACHER_NAME.get(persona, persona)}은(는) {name} 도구를 쓸 수 없다.")
     if not isinstance(args, dict):
         return _err("arguments 가 객체가 아니다")
+    pre, plan = {}, state.get("plan") or {}
+    if name in LESSON_TOOLS and plan.get("mode") == "required" and not plan.get("announced"):
+        # 계획 알리기(announce_plan)를 건너뛰고 수업 도구를 불렀다 → 서버가 계획을 화면에 보여 주고 학생 대답을 기다린다
+        res, upd, y = t_announce_plan({}, state, rt)
+        return dict(res, announce_filled=name), upd, y
+    if name in LESSON_TOOLS and plan.get("needs_choice") and _picked(state) is not None:
+        # 학생이 고른 뒤 계획(diagnose)을 건너뛰고 수업 도구를 불렀다 → 서버가 고른 항목으로 계획을 세운 뒤 이어 간다
+        r0, pre, _ = t_diagnose({}, state, rt)
+        if "error" in r0:
+            return r0, {}, False
+        state = dict(state, **pre)
     mapped = _lesson_id_from_item(state, args.get("lesson_id"))
     if mapped:   # 모델이 수업 번호(L1…) 대신 항목 이름을 적었다 → 그 항목을 맡은 수업이 하나뿐이면 서버가 번호로 바꾼다
         args = dict(args, lesson_id=mapped)
@@ -452,6 +466,8 @@ def run_tool(name, args, state, rt):
         res, upd, y = HANDLERS[name](args, state, rt)
         if mapped and isinstance(res, dict):
             res = dict(res, lesson_id_filled=mapped)   # 서버가 바꿨다는 표시(골든·학습 데이터 확인용)
+        if pre and isinstance(res, dict):
+            res, upd = dict(res, plan_filled=[l["lesson_id"] for l in pre["plan"]["lessons"]]), {**pre, **upd}
         return res, upd, y
     except Exception as e:  # noqa: BLE001
         return _err(f"도구 실행 오류: {type(e).__name__}: {e}")

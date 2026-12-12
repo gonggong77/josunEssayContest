@@ -161,8 +161,9 @@ def check_case(case, run):
     item_tool = {}
     for _, n, a, r, _ in log:
         if n in TEACHER_TOOL.values() and "error" not in r:
-            for it in r.get("items") or ([] if not a.get("lesson_id") else
-                                         next((l["items"] for l in (st.get("plan") or {}).get("lessons", []) if l["lesson_id"] == a["lesson_id"]), [])):
+            lid = r.get("lesson_id_filled") or a.get("lesson_id")   # 서버가 항목 이름을 수업 번호로 바꿨으면 그 번호로 본다
+            for it in r.get("items") or ([] if not lid else
+                                         next((l["items"] for l in (st.get("plan") or {}).get("lessons", []) if l["lesson_id"] == lid), [])):
                 item_tool.setdefault(it, n)
     wrong = [(it, item_tool.get(it), TEACHER_TOOL[l["teacher"]]) for l in exp["lessons"] for it in l["items"]
              if item_tool.get(it) != TEACHER_TOOL[l["teacher"]]]
@@ -323,14 +324,14 @@ def multiturn_checks(case, run):
 
 
 JUNK_RE = re.compile(r"[A-Za-z]{3,}|[{}<>`]|\*\*|^#|tool_call", re.M)
-QUOTE_RE = re.compile(r'"[^"]*"|\'[^\']*\'|「[^」]*」|“[^”]*”')
+QUOTE_RE = re.compile(r'"[^"]*"|\'[^\']*\'|「[^」]*」|“[^”]*”|‘[^’]*’')
 EXPR_MARK = re.compile(r"그대|하시오|겠소|보시구려")
-CASUAL = re.compile(r"(습니다|해요|에요|예요|세요|줄게|할게|거야|있어|없어|했어|어\?)[.!?]*(\s|$)")
+CASUAL = re.compile(r"(습니다|해요|에요|예요|세요|줄게|할게|거야|있어|없어|했어)(?=[.!?…]|$)|어\?", re.M)   # 문장 끝만('없어 보이네' 같은 이음꼴은 빼고)
 
 
 def _announced_before_lessons(msgs, log):
     """수업 계획을 알리고(announce_plan) 학생이 답한 뒤에 첫 수업 도구를 불렀는가."""
-    ann = next((i for i, n, _, r, _ in log if n == "announce_plan" and "error" not in r), None)
+    ann = next((i for i, n, _, r, _ in log if (n == "announce_plan" or r.get("announce_filled")) and "error" not in r), None)
     first = next((i for i, n, _, r, _ in log if n in TEACHER_TOOL.values() and "error" not in r), None)
     if ann is None or first is None:
         return False
