@@ -43,13 +43,14 @@ class Runtime:
                 "model": getattr(self.llm, "model", None), "adapter": m.get("adapter"), "params_hash": config.params_hash(p),
                 "diagram_key": self._diagram_version(),
                 "registry": {"name": p["추적"]["등록이름"], "alias": p.get("_registry_alias"), "version": p.get("_registry_version"),
-                             "run_id": p.get("_registry_run")}}
+                             "run_id": p.get("_registry_run")},
+                "service_overrides": p.get("_service_overrides")}
 
     def _diagram_version(self):
         c = diagram_key.settings(self.params)
         b = diagram_key.resolve_backend(self.params)
         return {"backend": b, "model": c["model"] if b == "claude" else None, "prompt_version": c["프롬프트"],
-                "prompt_hash": config.file_hash(config.PROMPTS / f"diagram_key_{c['프롬프트']}.txt")}
+                "prompt_hash": config.file_hash(config.prompt_path("diagram_key", c["프롬프트"]))}
 
     # ---------- 답안 ----------
     def _evaluate(self, topic, text):
