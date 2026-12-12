@@ -1,6 +1,6 @@
 // 평가 결과(화원·등급·상위 %·총평) / 평가 상세보기 / 내 위치(상위 %)
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/backend';
 import type { Area, SubmissionDetail } from '../api/types';
 import { scoreLabel } from '../api/types';
@@ -20,6 +20,7 @@ export function useSubmission(id?: string) {
 export default function Result() {
   const { id } = useParams();
   const nav = useNavigate();
+  const fromHistory = !!(useLocation().state as { fromHistory?: boolean } | null)?.fromHistory; // 답안 제출 이력에서 열었으면 뒤로 = 이력
   const { d, err, reload } = useSubmission(id);
   const [guide, setGuide] = useState(false);
   if (err) return <Screen back title="평가 결과"><ErrorBox error={err} onRetry={reload} /></Screen>;
@@ -29,7 +30,7 @@ export default function Result() {
   const gw = d.source === 'gwageo';
   const a = { 표현: ev.영역.표현.평균, 구성: ev.영역.구성.평균, 내용: ev.영역.내용.평균 };
   return (
-    <Screen title="평가 결과" right={<span />} back onBack={() => (gw ? nav('/') : nav(-1))}
+    <Screen title="평가 결과" right={<span />} back onBack={() => (gw && !fromHistory ? nav('/') : nav(-1))}
       bottom={<>
         <button className="btn light" onClick={() => nav(`/result/${id}/detail`)}>평가 상세보기</button>
         {gw ? <button className="btn dark" onClick={() => nav(`/result/${id}/rank`)}>상위 % 자세히 보기 →</button>

@@ -23,6 +23,9 @@ export function currentWeek(now: number): number {
   return readDemoWeek() ?? Math.max(1, Math.floor((now - Date.parse(GWAGEO_START_DATE)) / WEEK_MS) + 1);
 }
 
+/** 제출 시각이 속한 회차(1부터). 회차마다 마감 전에 한 번만 내므로 제출 시각으로 회차가 정해진다. */
+export const weekOf = (submittedAt: string) => Math.max(1, Math.floor((Date.parse(submittedAt) - Date.parse(GWAGEO_START_DATE)) / WEEK_MS) + 1);
+
 /** 그 회차의 책문 순번(0부터). 마지막 책문 다음 주에는 다시 0부터. */
 export const weekIndex = (week: number, total: number) => (week - 1) % total;
 
