@@ -115,6 +115,11 @@ def t_diagnose(args, state, rt):
     ev = state["eval_json"]
     sel = args.get("selected_items")
     plan_now = state.get("plan")
+    filled = False
+    if sel is None and plan_now and plan_now.get("needs_choice"):
+        picked = _picked(state)
+        if picked is not None:   # 모델이 학생이 고른 항목을 옮겨 적지 않았다 → 서버가 [선택] 그대로 넣는다
+            sel, filled = picked, True
     if plan_now and not plan_now.get("needs_choice") and sel is None:
         return {"plan": _public_plan(plan_now), "note": "이미 받은 계획이다"}, {}, False
     try:
@@ -127,7 +132,10 @@ def t_diagnose(args, state, rt):
     if sel is not None:
         upd["phase"] = "lesson"
         upd["ui"] = {"mode": "chat"}
-    return {"plan": _public_plan(d), "한줄평": evaljson.one_liners(ev)}, upd, False
+    res = {"plan": _public_plan(d), "한줄평": evaljson.one_liners(ev)}
+    if filled:
+        res["selected_items_filled"] = sel   # 서버가 채웠다는 표시(골든·학습 데이터 확인용)
+    return res, upd, False
 
 
 def _public_plan(d):
@@ -155,6 +163,8 @@ def t_ask_student_choice(args, state, rt):
     plan = state.get("plan")
     if not plan or plan.get("mode") != "choice" or not plan.get("needs_choice"):
         return _err("지금은 학생이 항목을 고를 때가 아니다(diagnose 의 mode가 choice이고 아직 고르지 않았을 때만).")
+    if _picked(state) is not None:
+        return _err("학생이 이미 [선택]으로 골랐다. 다시 묻지 말고 diagnose 를 불러 수업 계획을 세운다.")
     cands = [{k: c[k] for k in ("item", "area", "score", "label")} for c in plan["candidates"]]
     return ({"shown": [c["item"] for c in cands], "note": "학생이 고르면 [선택] 메시지가 온다"},
             {"phase": "choosing", "ui": {"mode": "choose_items", "candidates": cands}}, True)
@@ -359,6 +369,18 @@ HANDLERS = {name[2:]: fn for name, fn in globals().items() if name.startswith("t
 assert set(HANDLERS) == set(SPECS), set(HANDLERS) ^ set(SPECS)
 
 
+def _picked(state):
+    """가장 최근 학생 말이 [선택] 이면 고른 항목 목록, 아니면 None."""
+    for m in reversed(state.get("messages") or []):
+        if m.get("role") == "user":
+            c = (m.get("content") or "").strip()
+            if not c.startswith("[선택]"):
+                return None
+            rest = c[len("[선택]"):].strip()
+            return [] if rest in ("", "(없음)") else [x.strip() for x in rest.split(",") if x.strip()]
+    return None
+
+
 def next_hint(state):
     """도구 결과 끝에 붙이는 '다음 할 일' 한 줄. 작은 모델이 다음 도구를 고르기 쉽게 돕는 안내일 뿐, 실제 선택은 모델이 한다."""
     phase, plan, active = state.get("phase"), state.get("plan"), state.get("active_lesson")
@@ -377,6 +399,11 @@ def next_hint(state):
     if phase == "ready":
         return "학생의 대답을 기다린다."
     if plan.get("needs_choice"):
+        picked = _picked(state)
+        if picked is not None:   # 학생이 이미 골랐다: 계획부터 다시 세워야 수업 id(L1…)가 생긴다
+            who = f"학생이 {', '.join(picked)}을(를) 골랐다" if picked else "학생이 아무 항목도 고르지 않았다"
+            return (f"{who}. 수업을 열기 전에 먼저 "
+                    f"diagnose(selected_items={json.dumps(picked, ensure_ascii=False)}) 를 불러 수업 계획을 세운다.")
         return "ask_student_choice 로 고를 항목을 보여 준다(이미 보여 줬으면 학생의 [선택]을 기다린다)."
     if active:
         l = _lesson(state, active)
@@ -402,6 +429,14 @@ def next_hint(state):
     return f"다음 수업 {l['lesson_id']}({', '.join(l['items'])}): {tool}(lesson_id='{l['lesson_id']}')."
 
 
+def _lesson_id_from_item(state, lesson_id):
+    """lesson_id 가 수업 번호가 아니고 계획 속 한 수업의 항목 이름과 같으면 그 수업 번호, 아니면 None."""
+    if not isinstance(lesson_id, str) or not lesson_id or _lesson(state, lesson_id):
+        return None
+    hits = [l["lesson_id"] for l in _plan_lessons(state) if lesson_id.strip() in l["items"]]
+    return hits[0] if len(hits) == 1 else None
+
+
 def run_tool(name, args, state, rt):
     persona = state.get("persona", "hunjang")
     if name not in HANDLERS:
@@ -410,7 +445,13 @@ def run_tool(name, args, state, rt):
         return _err(f"{rubric.TEACHER_NAME.get(persona, persona)}은(는) {name} 도구를 쓸 수 없다.")
     if not isinstance(args, dict):
         return _err("arguments 가 객체가 아니다")
+    mapped = _lesson_id_from_item(state, args.get("lesson_id"))
+    if mapped:   # 모델이 수업 번호(L1…) 대신 항목 이름을 적었다 → 그 항목을 맡은 수업이 하나뿐이면 서버가 번호로 바꾼다
+        args = dict(args, lesson_id=mapped)
     try:
-        return HANDLERS[name](args, state, rt)
+        res, upd, y = HANDLERS[name](args, state, rt)
+        if mapped and isinstance(res, dict):
+            res = dict(res, lesson_id_filled=mapped)   # 서버가 바꿨다는 표시(골든·학습 데이터 확인용)
+        return res, upd, y
     except Exception as e:  # noqa: BLE001
         return _err(f"도구 실행 오류: {type(e).__name__}: {e}")
