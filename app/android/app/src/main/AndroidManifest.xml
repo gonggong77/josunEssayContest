@@ -36,6 +36,13 @@
         </provider>
     </application>
 
+    <!-- 안드로이드 11부터는 이 선언이 있어야 앱이 카메라 앱을 찾는다(없으면 사진 찍기 대신 파일 고르기가 열림) -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
+
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />

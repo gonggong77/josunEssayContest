@@ -51,7 +51,6 @@ export const CATEGORIES = [
   { id: 'society', name: '사회', desc: '정치·경제·공동체', icon: '社' },
   { id: 'science', name: '과학', desc: '기술·환경·생명', icon: '理' },
   { id: 'philosophy', name: '철학', desc: '윤리·가치·삶', icon: '哲' },
-  { id: 'arts', name: '예체능', desc: '예술·체육·문화', icon: '藝' },
 ] as const;
 export type CategoryId = (typeof CATEGORIES)[number]['id'];
 
@@ -61,7 +60,6 @@ export const CHIPS: Record<CategoryId, [string, string]> = {
   society: ['이번 주 사회 뉴스로 만들어 줘', '찬반이 뚜렷한 논제 줘'],
   science: ['최신 과학 뉴스로 만들어 줘', '환경 문제 논제 추천해 줘'],
   philosophy: ['요즘 일어난 일로 만들어 줘', '생각해 볼 만한 질문 줘'],
-  arts: ['최근 문화 소식으로 만들어 줘', '스포츠 관련 논제 줘'],
 };
 
 export const TOPIC_POOL: Record<CategoryId, string[]> = {
@@ -97,14 +95,6 @@ export const TOPIC_POOL: Record<CategoryId, string[]> = {
     '인간과 동물의 차이는 무엇인지 자신의 견해를 서술하시오. (800자 내외)',
     '"모르는 것을 아는 것이 앎의 시작이다"라는 말의 의미를 논하시오. (600자 내외)',
   ],
-  arts: [
-    '인공지능이 만든 그림도 예술 작품이라 할 수 있는지 논하시오. (800자 내외)',
-    'e스포츠를 올림픽 정식 종목으로 채택해야 하는가에 대해 논하시오. (800자 내외)',
-    '학교 체육 시간을 늘려야 하는지 자신의 견해를 서술하시오. (600자 내외)',
-    '대중음악의 표절 기준은 어떻게 정해야 하는지 논하시오. (800자 내외)',
-    '문화유산 복원은 원형 그대로 해야 하는가에 대해 논하시오. (800자 내외)',
-    '공연 암표 문제를 해결할 방안을 제시하고 논하시오. (600자 내외)',
-  ],
 };
 
 export const NEWS_TOPICS: Record<CategoryId, string> = {
@@ -112,5 +102,4 @@ export const NEWS_TOPICS: Record<CategoryId, string> = {
   society: '최근 고령 운전자 사고가 잇따르고 있다. 고령 운전자의 면허 반납을 의무화해야 하는지 논하시오. (800자 내외)',
   science: '생성형 인공지능이 만든 가짜 영상이 문제가 되고 있다. 이를 막기 위한 규제가 필요한지 논하시오. (800자 내외)',
   philosophy: '개인정보를 내주고 편리함을 얻는 서비스가 늘고 있다. 편리함과 사생활 중 무엇을 더 지켜야 하는지 논하시오. (800자 내외)',
-  arts: '최근 인기 공연의 암표 가격이 정가의 열 배를 넘었다. 암표 거래를 법으로 처벌해야 하는지 논하시오. (800자 내외)',
 };
