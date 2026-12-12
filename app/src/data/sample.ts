@@ -1,6 +1,7 @@
 // 시연용 예시 데이터. 실제 데이터(책문 72종, 문제생성 LLM 결과)가 붙으면 교체한다.
 import type { Topic } from '../api/types';
 import type { AnswerKey } from '../api/local/diagram';
+import chaekmun from './chaekmun_app.json';
 
 export const SAMPLE_TOPIC: Topic = {
   id: 'T-0001',
@@ -42,14 +43,8 @@ export const SAMPLE_ANSWER_KEY: AnswerKey = {
   ],
 };
 
-// 과거시험 주간 공통 논제(목업). 팀이 가공한 책문 72종으로 교체할 자리.
-export const WEEKLY_CHAEKMUN: (Topic & { round: number; origin: string; week: string })[] = [
-  {
-    id: 'CM-01', round: 1, week: '12월 2주차', origin: '광해군 8년(1616) 별시 책문',
-    text: '세월은 쉬지 않고 흘러가고, 사람들은 한 해가 저무는 섣달 그믐밤이 되면 서글픔을 느낀다. 사람들이 서글픔을 느끼는 까닭은 무엇이며, 이 서글픔을 이겨 낼 방법은 무엇인지 자신의 견해를 논술하시오. (800자 내외)',
-    length: 800,
-  },
-];
+// 과거시험 주간 공통 논제: 책문 72문항(원본 hayoung/data/chaekmun/chaekmun_app.json).
+export const WEEKLY_CHAEKMUN: (Topic & { round: number; origin: string; week: string })[] = chaekmun;
 
 export const CATEGORIES = [
   { id: 'free', name: '자유주제', desc: '무엇이든 쓰고 싶은 주제', icon: '筆' },
