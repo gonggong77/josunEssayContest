@@ -14,7 +14,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 
 from . import config, evaljson, rubric
-from .fill import fill
+from .fill import fill, fill_volume
 from .tools import memo_lines, next_hint, run_tool, tool_specs
 
 KST = timezone(timedelta(hours=9))
@@ -89,6 +89,23 @@ def model_messages(state, params):
     return msgs
 
 
+def turn_volume(msgs):
+    """바로 앞 도구 결과가 이번 턴의 teach_content 분량 결과이면 {"글자수", "제시분량"}, 아니면 None
+    (분량 훈수 바로 다음 말에만 숫자를 바로잡는다)."""
+    for m in reversed(msgs):
+        if m["role"] == "user":
+            return None
+        if m["role"] == "tool":
+            if m.get("name") != "teach_content":
+                return None
+            try:
+                r = json.loads(m.get("content") or "{}")
+            except ValueError:
+                return None
+            return r if isinstance(r, dict) and "제시분량" in r else None
+    return None
+
+
 def repeats(text, msgs):
     """앞서 한 말과 같거나 거의 같다(골든 '반복_없음'과 같은 잣대: 60자 넘는 말의 앞 200자가 85% 넘게 겹침)."""
     return bool(text) and any(m["role"] == "assistant" and (said(m) == text or (len(text) >= 60 and SequenceMatcher(
@@ -120,6 +137,9 @@ def build_graph(rt, checkpointer=None):
         if any(m["role"] == "assistant" and said(m) == text for m in state["messages"]):
             text = ""   # 앞서 한 말을 되풀이하면(작은 모델에서 잦음) 말풍선을 다시 내보내지 않는다
         shown, dropped = fill(text, state.get("spell_last")) if speak_as == "expression" else (text, [])
+        vol_fixed = []
+        if speak_as == "hunjang":
+            shown, vol_fixed = fill_volume(shown, turn_volume(state["messages"]))
         msg = {"id": f"m_{n + 1:04d}", "role": "assistant", "speaker": speak_as, "content": shown,
                "tool_calls": out.get("tool_calls") or [], "ts": now(),
                "_snap": {"phase": state.get("phase"), "active_lesson": state.get("active_lesson"), "plan": state.get("plan"),
@@ -128,8 +148,10 @@ def build_graph(rt, checkpointer=None):
             msg["raw"] = text           # 모델에는 자기가 쓴 자리표시 꼴을 돌려준다(학습 데이터도 이 꼴)
         if dropped:
             msg["fill_dropped"] = dropped
+        if vol_fixed:
+            msg["volume_fixed"] = vol_fixed   # 분량 숫자를 서버가 바로잡은 기록
         tr = {"kind": "llm", "persona": speak_as, "latency_ms": rt.llm.last_latency_ms,
-              "tool_calls": [c["name"] for c in msg["tool_calls"]], "fill_dropped": len(dropped), "resampled": out["resampled"]}
+              "tool_calls": [c["name"] for c in msg["tool_calls"]], "fill_dropped": len(dropped), "volume_fixed": len(vol_fixed), "resampled": out["resampled"]}
         return {"messages": [msg], "steps": state.get("steps", 0) + 1, "persona": speak_as, "trace": [tr]}
 
     def tools(state: State):

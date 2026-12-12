@@ -58,3 +58,37 @@ def fill(text, spell):
         else:
             dropped.append(line)
     return "\n".join(out).strip(), dropped
+
+
+# ---------- 훈장님 분량 훈수의 숫자 (2026-12-12) ----------
+# 훈장님은 teach_content 결과의 글자 수·제시 분량을 말로 옮기다가 숫자를 바꾼다(267자 → "2,667자", 400자 → "4,000자").
+# 재학습 없이 서버가 이번 턴의 분량 결과로 "N자" 숫자를 바로잡는다. 맞게 쓴 숫자는 그대로 둔다.
+#   틀린 숫자 앞 열두 글자 안에 '제시'·'분량은'·'요구'·'기준'이 있으면 제시 분량, 아니면 아직 말하지 않은 값(글자 수 → 제시 분량 순서)으로.
+NUM_JA_RE = re.compile(r"(\d{1,3}(?:,\d{3})+|\d+)(\s*자)")
+GOAL_HINT = ("제시", "분량은", "요구", "기준")
+
+
+def fill_volume(text, vol):
+    """반환 (학생에게 보일 말, 바꾼 것 [(원래, 바꾼)]). vol: {"글자수": n, "제시분량": goal} | None"""
+    if not text or not vol:
+        return text, []
+    n, goal = vol.get("글자수"), vol.get("제시분량")
+    if not isinstance(n, int) or not isinstance(goal, int):
+        return text, []
+    nums = list(NUM_JA_RE.finditer(text))
+    said = {int(m.group(1).replace(",", "")) for m in nums}
+    todo = [v for v in (n, goal) if v not in said]
+    changed, out, last = [], [], 0
+    for m in nums:
+        v = int(m.group(1).replace(",", ""))
+        if v in (n, goal) or not todo:
+            continue
+        before = text[max(0, m.start() - 12):m.start()]
+        want = goal if goal in todo and any(h in before for h in GOAL_HINT) else todo[0]
+        todo.remove(want)
+        new = f"{want:,}" if "," in m.group(1) else str(want)
+        out.append(text[last:m.start()] + new + m.group(2))
+        last = m.end()
+        changed.append((m.group(0), new + m.group(2)))
+    out.append(text[last:])
+    return "".join(out), changed
