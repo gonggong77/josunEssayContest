@@ -1,29 +1,34 @@
 import { useNavigate } from 'react-router-dom';
 import { WEEKLY_CHAEKMUN } from '../data/sample';
+import { currentWeek, deadlineLabel, isClosed, useNow, weekIndex } from '../data/gwageoWeek';
 import { Screen } from '../components/ui';
-import { getDraft, gwageoDone, setDraft } from '../store';
+import { gwageoDone, gwageoDrafts, purgeClosedDrafts, setDraft } from '../store';
 import { useToast } from '../components/ui';
 import { useEffect } from 'react';
 
-export function weeklyTopic() { return WEEKLY_CHAEKMUN[0]; }
+const topicOf = (week: number) => WEEKLY_CHAEKMUN[weekIndex(week, WEEKLY_CHAEKMUN.length)];
 
 export default function Gwageo() {
   const nav = useNavigate();
-  const t = weeklyTopic();
+  const now = useNow();
+  const week = currentWeek(now);
+  const closed = isClosed(week, now);
+  const t = topicOf(week);
   const done = gwageoDone()[t.id];
   const [toast, show] = useToast();
-  const draft = getDraft();
-  const hasDraft = draft?.source === 'gwageo' && draft.topic.id === t.id && draft.text;
+  const draft = gwageoDrafts()[week];
+  const hasDraft = !!draft?.text;
+  useEffect(purgeClosedDrafts, [now]); // 마감이 지난 회차의 임시저장 글 지우기
   useEffect(() => { if (hasDraft) show('작성 중인 글을 임시저장했어요'); }, []); // eslint-disable-line
   const start = () => {
     if (done) { nav(`/result/${done}`); return; }
-    if (!hasDraft) setDraft({ source: 'gwageo', topic: t, text: '', inputMethod: 'typed' });
+    setDraft(hasDraft ? { ...draft, week } : { source: 'gwageo', topic: t, text: '', inputMethod: 'typed', week });
     nav('/write');
   };
   return (
-    <Screen menu bottom={<button className="btn dark" onClick={start}>{done ? '내 평가 결과 보기 →' : hasDraft ? '이어 쓰기 →' : '과거시험 치르기 →'}</button>}>
+    <Screen menu bottom={<button className="btn dark" disabled={closed && !done} onClick={start}>{done ? '내 평가 결과 보기 →' : hasDraft ? '이어 쓰기 →' : '과거시험 치르기 →'}</button>}>
       <div style={{ marginTop: 34 }}>
-        <span className="tag">마감 D-3</span>
+        <span className="tag">{deadlineLabel(week, now)}</span>
         <h2 className="serif" style={{ fontSize: 30, margin: '10px 0 4px' }}>제 {t.round}회 과거시험</h2>
         <div className="muted">그대의 생각을 글로 논하라</div>
       </div>

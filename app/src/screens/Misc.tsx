@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/backend';
 import { getConfig, setConfig, type AppConfig } from '../api/config';
-import type { SubmissionSummary } from '../api/types';
+import type { Source, SubmissionSummary } from '../api/types';
 import { aiHealth, gradeOf, GRADE_INFO } from '../api/services';
 import Wongoji from '../components/Wongoji';
 import { MemoBar, MemoTab, useMemos, ago } from '../components/Memo';
@@ -45,11 +45,15 @@ export function Revise() {
 // ---------- 답안 제출 이력 ----------
 export function History() {
   const nav = useNavigate();
-  const pick = !!(useLocation().state as { pick?: boolean })?.pick; // 서당에서 '내 답안으로 수업 받기'로 들어온 경우
+  const st = (useLocation().state ?? {}) as { pick?: boolean; tab?: Source };
+  const pick = !!st.pick; // 서당에서 '내 답안으로 수업 받기'로 들어온 경우
   const [list, setList] = useState<SubmissionSummary[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [sel, setSel] = useState<SubmissionSummary | null>(null);
   const [busy, setBusy] = useState(false);
+  // 탭은 주소 상태에 둬서, 답안을 보고 뒤로 와도 보던 탭이 그대로다
+  const tab: Source = pick ? 'seodang' : st.tab ?? 'gwageo';
+  const shown = list?.filter(s => s.source === tab && (!pick || s.can_take_to_seodang));
   const load = () => { setErr(null); api().listSubmissions(getConfig().studentId).then(setList).catch(e => setErr(e.message)); };
   useEffect(load, []);
   const toSeodang = async (s: SubmissionSummary) => {
@@ -58,16 +62,17 @@ export function History() {
     catch (e) { setErr((e as Error).message); setSel(null); } finally { setBusy(false); }
   };
   return (
-    <Screen menu={!pick} back={pick} title={pick ? '수업 받을 답안 고르기' : '답안 제출 이력'}>
+    <Screen menu={!pick} back={pick} sun={false} title={pick ? '수업 받을 답안 고르기' : '답안 제출 이력'}>
       {pick && <div className="notice" style={{ marginBottom: 10 }}>서당 답안(고친 글 포함)으로 새 수업을 받을 수 있어요. 과거시험 답안은 고를 수 없어요.</div>}
       {err && <ErrorBox error={err} onRetry={load} />}
       {!list && !err && <Loading />}
-      {list && list.length === 0 && <div className="card muted" style={{ textAlign: 'center' }}>아직 낸 답안이 없어요.<br />과거시험이나 서당에서 글을 써 보세요.</div>}
+      {!pick && <div className="tabs" role="tablist" style={{ marginBottom: 6 }}>{([['gwageo', '과거시험'], ['seodang', '서당']] as const).map(([k, label]) => <button key={k} role="tab" aria-selected={k === tab} className={`chip ${k === tab ? 'on' : ''}`} onClick={() => nav('/history', { replace: true, state: { tab: k } })}>{label}</button>)}</div>}
+      {shown && shown.length === 0 && <div className="card muted" style={{ textAlign: 'center' }}>아직 낸 답안이 없어요.<br />{tab === 'gwageo' ? '과거시험' : '서당'}에서 글을 써 보세요.</div>}
       <div className="list">
-        {list?.filter(s => !pick || s.can_take_to_seodang).map(s => {
+        {shown?.map(s => {
           const avg = (s.area_avg.표현 + s.area_avg.구성 + s.area_avg.내용) / 3;
           const g = gradeOf(Math.max(0.1, Math.round(100 * Math.pow(1 - avg / 3, 1.6) * 10) / 10));
-          const parent = s.parent_id ? list.find(x => x.submission_id === s.parent_id) : null;
+          const parent = s.parent_id ? list?.find(x => x.submission_id === s.parent_id) : null;
           return (
             <button key={s.submission_id} className="card" style={{ textAlign: 'left', display: 'flex', gap: 10, alignItems: 'center' }} onClick={() => (pick ? toSeodang(s) : setSel(s))} disabled={busy}>
               <div style={{ flex: 1, minWidth: 0 }}>
