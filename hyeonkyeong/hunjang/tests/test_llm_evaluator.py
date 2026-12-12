@@ -111,3 +111,15 @@ def test_direct545_vllm_down_falls_back_to_mock(monkeypatch):
     rt = Runtime(config.load_params(overrides={**D545, "평가.점수": "vllm"}), db_path=":memory:")
     r = rt.submit("s4", "gwageo", "typed", {"id": "T1", "text": TOPIC}, TEXT)
     assert r["evaluator"] == "mock(llm 실패)"
+
+
+def test_direct545_explain_usage_summed():
+    """Sonnet 설명 호출마다 토큰 수와 합계를 측정조건.설명에 남긴다(12/12). 목업이면 넣지 않는다."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("평가기_test", L.DIRECT545)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    u = m.설명_사용량({"calls": [{"model": "s", "usage": {"input": 10, "output": 5, "cache_read": 0, "cache_write": 7}},
+                              {"model": "s", "usage": {"input": 3, "output": 2, "cache_read": 7, "cache_write": 0}}]})
+    assert u["토큰"] == {"input": 13, "output": 7, "cache_read": 7, "cache_write": 7} and len(u["호출"]) == 2
+    assert m.설명_사용량({"calls": [{"usage": {}}]}) == {}

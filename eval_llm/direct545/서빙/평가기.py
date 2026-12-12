@@ -93,6 +93,19 @@ class 목업점수기:
         return {"raw": "", "기댓값": {}, "probs": {}, "점수": {c: (n + i) % 4 for i, c in enumerate(CODES)}}
 
 
+USAGE_KEYS = ("input", "output", "cache_read", "cache_write")
+
+
+def 설명_사용량(meta):
+    """Claude 설명 호출마다 토큰 수(다시 쓰기 포함)와 합계. 목업이면 빈 dict(측정조건에 넣지 않는다)."""
+    calls = [c for c in meta.get("calls") or [] if c.get("usage")]
+    if not calls:
+        return {}
+    return {"호출": [{"model": c.get("model"), "stop_reason": c.get("stop_reason"), **{k: c["usage"].get(k, 0) for k in USAGE_KEYS}}
+                   for c in calls],
+            "토큰": {k: sum(c["usage"].get(k, 0) or 0 for c in calls) for k in USAGE_KEYS}}
+
+
 def 판_절단점(P):
     p = HERE / P["서빙"]["판폴더"] / "cutpoints.json"
     if not p.exists():
@@ -135,7 +148,7 @@ def 평가(topic, text, topic_id="T-app", 점수기=None, 설명="claude", P=Non
           "점수프롬프트": PROMPT_VERSION, "판정실패": 빠진 or None,
           "문법점수": 문법,
           "설명": {"모델": meta.get("model"), "프롬프트": meta.get("prompt_version"), "시도": meta.get("tries"),
-                 "맞춤법": meta.get("spell_ok")},
+                 "맞춤법": meta.get("spell_ok"), **설명_사용량(meta)},
           "점수초": round(t1 - t0, 1), "설명초": round(time.time() - t1, 1)}
     판정보 = HERE / S["판폴더"] / "판정보.json"
     if 판정보.exists():   # 레지스트리에서 받은 판이면 어느 버전인지 남긴다
