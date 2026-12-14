@@ -17,7 +17,7 @@ from langgraph.graph import END, START, StateGraph
 import zlib
 
 from . import config, evaljson, rubric, tools as T
-from .fill import CLOSING_FORMS, STOCK_FORMS, drop_inner_dupes, fill, fill_quotes, fill_target, fill_volume, fix_josa, is_stock, vary
+from .fill import CLOSING_FORMS, STOCK_FORMS, drop_inner_dupes, fill, fill_quotes, fill_target, fill_volume, fix_same_start_question, fix_josa, is_stock, vary
 from .llm import _call_id
 from .tools import memo_lines, next_hint, run_tool, tool_specs
 
@@ -497,6 +497,12 @@ def apply_rules(state, speak_as, text, calls):
         text, put = fill_target(text, clause, evaljson.sentences(ev))
         if put:
             note["target_filled"] = clause
+    # 5차(066): 문장 표현 수업에서 '같은 꼴로 시작하는 문장을 더 써 보라'는 거꾸로 된 질문을 바꿔 쓰라는 질문으로
+    if speak_as == "hunjang" and state.get("active_lesson") and \
+            "문장 표현의 적절성" in ((T._lesson(state, state["active_lesson"]) or {}).get("items") or []):
+        text, fixed = fix_same_start_question(text)
+        if fixed:
+            note["same_start_fixed"] = True
     return text, calls, note
 
 

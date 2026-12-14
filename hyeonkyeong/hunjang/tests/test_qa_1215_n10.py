@@ -121,3 +121,41 @@ def test_n11_clipped_quote_prefers_last_student_answer():
     # 한 곳에서 서로 다른 문장이 둘 걸리면 채우지 않는다
     two = ["로봇이 좋다. 로봇이 무섭다."]
     assert fill_quotes("'로봇이…'라 했구먼.", [], two)[1] == []
+
+
+# ---------- N12(5차, sub_000065 s_7e1c3476 #6~#7): 내용으로 '어렵다'를 쓴 맞는 답을 '모름'으로 봄 ----------
+N12_ANSWER = "수업 시간에 휴대폰을 보면 선생님 말씀이 귀에 들어오지 않아 공부에 집중하기 어렵다."
+
+
+def test_n12_content_words_not_unsure():
+    from test_qa_1215 import _lesson_state
+    from hunjang.tools import completion_block, is_unsure, weak_answer
+    st, _ = _lesson_state("sub_000065", "문장 표현의 적절성", [N12_ANSWER],
+                          asked="자네 글의 2번째 문장 '수업 시간에 휴대폰을 보면 공부에 집중할 수 없기 때문이다'를 다시 보게. 이 문장을 다른 짜임으로 바꿔 써 보겠나?")
+    assert weak_answer(N12_ANSWER, "문장 표현의 적절성", st) is None
+    assert completion_block(st, "L1") is None
+    for a in ("모르는 사람에게도 친절해야 한다.", "어려운 이웃을 도와야 한다.", "길을 몰라 헤매는 사람을 도왔다.", "공부에 집중하기 어렵습니다."):
+        assert not is_unsure(a), a
+
+
+def test_n12_real_unsure_still_caught():
+    from test_qa_1215 import _lesson_state
+    from hunjang.tools import is_unsure, volume_answer_ok, weak_answer
+    for a in ("어려워요", "모르겠습니다", "잘 모르겠어요 어려워요", "몰라요", "글쎄요", "힌트 주세요", "너무 어렵습니다.",
+              "주제가 뭔지 잘 모르겠어요.", "어떻게 바꿔야 할지 모르겠다.", "못하겠어요"):
+        assert is_unsure(a), a
+        st, _ = _lesson_state("sub_000065", "문장 표현의 적절성", [a])
+        assert weak_answer(a, "문장 표현의 적절성", st) == "모름", a
+    assert not volume_answer_ok("잘 모르겠어요", 520, 800) and volume_answer_ok("280자요", 520, 800)
+
+
+# ---------- 5차 참고(066 s_1c4357d1 #10): 수업 목표와 거꾸로 된 질문 ----------
+def test_066_same_start_question_turned_into_change():
+    from test_qa_1215 import _lesson_state
+    st, _ = _lesson_state("sub_000065", "문장 표현의 적절성", [])
+    t, _, note = apply_rules(st, "hunjang", "자네 글의 1번째 문장 \"휴대폰은 편리하다\"를 다시 보게. 같은 꼴로 시작하는 짧은 문장 하나를 더 써 보겠나?", [])
+    assert t.endswith("이 문장을 다른 짜임으로 바꿔 써 보겠나?") and "더 써" not in t and note["same_start_fixed"]
+    ok = "같은 꼴로 시작하는 문장 하나를 다른 짜임으로 바꿔 써 보겠나?"   # mock_policy 원래 질문은 그대로
+    assert apply_rules(st, "hunjang", ok, [])[0].endswith(ok)
+    st2, _ = _lesson_state("sub_000065", "설명의 구체성", [])
+    assert "더 써" in apply_rules(st2, "hunjang", "같은 꼴로 시작하는 짧은 문장 하나를 더 써 보겠나?", [])[0]   # 다른 수업은 건드리지 않음

@@ -318,7 +318,7 @@ def lesson_facts(state, lid):
     facts = {"student_turns": len(answers)}
     l = _lesson(state, lid)
     if l and l["teacher"] == "expression":   # 고쳐 쓴 문장을 한 번이라도 냈나(B1: 못 했으면 '끝까지 붙들었다'고 하지 않는다)
-        facts["rewrote"] = any(rewritten(a, state) and not UNSURE_RE.search(a) and not is_clarify(a) for a in answers)
+        facts["rewrote"] = any(rewritten(a, state) and not is_unsure(a) and not is_clarify(a) for a in answers)
     last = state.get("spell_last")
     if last and last.get("lesson") == lid and last.get("target") == "answer":
         facts["left_errors"] = len(last.get("errors") or [])
@@ -487,6 +487,17 @@ def still_there(answer, essay_errs, found):
 
 # ---------- 수업을 끝내도 되는가 (2026-12-14 앱 시험 B1·Q3·Q4·Q6) ----------
 UNSURE_RE = re.compile(r"모르|몰라|모름|글쎄|어렵|어려워|힌트|못 하겠|못하겠")
+# 12/15 5차 N12: '…공부에 집중하기 어렵다.', '모르는 사람', '어려운 이웃'처럼 내용으로 쓴 말까지 '모름'으로 잡았다.
+# 모름 꼴 말(모르겠·몰라요·잘 모르·어려워요 …)이 있거나, 모름 낱말이 든 짧은 답(평서문 '~다'가 아닌)일 때만 모름으로 본다.
+UNSURE_FORM = re.compile(r"모르겠|몰라요|몰라\s*[.!?]?\s*$|모릅니다|모름|글쎄|잘 모르|힌트|못 하겠|못하겠|헷갈|어려워요|어려워서 ?(?:못|모르)|어렵네요|"
+                         r"어려운데요?|어렵겠어요|^(?:너무|정말|좀|조금|많이)?\s*(?:어렵습니다|어려워|어렵다)\s*[.!?]?\s*$")
+
+
+def is_unsure(answer):
+    a = (answer or "").strip()
+    if UNSURE_FORM.search(a):
+        return True
+    return bool(UNSURE_RE.search(a)) and len(a) <= 15 and not re.search(r"다[.!]?$", a)
 CONNECTIVES = ("그래서", "그러나", "하지만", "그런데", "그리고", "또한", "따라서", "그러므로", "왜냐하면", "예를 들어", "예컨대",
                "게다가", "한편", "즉", "결국", "그러면", "그래야", "덕분에", "반면", "이처럼", "먼저", "다음으로", "마지막으로",
                "그 결과", "그렇지만", "더구나", "뿐만 아니라", "그 덕분에", "그 때문에", "이 때문에")
@@ -582,7 +593,7 @@ def _nums(text):
 
 def volume_answer_ok(answer, n, goal):
     """분량 질문에 답이 맞는 쪽인가: 모자란(넘친) 글자 수나 제시 분량에 가까운 수, 수가 없으면 '더 쓰다·줄이다' 같은 말."""
-    if UNSURE_RE.search(answer):
+    if is_unsure(answer):
         return False
     if not isinstance(n, int) or not isinstance(goal, int):
         return True
@@ -608,7 +619,7 @@ def weak_answer(answer, item, state):
     a = answer.strip()
     if is_clarify(a):
         return "되물음"
-    if UNSURE_RE.search(a) or len(a) < 5 or (len(a) < 8 and not re.search(r"다[.!]?$", a)):
+    if is_unsure(a) or len(a) < 5 or (len(a) < 8 and not re.search(r"다[.!]?$", a)):
         return "모름"   # 12/15 N2: '과학이 좋다'처럼 짧아도 평서문이면 답이다
     topic = evaljson.topic_text(ev)
     if shuffled_only(a, ev, item) or (item == "문장 표현의 적절성" and inverted(a)):
@@ -732,7 +743,7 @@ def completion_block(state, lid):
         sp = state.get("spell_last") or {}
         if sp.get("lesson") == lid and sp.get("target") == "essay" and not sp.get("all_errors"):
             return None   # 검사해 보니 고칠 곳이 없었다
-        if len(answers) >= 3 or any(rewritten(a, state) and not UNSURE_RE.search(a) and not is_clarify(a) for a in answers):
+        if len(answers) >= 3 or any(rewritten(a, state) and not is_unsure(a) and not is_clarify(a) for a in answers):
             return None
         sent = _expr_sentence(state, lid)
         say = expr_reask(sent, state, nth)

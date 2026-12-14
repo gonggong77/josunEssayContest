@@ -306,6 +306,23 @@ VAGUE = [("같은 꼴로 시작하는 문장 하나를", "이 문장을"), ("끊
          ("그 부분에 구체적인", "이 문장에 구체적인"), ("이 부분을 어떻게 고치면", "이 문장을 어떻게 고치면")]
 
 
+# 12/15 5차(066): 문장 표현 수업에서 모델이 "같은 꼴로 시작하는 짧은 문장 하나를 더 써 보겠나?"처럼 수업 목표(짜임을 다양하게)와
+# 거꾸로 묻는다. '같은 꼴·같은 낱말로 시작'을 더 쓰라는 질문(바꾸라는 말 없이)은 바꿔 쓰라는 질문으로 바로잡는다.
+SAME_START_Q = re.compile(r"같은 (?:꼴|낱말|말)로 시작하는[^?]*?(?:더 )?(?:써|쓰)[^?]*\?")
+CHANGE_WORDS = re.compile(r"다른 짜임|바꿔|바꾸|바꾼")
+
+
+def fix_same_start_question(text):
+    """반환 (고친 말, 고쳤나)."""
+    parts = re.split(r"(?<=[.?!])\s+", (text or "").strip())
+    done = False
+    for i, p in enumerate(parts):
+        if SAME_START_Q.search(p) and not CHANGE_WORDS.search(p):
+            parts[i] = SAME_START_Q.sub("이 문장을 다른 짜임으로 바꿔 써 보겠나?", p)
+            done = True
+    return (" ".join(parts), True) if done else (text, False)
+
+
 def quotes_essay(text, sents):
     """말 속 따옴표 안에 학생 글 문장(6자 넘는 조각)이 있는가."""
     for q in QUOTE_SPAN.finditer(text or ""):
