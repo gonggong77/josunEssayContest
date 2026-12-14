@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { runOcr } from '../api/services';
 import { getConfig } from '../api/config';
 import type { Topic } from '../api/types';
-import Wongoji from '../components/Wongoji';
+import Wongoji, { wongojiCount } from '../components/Wongoji';
 import { Screen } from '../components/ui';
 import { setDraft } from '../store';
 import { photoHandoff } from '../photoHandoff';
@@ -51,7 +51,7 @@ export default function Ocr() {
         bottom={<button className="btn dark" disabled={!topicText.trim()} onClick={submit}>원고지로 옮기고 계속하기</button>}>
         <div className="card row" style={{ alignItems: 'center', padding: 10 }}>
           {img && <img src={img} style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 8, flex: 'none' }} />}
-          <div><b className="small">원고지 1장 · {text.replace(/\s/g, '').length}자 인식</b>{getConfig().mode !== 'server' && <div className="small muted">OCR 목업 결과 · 실제 OCR 모델 연결 시 사진 내용으로 바뀜</div>}</div>
+          <div><b className="small">원고지 1장 · {wongojiCount(text)}자 인식</b>{getConfig().mode !== 'server' && <div className="small muted">OCR 목업 결과 · 실제 OCR 모델 연결 시 사진 내용으로 바뀜</div>}</div>
           <button className="chip" style={{ flex: 'none' }} onClick={() => setStage('shoot')}>다시 찍기</button>
         </div>
         <div className="notice" style={{ margin: '10px 0' }}>빨갛게 표시된 글자는 읽기가 자신 없는 곳이에요. 읽기가 틀린 글자만 고치세요. 평가는 원래 답안 그대로 해요.</div>

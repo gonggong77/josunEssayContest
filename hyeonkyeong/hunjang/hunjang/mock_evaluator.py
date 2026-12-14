@@ -7,6 +7,7 @@ import re
 
 from . import korean_tools
 from .rubric import ITEMS
+from .wongoji import wongoji_count
 
 CONJ = ("그러나", "하지만", "따라서", "그러므로", "또한", "그리고", "왜냐하면", "예를 들어", "예컨대", "반면", "결국", "즉", "게다가", "물론")
 CLAIM_WORDS = ("생각한다", "해야 한다", "필요하다", "주장", "입장", "바람직")
@@ -34,7 +35,7 @@ def evaluate(topic_text, text, topic_id="T-mock"):
     n = max(1, len(sents))
     m = re.search(r"(\d{3,4})\s*자", topic_text or "")
     target = int(m.group(1)) if m else 800
-    chars = len(text)
+    chars = wongoji_count(text)
     sc = korean_tools.spellcheck(text, "mock")
     err_sent = sc.get("error_sentences", 0)
     ratio_err = err_sent / n

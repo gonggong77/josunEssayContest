@@ -24,6 +24,7 @@ from fractions import Fraction as F
 
 from . import config, korean_tools
 from .rubric import ITEMS
+from .wongoji import wongoji_count
 
 PIPELINE_DIR = config.REPO / "eval_llm" / "pipeline"
 DIRECT545 = config.REPO / "eval_llm" / "direct545" / "서빙" / "평가기.py"
@@ -104,7 +105,7 @@ def grammar_score(err, total):
 def volume_item(text, topic_text):
     m = re.search(r"(\d{3,4})\s*자", topic_text or "")
     target = int(m.group(1)) if m else 800
-    chars = len(text)
+    chars = wongoji_count(text)
     diff = (chars - target) / target
     sc = 3 if abs(diff) <= 0.1 else 2 if abs(diff) <= 0.2 else 1 if abs(diff) <= 0.3 else 0
     return {"이름": "분량의 적절성", "영역": "구성", "score": sc, "measured": True, "구간상태": "임시", "근거": [],
@@ -169,7 +170,7 @@ def assemble(topic_text, text, topic_id, result, grammar, model):
     return {
         "schema_version": "0.1",
         "논제": {"id": topic_id, "text": topic_text},
-        "답안": {"text": text, "글자수": len(text), "문장": [{"i": i, "text": s} for i, s in enumerate(sents, 1)]},
+        "답안": {"text": text, "글자수": wongoji_count(text), "문장": [{"i": i, "text": s} for i, s in enumerate(sents, 1)]},
         "측정조건": {"모델": model, "프롬프트": result.get("프롬프트버전"), "평가기": "llm", "맞춤법": grammar.get("맞춤법"),
                  "문장분리": "tools/split_sentences.py", "LLM호출": result.get("호출"), "LLM초": result.get("초")},
         "항목": items,

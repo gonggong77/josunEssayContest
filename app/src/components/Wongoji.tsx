@@ -2,15 +2,18 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 const COLS = 20;
-interface Cell { ch: string; idx: number } // idx: 원문 위치(-1 = 빈 칸)
+// idx: 원문 위치(-1 = 빈 칸). nl: 앞 문단이 줄을 꽉 채워 줄바꿈 칸을 따로 두지 않았을 때, 이 들여쓰기 칸에 그 줄바꿈 문자 위치를 적는다
+interface Cell { ch: string; idx: number; nl?: number }
 
 export function layout(text: string, minRows = 12) {
   const cells: Cell[] = [];
   let i = 0;
+  let nl: number | undefined;
   const paras = text.split('\n');
   paras.forEach((p, pi) => {
     // 문단 첫 칸 들여쓰기
-    cells.push({ ch: '', idx: -1 });
+    cells.push(nl === undefined ? { ch: '', idx: -1 } : { ch: '', idx: -1, nl });
+    nl = undefined;
     for (const ch of p) {
       const col = cells.length % COLS;
       if (ch === ' ' && col === 0) { i++; continue; } // 줄 첫 칸에는 띄어쓰기를 두지 않는다
@@ -18,14 +21,24 @@ export function layout(text: string, minRows = 12) {
       i++;
     }
     if (pi < paras.length - 1) {
-      // 줄바꿈: 줄 끝까지 비우고, 줄바꿈 문자 자리를 기억한다
-      cells.push({ ch: '', idx: i });
+      // 줄바꿈: 줄 끝까지 비우고, 줄바꿈 문자 자리를 기억한다.
+      // 문단이 줄 끝 칸까지 꽉 찼으면 빈 줄을 만들지 않고 바로 다음 줄에서 새 문단을 시작한다(자리는 다음 들여쓰기 칸 nl에)
+      if (cells.length % COLS) cells.push({ ch: '', idx: i });
+      else nl = i;
       i++;
       while (cells.length % COLS) cells.push({ ch: '', idx: -1 });
     }
   });
   while (cells.length < minRows * COLS || cells.length % COLS) cells.push({ ch: '', idx: -1 });
   return cells;
+}
+
+/** 원고지 글자 수: layout() 규칙(문단 첫 칸 들여쓰기, 띄어쓰기 한 칸, 문단 끝 남은 칸 비움, 줄 첫 칸 띄어쓰기 생략)으로
+ *  칸에 놓았을 때 마지막 글자가 놓인 칸 번호. 서버 hunjang/wongoji.py·eval_llm/direct545/평가JSON.py와 같은 규칙. */
+export function wongojiCount(text: string) {
+  const cells = layout(text.replace(/\r\n?/g, '\n'), 0);
+  for (let k = cells.length - 1; k >= 0; k--) if (cells[k].ch.trim()) return k + 1;
+  return 0;
 }
 
 export default function Wongoji({ value, onChange, readOnly, uncertain = [], minRows = 12, target, note }: {
@@ -41,14 +54,18 @@ export default function Wongoji({ value, onChange, readOnly, uncertain = [], min
     return v;
   }, [value, minRows, readOnly]);
   const unc = useMemo(() => new Set(uncertain), [uncertain]);
-  const count = value.replace(/\s/g, '').length;
+  const count = wongojiCount(value);
 
   // 커서 칸: 원문 caret 위치에 해당하는 칸(없으면 마지막 글자 다음 칸)
   const caretCell = useMemo(() => {
     let best = -1;
-    for (let k = 0; k < cells.length; k++) if (cells[k].idx >= 0 && cells[k].idx < caret) best = k;
+    for (let k = 0; k < cells.length; k++) {
+      const c = cells[k];
+      if ((c.idx >= 0 && c.idx < caret) || (c.nl !== undefined && c.nl < caret)) best = k;
+    }
     let k = best + 1;
     if (best === -1) k = cells.findIndex(c => c.idx === -1) === 0 ? 1 : 0;
+    else if (cells[best].nl !== undefined) k = best + 1; // 줄을 꽉 채운 문단 뒤: 새 문단 들여쓰기 칸 다음 칸
     else if (value[cells[best].idx] === '\n') k = Math.ceil(k / COLS) * COLS + 1; // 줄바꿈 뒤: 다음 줄 둘째 칸(첫 칸은 들여쓰기)
     return k;
   }, [cells, caret, value]);

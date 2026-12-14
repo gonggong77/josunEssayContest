@@ -27,11 +27,31 @@ assert {n for n, _ in HUNJANG_ITEMS} == set(CODE_OF) | {"분량의 적절성"}
 assert all(dict(HUNJANG_ITEMS)[NAME[c]] == AREA_KO[g] for c, _, g, _ in ITEMS)
 
 
+def wongoji_count(text, cols=20):
+    """원고지 글자 수: 20칸 원고지에 놓았을 때 마지막 글자가 놓인 칸 번호(문단 첫 칸 들여쓰기, 띄어쓰기 한 칸,
+    줄 첫 칸 띄어쓰기 생략, 문단 끝 남은 칸 비움). 훈장님 hunjang/wongoji.py·앱 Wongoji.tsx wongojiCount와 같은 규칙."""
+    n = last = 0
+    paras = (text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    for pi, p in enumerate(paras):
+        n += 1
+        for ch in p:
+            if ch == " " and n % cols == 0:
+                continue
+            n += 1
+            if ch.strip():
+                last = n
+        if pi < len(paras) - 1:
+            if n % cols:  # 줄을 꽉 채운 문단이면 줄바꿈 칸·빈 줄 없이 바로 다음 줄에서 시작한다
+                n += 1  # 줄바꿈 자리
+                n += -n % cols
+    return last
+
+
 def volume_item(text, topic_text):
     """분량의 적절성: 훈장님 hunjang/llm_evaluator.volume_item과 같은 규칙(제시 분량 ±10/20/30%, 없으면 800자)."""
     m = re.search(r"(\d{3,4})\s*자", topic_text or "")
     target = int(m.group(1)) if m else 800
-    chars = len(text)
+    chars = wongoji_count(text)
     diff = (chars - target) / target
     sc = 3 if abs(diff) <= 0.1 else 2 if abs(diff) <= 0.2 else 1 if abs(diff) <= 0.3 else 0
     return {"이름": "분량의 적절성", "영역": "구성", "유형": "코드", "score": sc, "measured": True, "구간상태": "임시",
@@ -94,7 +114,7 @@ def make_eval_json(topic_text, text, sentences, scores, explanation=None, topic_
     return {
         "schema_version": SCHEMA_VERSION,
         "논제": {"id": topic_id, "text": topic_text},
-        "답안": {"text": text, "글자수": len(text), "문장": [{"i": int(i), "text": t} for i, t in sentences]},
+        "답안": {"text": text, "글자수": wongoji_count(text), "문장": [{"i": int(i), "text": t} for i, t in sentences]},
         "측정조건": {"평가기": "direct545", "문장분리": "tools/split_sentences.py", **(측정조건 or {})},
         "항목": items,
         "영역": {a: {"평균": round(sum(v) / len(v), 2)} for a, v in areas.items()},

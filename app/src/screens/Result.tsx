@@ -81,6 +81,28 @@ function GradeGuide({ mine, onClose }: { mine: string; onClose: () => void }) {
   );
 }
 
+// 근거 인용 칩: 평소엔 18자에서 줄이고, 마우스를 올리면(터치는 탭하면) 원문을 다 보여준다.
+const QUOTE_MAX = 18;
+function QuoteChip({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > QUOTE_MAX;
+  const shown = open || !long ? text : text.slice(0, QUOTE_MAX) + '…';
+  return (
+    <span
+      className="tag"
+      style={{ fontWeight: 500, cursor: long ? 'pointer' : undefined, whiteSpace: 'normal', maxWidth: '100%' }}
+      title={long ? text : undefined}
+      role={long ? 'button' : undefined}
+      tabIndex={long ? 0 : undefined}
+      aria-expanded={long ? open : undefined}
+      onPointerEnter={e => { if (long && e.pointerType === 'mouse') setOpen(true); }}
+      onPointerLeave={e => { if (long && e.pointerType === 'mouse') setOpen(false); }}
+      onPointerUp={e => { if (long && e.pointerType !== 'mouse') setOpen(o => !o); }}
+      onKeyDown={e => { if (long && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setOpen(o => !o); } }}
+    >“{shown}”</span>
+  );
+}
+
 export function Detail() {
   const { id } = useParams();
   const nav = useNavigate();
@@ -106,7 +128,7 @@ export function Detail() {
               <div className="small muted" style={{ marginTop: 4 }}>{RUBRIC[it.이름]?.[it.score] ?? ''}</div>
               {quotes.length > 0 && (
                 <>
-                  <div className="chips" style={{ margin: '8px 0 6px' }}>{quotes.slice(0, 4).map((g, k) => <span key={k} className="tag" style={{ fontWeight: 500 }}>“{g.인용.length > 18 ? g.인용.slice(0, 18) + '…' : g.인용}”</span>)}</div>
+                  <div className="chips" style={{ margin: '8px 0 6px' }}>{quotes.slice(0, 4).map((g, k) => <QuoteChip key={k} text={g.인용} />)}</div>
                   <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12.5 }}>
                     {it.근거.map((g, k) => <li key={k} style={{ marginBottom: 3 }}>{g.문장 > 0 && <span className="muted">{g.문장}번 문장 · </span>}<b>{g.판정}</b> — {g.이유}</li>)}
                   </ul>

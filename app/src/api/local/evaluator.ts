@@ -4,6 +4,7 @@ import example from '../../data/evalExample.json';
 import type { Area, EvalJson, EvalItem, Score } from '../types';
 import { scoreLabel } from '../types';
 import { getConfig } from '../config';
+import { wongojiCount } from '../../components/Wongoji';
 
 export function splitSentences(text: string) {
   return text.split(/(?<=[.!?。])\s+/).map(s => s.trim()).filter(Boolean);
@@ -22,7 +23,7 @@ function lengthScore(n: number, target: number) {
 export function mockEvaluate(topic: { id: string; text: string }, text: string, opts: { improveFrom?: EvalJson } = {}): EvalJson {
   const ev = JSON.parse(JSON.stringify(example)) as EvalJson;
   const sentences = splitSentences(text);
-  const chars = text.replace(/\s/g, '').length;
+  const chars = wongojiCount(text);
   ev.논제 = topic;
   ev.답안 = { text, 글자수: chars, 문장: sentences.map((t, i) => ({ i: i + 1, text: t })) };
   const scenario = getConfig().mockScenario;
