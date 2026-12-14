@@ -15,7 +15,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 
 from . import config, evaljson, rubric
-from .fill import fill, fill_volume
+from .fill import fill, fill_quotes, fill_volume
 from .tools import memo_lines, next_hint, run_tool, tool_specs
 
 KST = timezone(timedelta(hours=9))
@@ -181,6 +181,7 @@ def build_graph(rt, checkpointer=None):
         vol_fixed = []
         if speak_as == "hunjang":
             shown, vol_fixed = fill_volume(shown, turn_volume(state["messages"]))
+        shown, quote_fixed = fill_quotes(shown, evaljson.sentences(state.get("eval_json") or {}))
         msg = {"id": f"m_{n + 1:04d}", "role": "assistant", "speaker": speak_as, "content": shown,
                "tool_calls": out.get("tool_calls") or [], "ts": now(),
                "_snap": {"phase": state.get("phase"), "active_lesson": state.get("active_lesson"), "plan": state.get("plan"),
@@ -191,6 +192,8 @@ def build_graph(rt, checkpointer=None):
             msg["fill_dropped"] = dropped
         if vol_fixed:
             msg["volume_fixed"] = vol_fixed   # 분량 숫자를 서버가 바로잡은 기록
+        if quote_fixed:
+            msg["quote_filled"] = quote_fixed   # 줄여 따온 학생 문장을 서버가 문장 전체로 채운 기록
         tr = {"kind": "llm", "persona": speak_as, "latency_ms": rt.llm.last_latency_ms,
               "tool_calls": [c["name"] for c in msg["tool_calls"]], "fill_dropped": len(dropped), "volume_fixed": len(vol_fixed),
               "resampled": out["resampled"], "flaw": out["flaw"]}

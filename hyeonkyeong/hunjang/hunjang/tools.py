@@ -368,9 +368,12 @@ def t_spellcheck(args, state, rt):
     if not text.strip() or (args.get("target") == "answer" and not rewritten(text, state)):
         return _err("검사할 글이 없다(학생이 아직 고쳐 쓰지 않았다)")
     r = korean_tools.spellcheck(text, rt.params["도구"].get("맞춤법", "auto"))
-    errs = [dict(e, 번호=i) for i, e in enumerate(r.get("errors", [])[:12], 1)]   # 표현 스승은 [오류N]으로 번호만 쓴다(fill.py)
+    every = [dict(e, 번호=i) for i, e in enumerate(r.get("errors", []), 1)]
+    errs = every[:12]   # 표현 스승은 [오류N]으로 번호만 쓴다(fill.py). 모델에는 12개까지만 보인다
     r = dict(r, errors=errs)
-    return r, {"spell_last": {"text": text, "errors": errs, "target": args.get("target"), "lesson": state.get("active_lesson")}}, False
+    # all_errors: 스승이 몇 개만 짚어도 학생에게는 오류를 모두 보여 준다(fill.py add_rest)
+    return r, {"spell_last": {"text": text, "errors": errs, "all_errors": every, "target": args.get("target"),
+                              "lesson": state.get("active_lesson")}}, False
 
 
 def t_dict_lookup(args, state, rt):

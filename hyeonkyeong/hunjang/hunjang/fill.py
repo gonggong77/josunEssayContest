@@ -57,7 +57,26 @@ def fill(text, spell):
             out.append(new)
         else:
             dropped.append(line)
-    return "\n".join(out).strip(), dropped
+    return "\n".join(add_rest(out, text, spell)).strip(), dropped
+
+
+ITEM_RE = re.compile(r"^\s*-\s*\[\s*오류\s*(\d+)\s*번?\s*\]")
+
+
+def add_rest(out, raw, spell):
+    """글 전체 검사 뒤 스승이 오류를 몇 개만 짚었으면(예: 3개) 나머지도 같은 꼴의 줄로 이어 붙인다.
+    글 전체 검사(target=essay)에만 붙이고, '이 한 곳만 보시오'처럼 일부러 하나만 짚는 말에는 붙이지 않는다."""
+    every = (spell or {}).get("all_errors") or (spell or {}).get("errors") or []
+    raw_lines = raw.split("\n")
+    said = {int(m.group(1)) for ln in raw_lines for m in [ITEM_RE.match(ln)] if m}
+    if not said or (spell or {}).get("target") != "essay" or "한 곳" in raw or "하나만" in raw:
+        return out
+    rest = [f"- 「{e['origin']}」→「{e['revised']}」: {e.get('이유', '')}".rstrip(": ") for e in every if e.get("번호") not in said]
+    if not rest:
+        return out
+    # 마지막 오류 줄 바로 뒤에 넣는다
+    last = max((i for i, ln in enumerate(out) if PAIR_RE.search(ln) and ln.lstrip().startswith("-")), default=len(out) - 1)
+    return out[:last + 1] + rest + out[last + 1:]
 
 
 # ---------- 훈장님 분량 훈수의 숫자 (2026-12-12) ----------
@@ -92,3 +111,32 @@ def fill_volume(text, vol):
         changed.append((m.group(0), new + m.group(2)))
     out.append(text[last:])
     return "".join(out), changed
+
+
+# ---------- 줄여 따온 학생 문장 (2026-12-14) ----------
+# 훈장님·스승이 학생 문장을 따오다 '동물원은 … 멸종 위기의…'처럼 끝을 줄이면 학생은 어느 문장인지 끝까지 못 본다.
+# 따옴표 안 글이 '…'(또는 '...')로 끝나고 그 앞부분으로 시작하는(없으면 그 앞부분이 든) 학생 문장이 하나뿐이면 문장 전체로 바꾼다.
+CLIP_RE = re.compile(r"(['‘\"“「])([^'’\"”」\n]{2,}?)\s*(?:…|\.{2,})\s*(['’\"”」])")
+
+
+def _norm(s):
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def fill_quotes(text, sents):
+    """반환 (학생에게 보일 말, 바꾼 것 [(원래, 바꾼)]). sents: [(번호, 문장)]"""
+    if not text or not sents or not CLIP_RE.search(text):
+        return text, []
+    pool = [_norm(t) for _, t in sents if isinstance(t, str) and t.strip()]
+    changed = []
+
+    def put(m):
+        head = _norm(m.group(2))
+        hits = [s for s in pool if s.startswith(head)] or [s for s in pool if head in s]
+        if len(hits) != 1:
+            return m.group(0)
+        full = hits[0].rstrip(".!?。 ")
+        changed.append((m.group(0), full))
+        return f"{m.group(1)}{full}{m.group(3)}"
+
+    return CLIP_RE.sub(put, text), changed
