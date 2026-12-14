@@ -179,7 +179,7 @@ def mock_raw_key(sentences):
 
 
 # ---------------- 진입점 ----------------
-UNDECIDABLE_MIN = 5   # 이 문장 수 이상이면 판정 불가를 한 번 되묻는다(프롬프트 v3의 '다섯 문장보다 적거나'와 같은 값)
+UNDECIDABLE_MIN = 3   # 이 문장 수 이상이면 판정 불가를 한 번 되묻는다(프롬프트 v4의 '두 문장 이하'와 같은 기준. v3의 5는 골든 G12 4문장 글을 막았다)
 
 
 def make_answer_key(topic, sentences, params, maker=None):

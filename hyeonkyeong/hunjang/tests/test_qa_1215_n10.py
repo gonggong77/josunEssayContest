@@ -50,9 +50,16 @@ def test_overlapping_spell_errors_merged():
 # ---------- 골든 B G14: v2가 일화형 글을 판정 불가로 냄(Claude 실제 호출로 재현) ----------
 def test_g14_serving_uses_v3_and_v3_allows_anecdote(monkeypatch):
     monkeypatch.setenv("HUNJANG_OVERRIDES", str(config.ROOT / "serving_4090.yaml"))
-    assert diagram_key.settings(config.load_params())["프롬프트"] == "v3"
-    v3 = config.load_prompt("diagram_key", "v3")
-    assert "경험담·일화가 중심인 글도 판정한다" in v3 and "'경험만 서술했다'는 undecidable 의 이유가 아니다" in v3
+    assert diagram_key.settings(config.load_params())["프롬프트"] == "v4"   # G12(4문장) 뒤 v4
+    for v in ("v3", "v4"):
+        txt = config.load_prompt("diagram_key", v)
+        assert "경험담·일화가 중심인 글도 판정한다" in txt and "'경험만 서술했다'는 undecidable 의 이유가 아니다" in txt
+
+
+def test_g12_v4_short_essay_not_undecidable_by_count():
+    v4 = config.load_prompt("diagram_key", "v4")
+    assert "다섯 문장" not in v4 and "두 문장 이하" in v4 and "문장 수가 적다는 것만으로는 undecidable 의 이유가 아니다" in v4
+    assert diagram_key.UNDECIDABLE_MIN == 3
 
 
 class _Maker:
@@ -86,9 +93,14 @@ def test_undecidable_with_enough_sentences_is_asked_once_more():
     key, meta = diagram_key.make_answer_key("논제", sents, P, maker=mk)
     assert key["type"] == "summary" and len(mk.asked) == 2 and meta["notes"][0]["undecidable_retry"]
     assert "undecidable 로 두지 말고" in mk.asked[1][-1]["content"]
-    # 짧은 글(4문장)은 되묻지 않고 판정 불가 그대로
+    # 골든 G12: 4문장 글도 되묻는다
+    second4 = json.loads(json.dumps(second).replace("[8]", "[2]").replace("[9]", "[3]").replace("[10]", "[4]"))
+    mk4 = _Maker(second4)
+    key4, _ = diagram_key.make_answer_key("논제", sents[:4], P, maker=mk4)
+    assert key4["type"] == "summary" and len(mk4.asked) == 2
+    # 두 문장 글은 되묻지 않고 판정 불가 그대로
     mk2 = _Maker(second)
-    key2, _ = diagram_key.make_answer_key("논제", sents[:4], P, maker=mk2)
+    key2, _ = diagram_key.make_answer_key("논제", sents[:2], P, maker=mk2)
     assert key2["type"] == dt.UNDECIDABLE and len(mk2.asked) == 1
 
 

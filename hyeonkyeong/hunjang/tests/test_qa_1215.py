@@ -210,8 +210,8 @@ def test_n9_serving_uses_diagram_prompt_v2(monkeypatch):
     from hunjang import config, diagram_key
     monkeypatch.setenv("HUNJANG_OVERRIDES", str(config.ROOT / "serving_4090.yaml"))
     p = config.load_params()
-    assert diagram_key.settings(p)["프롬프트"] == "v3"   # 12/15 골든 B G14 뒤 v3(v2 문구는 v3에 그대로 들어 있음)
-    for v in ("v2", "v3"):
+    assert diagram_key.settings(p)["프롬프트"] == "v4"   # 12/15 골든 B G14 뒤 v3, G12 뒤 v4(v2 문구는 그대로 들어 있음)
+    for v in ("v2", "v3", "v4"):
         txt = config.load_prompt("diagram_key", v)
         assert "논제와 무관한 답안이어도 답안 자체의 짜임으로 판정한다" in txt and "주제와 무관하거나" not in txt and "{TEMPLATES}" in txt
     monkeypatch.delenv("HUNJANG_OVERRIDES")
