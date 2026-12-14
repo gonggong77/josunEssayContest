@@ -7,13 +7,14 @@ import pytest
 
 import memo_service as ms
 
-# 표준국어대사전 Open API(search.do, req_type=json) 응답 꼴
-STDICT_EUMSEO = {"channel": {"total": 1, "num": 10, "start": 1, "item": [
-    {"target_code": "1", "word": "음서", "sup_no": "5", "pos": "명사",
-     "sense": {"definition": "고려ㆍ조선 시대에, 공신이나 전ㆍ현직 고관의 자제를 과거에 의하지 아니하고 관리로 채용하던 일.",
-               "link": "https://stdict.korean.go.kr/search/searchView.do?word_no=1", "type": "일반어"}},
-    {"target_code": "2", "word": "음서", "sup_no": "2", "pos": "명사",
-     "sense": [{"definition": "음악에 관한 책.", "link": "", "type": "일반어"}]},
+# 표준국어대사전 Open API(search.do, req_type=json) 실제 응답 꼴(12-14 '음서' 조회, 키 없음·일부 필드 뺌)
+STDICT_EUMSEO = {"channel": {"total": 3, "num": 10, "start": 1, "item": [
+    {"sup_no": "1", "target_code": "471261", "pos": "명사", "origin": "淫書", "word": "음서",
+     "sense": {"link": "https://kdict.korean.go.kr/standard/search/searchView.do?wordNo=471261", "definition": "음란하고 방탕한 내용을 적은 책.", "type": "일반어"}},
+    {"sup_no": "2", "target_code": "266238", "pos": "명사", "origin": "飮暑", "word": "음서",
+     "sense": {"link": "https://kdict.korean.go.kr/standard/search/searchView.do?wordNo=266238", "definition": "더위를 먹음.", "type": "일반어"}},
+    {"sup_no": "3", "target_code": "471262", "pos": "명사", "origin": "蔭敍", "word": "음서",
+     "sense": {"link": "https://kdict.korean.go.kr/standard/search/searchView.do?wordNo=471262", "definition": "고려·조선 시대에, 공신이나 전현직 고관의 자제를 과거에 의하지 않고 관리로 채용하던 일.", "type": "일반어"}},
 ]}}
 
 
@@ -22,7 +23,7 @@ def _chat(msgs, max_new_tokens, temperature, top_p):
     if sys_ == ms.CLASSIFY_SYS:
         return json.dumps({"type": "배경지식", "terms": ["음서"], "alt": []}, ensure_ascii=False)
     if sys_.startswith(ms.ANSWER_SYS[:30]):
-        return "음서는 고려와 조선 시대에 공신이나 고관의 자제를 과거에 의하지 아니하고 관리로 채용하던 일이에요."
+        return "음서는 고려와 조선 시대에 공신이나 고관의 자제를 과거에 의하지 않고 관리로 채용하던 일이에요."
     return "예"  # 근거 확인
 
 
@@ -61,8 +62,11 @@ def test_word_question_uses_standard_dictionary(svc, monkeypatch):
 def test_stdict_entry_parsing():
     e = ms.StdDict.parse("음서", STDICT_EUMSEO)
     assert e["source"] == "표준국어대사전" and e["title"] == "음서"
-    assert e["text"].splitlines()[0].startswith("음서: 고려ㆍ조선 시대에")
-    assert "음악에 관한 책" in e["text"]          # 동형이의어도 같이(뜻은 근거 확인과 답 모델이 고름)
+    assert e["text"].splitlines() == ["음서(淫書): 음란하고 방탕한 내용을 적은 책.", "음서(飮暑): 더위를 먹음.",
+                                      "음서(蔭敍): 고려·조선 시대에, 공신이나 전현직 고관의 자제를 과거에 의하지 않고 관리로 채용하던 일."]
+    # 동형이의어도 같이(뜻은 근거 확인과 답 모델이 고름). 예전 문서 꼴(sense가 목록)도 읽는다
+    listed = {"channel": {"item": [{"word": "음서", "sense": [{"definition": "음악에 관한 책."}]}]}}
+    assert ms.StdDict.parse("음서", listed)["text"] == "음서: 음악에 관한 책."
     # 다른 낱말(띄어쓰기·^·- 표기는 같게 봄)만 나오면 근거로 쓰지 않는다
     other = {"channel": {"item": [{"word": "음서-가", "sense": {"definition": "다른 말."}}]}}
     assert ms.StdDict.parse("음서", other) is None

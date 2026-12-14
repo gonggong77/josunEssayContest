@@ -360,9 +360,10 @@ class StdDict:
             senses = it.get("sense") or []
             for s in (senses if isinstance(senses, list) else [senses]):
                 d = re.sub(r"<[^>]+>", "", (s or {}).get("definition") or "").strip()
-                if d:
-                    defs.append(f"{word}: {d}")
-        return {"source": StdDict.SOURCE, "title": word, "text": "\n".join(defs[:5])} if defs else None
+                if d:  # 한자를 붙여 동음이의어(음서 淫書·飮暑·蔭敍)를 근거 확인·답 모델이 고르기 쉽게
+                    defs.append(f"{word}({it['origin']}): {d}" if it.get("origin") else f"{word}: {d}")
+        # '책문'은 뜻이 5개이고 과거 과목 뜻이 5번째라(12-14 실제 응답) 8개까지 쓴다
+        return {"source": StdDict.SOURCE, "title": word, "text": "\n".join(defs[:8])} if defs else None
 
     def lookup(self, word):
         key = self.key()
