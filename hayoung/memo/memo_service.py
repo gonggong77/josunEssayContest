@@ -229,6 +229,45 @@ def made_up(text, question, evidence):
     return bool(new) and not any(w in ev for w in new)
 
 
+# 글에 그대로 안 나와도 답이 될 수 있는 말(묻는 틀·때를 나타내는 말), 조사처럼 끝나는 부사·동사의 앞부분
+ASK_ONLY = set("업적 역할 특징 장점 단점 영향 의미 내용 방법 과정 결과 차이 차이점 공통점 원인 배경 목적 이름 나이 종류 순서 사건 인물 문제 "
+               "처음 마지막 나중 옛날 예전 시절 요즘 오늘날 지금 현재 실제 동안 사이 이후 이전 우리 우리나라 대부분 모두 그대 제대 스스 "
+               "만드 다스리 일어나 태어나 싸우 가르치 배우 나타나 지키 세우 이끄 살아가 시키 생기 바꾸".split())
+
+
+ERA_WORD = re.compile(r"고조선|조선|고려|신라|백제|고구려|발해|가야|대한제국|일제")  # "조선 시대 …"처럼 조사 없이 써도 물은 낱말로 본다
+
+
+def asked_words(question):
+    """사실 질문에서 학생이 물은 낱말: 조사가 붙은 2글자 이상 + 시대 이름(형태소 분석기 없이 어림)."""
+    out = []
+    for tok in re.findall(r"[가-힣A-Za-z0-9]+", question):
+        w = JOSA_END.sub("", tok)
+        if not ERA_WORD.fullmatch(tok):
+            if w == tok or len(w) < 2 or w in KEY_STOP or w in ASK_ONLY or re.match(r"뭐|뭔|무엇|누구|무슨|뜻", tok):
+                continue
+            if tok.endswith("는") and re.search(r"(하|되|받)$", w):  # "사용하는", "임명되는"
+                continue
+        out.append(w)
+    return out
+
+
+def _has_word(w, text):
+    """낱말이 글에 있는지. '백운동서원' 속의 '운동'처럼 다른 낱말 가운데에 든 것은 빼고, 띄어쓰기만 다른 것은 같게 본다."""
+    p = r"\s?".join(map(re.escape, w))
+    return bool(re.search(rf"(?<![가-힣]){p}|{p}((은|는|이|가|을|를|의|에|로|와|과|도)?(?![가-힣]))", text))
+
+
+def missing_word(question, docs):
+    """물은 낱말이 모두 들어 있는 근거 문서가 하나라도 있으면 None, 없으면 가장 가까운 문서에 빠진 낱말.
+    ("조선 시대 선비들은 무슨 운동을 했어?"에 모델이 '사림파' 문서를 찾고, 선비도 운동도 없는 글로 "서원을 세우는 운동을 했다"고 답함.
+     '조선' 문서와 '간판' 문서를 섞어 조선 시대 상인의 간판을 지어내기도 함. 12-14 답 93개로 재 보니 걸린 5개가 모두 지어낸 답)"""
+    words = asked_words(question)
+    lacks = [[w for w in words if not _has_word(w, d)] for d in docs]
+    best = min(lacks, key=len, default=[])
+    return best[0] if best else None
+
+
 def _topic(word):
     """낱말 + 은/는(받침에 따라)."""
     c = word[-1]
@@ -662,6 +701,11 @@ class MemoService:
         if miss:  # 찾은 글에 점수 이야기가 없으면 A.X가 "감점되지 않았다"처럼 지어낸다(12-14 확인) → 바로 Claude로
             meta["steps"].append(f"A.X 건너뜀: 찾은 글에 '{miss[0]}' 이야기가 없음")
             return self._ask_claude(q, problem, ev, student, meta, t0)
+        lack = None if word else missing_word(q, [f"{e['title']}\n{e['text']}" for e in ev])
+        if lack:  # 물은 것이 없는 글이면 A.X를 건너뛰고, Claude도 그 글에 끌려가므로(12-14 확인) 글은 넘기지 않는다
+            meta["steps"].append(f"A.X 건너뜀: 물은 '{lack}' 이야기가 없는 글")
+            self.maybe = None
+            return self._ask_claude(q, problem, [], student, meta, t0)
         raw = self._chat(ANSWER_SYS, f"[지금 논제]\n{problem}\n\n[찾은 내용]\n{evtxt}\n\n[학생 질문] {q}", 220)
         meta["answer_raw"] = raw
         if "NOT_FOUND" in raw or not raw:

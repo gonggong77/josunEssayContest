@@ -21,12 +21,12 @@
 
 ## 실행 (서버 166)
 
-처음 한 번: 공용 환경(llm-torch)은 그대로 두고, 그 위에 fastapi만 더한 가상환경을 만듭니다.
+처음 한 번: 공용 환경(llm-torch)은 그대로 두고, 그 위에 fastapi와 anthropic만 더한 가상환경을 만듭니다.
 
 ```bash
 cd ~/josun/server                       # 저장소의 hayoung/server
 ~/miniconda3/envs/llm-torch/bin/python -m venv --system-site-packages .venv
-.venv/bin/pip install fastapi           # uvicorn·torch·transformers 등은 llm-torch 것을 씀
+.venv/bin/pip install fastapi "anthropic>=2.18"   # anthropic은 메모봇 Claude 단계용. uvicorn·torch·transformers 등은 llm-torch 것을 씀
 
 # OCR(KoHandOCR)용 가상환경: 서버 166의 시스템 파이썬에 ensurepip가 없어 get-pip.py로 pip을 넣음
 python3 -m venv --without-pip .venv_ocr
