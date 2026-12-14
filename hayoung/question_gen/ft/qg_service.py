@@ -8,7 +8,7 @@
  5) 관련 기사로 2개를 못 채우면 "관련된 최신 뉴스가 적어서, 일반 논제로 추천했어요." + 일반 논제 2개
 
 논제 검수(판정 기준): 답이 뻔하거나, 말이 안 되거나, 사실과 틀린 논제만 거른다. 끝맺음 꼴은 따지지 않는다.
- - 코드: topic_filters.check(v3, 형식·확인된 사실 오류·이전 결정) + 두 논제 중복
+ - 코드: topic_filters.check(v3, 형식·확인된 사실 오류·이전 결정) + awkward_issue(비유 겹침, 12-14) + 두 논제 중복
  - 모델: 어댑터를 끈 A.X에 세 기준만 물어 "뻔함/비문/사실오류"로 답한 논제를 뺀다
 
 모델 적재(mode)
@@ -146,7 +146,7 @@ class QGService:
     # ---------- 검수 ----------
     def verify(self, questions):
         """[(논제, 탈락 이유 또는 None)]"""
-        res = [(q, tf.check(q)) for q in questions]
+        res = [(q, tf.check(q) or tf.awkward_issue(q)) for q in questions]  # 꼬인 문장은 빼고 _fill이 다시 뽑는다(U9)
         todo = [q for q, r in res if not r]
         if todo:
             body = "\n".join(f"{i + 1}. {q}" for i, q in enumerate(todo))

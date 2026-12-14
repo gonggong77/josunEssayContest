@@ -68,6 +68,30 @@ def check(q, category=None):
     return None
 
 
+LIKE_END = re.compile(r"(처럼|같이|듯이)$")
+OBJ_END = re.compile(r"(을|를)$")
+
+
+def _adnominal(w):
+    """관형형 어미로 끝나는 꼴(끄는·하던·정한·버려진). 받침 ㄴ 전체로 보면 '일반 진료처럼'의 '일반'까지 걸려서 좁혔다."""
+    return len(w) >= 2 and w[-1] in "는던한된진"
+
+
+def awkward_issue(q):
+    """생성 논제의 문장 꼬임(서비스 검수에서 씀, 학습 데이터 검사 check()와 따로). 통과하면 None.
+    비유 겹침: '처럼·같이·듯이'가 붙은 말 앞에 목적어가 있는 관형절이 또 붙은 꼴
+    ("…전등을 끄는 캠페인처럼 전기 절약을 강제해도 되는가?" — 12-14 앱 QA U9).
+    "전자담배를 담배처럼", "일본 제품 불매운동처럼", "사람처럼 생긴"은 통과(학습용 논제 2,200개 중 걸리는 것 0개)."""
+    words = (q or "").split()
+    for i, w in enumerate(words):
+        m = LIKE_END.search(w)
+        if not m or len(w) == len(m.group(0)) or w.endswith("똑같이") or i < 2:
+            continue
+        if _adnominal(words[i - 1]) and OBJ_END.search(words[i - 2]):
+            return "비유 겹침(관형절+처럼)"
+    return None
+
+
 BAD_INSTR = re.compile(r"(분석|설명하|비교하|탐구|서술|조사)")
 DEFAULT_INSTR = "자신의 입장을 정하고 근거를 들어 논하시오."
 
