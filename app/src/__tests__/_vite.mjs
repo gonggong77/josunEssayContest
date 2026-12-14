@@ -1,4 +1,5 @@
-// 테스트 도우미: Vite로 .ts/.tsx 모듈을 불러온다(SSR 모드). `node --test src/__tests__/` 로 돌린다.
+// 테스트 도우미: Vite로 .ts/.tsx 모듈을 불러온다(SSR 모드).
+// 실행(app 폴더에서): node --test "src/__tests__/*.test.mjs"   (폴더만 주는 node --test src/__tests__/ 는 이 노드 버전에서 안 됨)
 import { createServer } from 'vite';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
