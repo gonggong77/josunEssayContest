@@ -595,7 +595,10 @@ class MemoService:
         wiki = "\n\n".join(f"({e['title']})\n{e['text']}" for e in ev if e["source"] == "위키백과")
         terms = meta["terms"]
         by_topic = not terms or any(_norm(t) in _norm(problem) for t in terms)
-        r = self.claude.ask(q, problem, wiki, student, by_topic)
+        try:
+            r = self.claude.ask(q, problem, wiki, student, by_topic)
+        except Exception as e:  # 예상 못 한 오류(오래된 SDK, 횟수 파일 쓰기 실패 등)도 "찾지 못했어요"로 끝내고 서버 오류를 내지 않는다
+            r = {"status": "error", "error": f"예상 못 한 오류 {type(e).__name__}"}  # 응답에도 실리므로 종류만 적는다
         meta["claude"] = {k: v for k, v in r.items() if k != "text"}
         meta["steps"].append(f"Claude({'위키 ' + ', '.join(e['title'] for e in ev) + ' 같이 넘김' if wiki else '넘긴 글 없음'}): {r['status']}"
                              + ("(저장한 답, 다시 부르지 않음)" if r.get("saved") else "") + (f"({r['error']})" if r.get("error") else ""))

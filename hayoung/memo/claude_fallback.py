@@ -129,6 +129,7 @@ class ClaudeFallback:
         key = read_env("CLAUDE_API_KEY")
         if not key:
             self.why = "CLAUDE_API_KEY 없음"
+            print(f"[메모봇] Claude 단계 없이 시작: {self.why}", flush=True)
             return
         try:
             import anthropic
@@ -136,6 +137,10 @@ class ClaudeFallback:
             self.client = anthropic.Anthropic(api_key=key, timeout=20.0, max_retries=1)
         except ImportError:
             self.why = "anthropic 패키지 없음(pip install anthropic)"
+        except Exception as e:  # 버전 충돌 등으로 패키지를 못 쓰는 경우에도 메모봇은 사전·위키백과로 계속 답한다
+            self.why = f"anthropic 패키지 오류({type(e).__name__})"
+        if self.why:
+            print(f"[메모봇] Claude 단계 없이 시작: {self.why}", flush=True)
 
     def connected(self):
         """키로 Claude API에 닿는지. 요금이 들지 않는 모델 정보 조회로 확인하고, 실패하면 1분 뒤에 다시 확인한다."""
