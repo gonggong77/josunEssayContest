@@ -17,7 +17,7 @@ from langgraph.graph import END, START, StateGraph
 import zlib
 
 from . import config, evaljson, rubric, tools as T
-from .fill import drop_inner_dupes, fill, fill_quotes, fill_target, fill_volume, fix_josa, is_stock, vary
+from .fill import CLOSING_FORMS, STOCK_FORMS, drop_inner_dupes, fill, fill_quotes, fill_target, fill_volume, fix_josa, is_stock, vary
 from .llm import _call_id
 from .tools import memo_lines, next_hint, run_tool, tool_specs
 
@@ -361,6 +361,28 @@ def odd_error_phrase(text):
     return ODD_ERR.sub(lambda m: f"'{m.group(1)}'{T._josa(m.group(1), '이', '가')} 그대로 남았구려.", text)
 
 
+VOL_REVEAL = re.compile(r"더 써야|줄여야|모자라|넘치|모자란|넘친")
+
+
+def volume_first(text, n, goal):
+    """12/15 N10: 분량 수업 첫마디. 실제 모델이 '800자에 맞추려면 약 2800자(8000-5200)를 더 써야 하네. … 이 항목은 이만하면 되었네.
+    그럼 … 몇 자쯤 더 써야 하겠나?'처럼 답을 먼저 말하고(숫자도 10배) 맺음말 뒤에 같은 것을 물었다.
+    글자 수·제시 분량만 든 사실 문장은 남기고, 질문은 서버 질문 하나로 맞춘다."""
+    if not isinstance(n, int) or not isinstance(goal, int):
+        return text
+    keep = []
+    for s_ in SENT_SPLIT.split((text or "").strip()):
+        s_ = s_.strip()
+        nums = {int(x.replace(",", "")) for x in re.findall(r"\d[\d,]*", s_)}
+        if (not s_ or "?" in s_ or s_ in STOCK_FORMS or is_stock(s_) or VOL_REVEAL.search(s_)
+                or not nums <= {n, goal}):
+            continue
+        keep.append(s_)
+    if not keep:
+        keep = [f"자네 글은 {n}자로, 제시한 {goal}자보다 너무 {'짧구먼' if n < goal else '길구먼'}."]
+    return " ".join(keep + [T.volume_question(n, goal)])
+
+
 def apply_rules(state, speak_as, text, calls):
     """모델 말·도구 호출을 서버 규칙으로 고친다. 반환 (말, 도구 호출, 기록 dict)."""
     note = {}
@@ -456,10 +478,19 @@ def apply_rules(state, speak_as, text, calls):
             lead = next((f.format(x=items) for f in MEMO_LEADS if f.format(x=items) in text), None)
             text = (text.replace(lead, said, 1) if lead else said + text).strip()
             note["no_rewrite_said"] = True
-    # Q6: 분량 훈수 첫마디에 질문이 없으면 붙인다(학생 답을 듣고 끝낸다)
-    if tname == "teach_content" and "error" not in tres and tres.get("items") == [T.VOLUME] and "?" not in text:
-        text = f"{text.rstrip()} {T.volume_question(tres.get('글자수'), tres.get('제시분량'))}".strip()
-        note["volume_question_added"] = True
+    # Q6·N10: 분량 수업 첫마디는 사실(글자 수·제시 분량)과 질문 하나만. 답(모자란 자 수)·맺음말·서버가 모르는 숫자는 뺀다
+    if tname == "teach_content" and "error" not in tres and tres.get("items") == [T.VOLUME]:
+        new = volume_first(text, tres.get("글자수"), tres.get("제시분량"))
+        if new != text:
+            note["volume_first"] = True
+            text = new
+    # N10 ③: 아직 끝내지 않는 차례(물음으로 끝남)에는 수업 맺음말을 넣지 않는다
+    if state.get("active_lesson") and "?" in text and not any(c["name"] == "complete_lesson" for c in calls):
+        parts = SENT_SPLIT.split(text.strip())
+        kept = [s_ for s_ in parts if s_.strip() not in CLOSING_FORMS and not re.search(r"이 공부는 여기까지 하세\.", s_)]
+        if len(kept) < len(parts) and kept:
+            text = " ".join(kept)
+            note["closing_dropped"] = True
     # Q3: 내용 수업 첫 질문에 짚을 학생 문장이 없으면 넣는다
     if tname == "teach_content" and "error" not in tres and tres.get("items") and tres["items"] != [T.VOLUME]:
         clause = T.target_clause(state, tres["items"][0])

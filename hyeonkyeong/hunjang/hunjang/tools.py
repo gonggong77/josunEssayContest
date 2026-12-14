@@ -397,7 +397,7 @@ def t_spellcheck(args, state, rt):
     if not text.strip() or (args.get("target") == "answer" and not rewritten(text, state)):
         return _err("검사할 글이 없다(학생이 아직 고쳐 쓰지 않았다)")
     r = korean_tools.spellcheck(text, rt.params["도구"].get("맞춤법", "auto"))
-    found = [x for x in (fix_api_error(e) for e in r.get("errors", [])) if x]   # C1: 바른 API가 자주 틀리는 꼴을 바로잡는다
+    found = merge_overlaps([x for x in (fix_api_error(e) for e in r.get("errors", [])) if x], text)   # C1: 바른 API가 자주 틀리는 꼴을 바로잡는다
     prev = state.get("spell_last") or {}
     essay_errs = (prev.get("all_errors") if prev.get("target") == "essay" else prev.get("essay_errors")) or []
     if args.get("target") == "answer":
@@ -419,6 +419,23 @@ def t_spellcheck(args, state, rt):
 # 부정의 '안'은 띄어 써야 한다('안 된다고').
 NEG_DOE = re.compile(r"^(?:않|안)\s*(되|돼|된|될|됩|됐|됬)")
 NEG_DOE_WHY = "부정하는 말 '안'('아니'의 준말)은 뒤의 '되다'와 띄어 씀. '않'은 '아니하-'의 준말이라 이 자리에 쓰지 않음."
+
+
+def merge_overlaps(errs, text):
+    """12/15 3차: 「모른척」→「모른 척」과 「척 하는」→「척하는」처럼 같은 자리를 두 번 짚는 오류를 하나로 합친다
+    (「모른척 하는」→「모른 척하는」). 겹친 부분이 앞 오류의 끝이자 뒤 오류의 시작이고, 합친 말이 글에 있을 때만."""
+    out = []
+    for e in errs:
+        p = out[-1] if out else None
+        if p and p.get("origin") and e.get("origin") and p.get("sentence") == e.get("sentence"):
+            o1, o2, r1, r2 = p["origin"], e["origin"], p.get("revised") or "", e.get("revised") or ""
+            ov = next((k for k in range(min(len(o1), len(o2)) - 1, 0, -1) if o1.endswith(o2[:k])), 0)
+            if ov and o1 + o2[ov:] in text and r1.endswith(o1[-ov:]) and r2.startswith(o2[:ov].replace(" ", "")[:1]):
+                out[-1] = dict(p, origin=o1 + o2[ov:], revised=r1[:-ov] + r2,
+                               이유=f"{p.get('이유', '').rstrip()} {e.get('이유', '')}".strip(), 합침=[o1, o2])
+                continue
+        out.append(e)
+    return out
 
 
 END_HAPSYO = re.compile(r"([가-힣])니다(?=[.!]?(?:[\s(]|$))")

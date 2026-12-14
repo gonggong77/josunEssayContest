@@ -108,7 +108,7 @@ def fill_volume(text, vol):
             want = goal if goal in todo and any(h in before for h in GOAL_HINT) else todo[0]
             todo.remove(want)
         else:   # 둘 다 이미 말했는데 또 틀린 숫자: 자릿수만 틀린 꼴(800 → 8000)이면 그 값으로(12/14 실제 모델)
-            want = next((x for x in (goal, n) if str(v).startswith(str(x)) and len(str(v)) == len(str(x)) + 1), None)
+            want = next((x for x in (goal, n, gap) if str(v).startswith(str(x)) and len(str(v)) == len(str(x)) + 1), None)   # 12/15 N10: 모자란 값도
             if want is None:
                 continue
         new = f"{want:,}" if "," in m.group(1) else str(want)
@@ -269,6 +269,7 @@ def is_stock(sentence):
 
 
 STOCK_FORMS = {f for _, forms in STOCK for f in forms} | {TOPIC_CLOSE}
+CLOSING_FORMS = set(next(forms for p, forms in STOCK if p.search("이 공부는 여기까지 하세.")))   # 수업 맺음말
 
 
 def _pairs(sentence):
