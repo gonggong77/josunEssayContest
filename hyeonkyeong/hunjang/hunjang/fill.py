@@ -98,13 +98,19 @@ def fill_volume(text, vol):
     said = {int(m.group(1).replace(",", "")) for m in nums}
     todo = [v for v in (n, goal) if v not in said]
     changed, out, last = [], [], 0
+    gap = abs(goal - n)
     for m in nums:
         v = int(m.group(1).replace(",", ""))
-        if v in (n, goal) or not todo:
+        if v in (n, goal, gap):
             continue
         before = text[max(0, m.start() - 12):m.start()]
-        want = goal if goal in todo and any(h in before for h in GOAL_HINT) else todo[0]
-        todo.remove(want)
+        if todo:
+            want = goal if goal in todo and any(h in before for h in GOAL_HINT) else todo[0]
+            todo.remove(want)
+        else:   # 둘 다 이미 말했는데 또 틀린 숫자: 자릿수만 틀린 꼴(800 → 8000)이면 그 값으로(12/14 실제 모델)
+            want = next((x for x in (goal, n) if str(v).startswith(str(x)) and len(str(v)) == len(str(x)) + 1), None)
+            if want is None:
+                continue
         new = f"{want:,}" if "," in m.group(1) else str(want)
         out.append(text[last:m.start()] + new + m.group(2))
         last = m.end()

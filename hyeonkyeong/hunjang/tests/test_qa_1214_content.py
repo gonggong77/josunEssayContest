@@ -133,7 +133,7 @@ def test_q7_cap_and_announce():
     assert len(rubric.diagnose(EV, NO_CAP)["lessons"]) == 8           # 0이면 상한 없음(예전처럼)
     rt, sid, r = open_session("sub_000039")
     ann = texts(r)[-1]
-    assert "다음 서당에서 이어 보세" in ann and "'구조의 일관성', '주제의 명료성', '설명의 구체성', '사고의 창의성'은" in ann
+    assert "다음 서당에서 이어 보세." in ann and ann.endswith("?") and "'구조의 일관성', '주제의 명료성', '설명의 구체성', '사고의 창의성'은" in ann
 
 
 def test_q8_no_lesson_no_learned():

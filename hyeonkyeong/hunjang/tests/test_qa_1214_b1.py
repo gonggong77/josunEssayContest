@@ -50,9 +50,26 @@ def test_lesson_ends_after_real_rewrite():
 def test_three_non_answers_may_end():
     """고쳐 쓰지 못하고 세 번 답했으면(힌트 다 줌) 바른 꼴을 보여 주고 끝낼 수 있다(끝없이 붙잡지 않는다)."""
     rt, sid, _ = _to_expression()
-    for a in ("글쿤요", "네", "아하"):
+    for a in ("글쿤요", "네"):
         rt.message(sid, a)
-    assert [d["lesson_id"] for d in rt._state(sid)["done_lessons"]] == ["L1"]
+    r = rt.message(sid, "아하")
+    st = rt._state(sid)
+    assert [d["lesson_id"] for d in st["done_lessons"]] == ["L1"] and st["done_lessons"][0]["rewrote"] is False
+    expr, hun = texts(r, "expression"), " ".join(texts(r, "hunjang"))
+    assert "고쳐 쓰지 못했" in expr[-1] and "찾을 수" in expr[-1]          # 고쳐 쓰지 못한 사실과 바른 꼴을 말한다
+    assert "끝까지 붙들었" not in hun and "잘 해냈" not in hun              # 사실과 다른 칭찬이 없다
+    assert "고쳐 쓰기까지 가지 못했구먼" in hun
+
+
+def test_three_non_answers_mock_teacher_gets_right_form():
+    """목업 표현 스승('바른 꼴은 위에 보여 준 그대로이니')처럼 바른 꼴을 말하지 않고 끝내면 서버가 붙인다."""
+    rt, sid, _ = open_session("sub_000034")
+    rt.message(sid, "네, 배우겠습니다")
+    for a in ("모르겠어요", "잘 모르겠어요"):
+        rt.message(sid, a)
+    r = rt.message(sid, "어려워요 모르겠어요")
+    expr, hun = texts(r, "expression"), " ".join(texts(r, "hunjang"))
+    assert rt._state(sid)["done_lessons"] and "→" in expr[-1] and "끝까지 붙들었" not in hun
 
 
 def test_tool_refuses_without_rewrite():

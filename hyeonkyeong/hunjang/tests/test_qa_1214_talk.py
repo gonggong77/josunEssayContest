@@ -2,7 +2,7 @@
 Q1 같은 맺음말이 한 세션에 7번('그렇게 글에 보태면 훨씬 단단해지겠네'), '몰라요' 답이 세션끼리 글자까지 같음.
 Q2 학생 '말'을 따오다 잘림("과학 기술은 계속 발전할 것이다를…"). Q5 따온 말 뒤 조사("'…있다'을").
 Q6 분량 수업이 질문 없이 끝나고 '잘 해냈구먼'(학생은 아무것도 안 함)."""
-from qa1214_util import call, open_session, texts
+from qa1214_util import call, last_user, open_session, texts
 
 from hunjang.fill import STOCK, TOPIC_CLOSE, fill_quotes, fix_josa, vary
 from hunjang.graph import chat_fresh, repeated_sentences
@@ -94,3 +94,18 @@ def test_q6_volume_asks_and_praises_only_after_answer():
     r = rt.message(sid, "551자쯤 더 써야 해요")
     st = rt._state(sid)
     assert [d["lesson_id"] for d in st["done_lessons"]] == ["L1"] and st["done_lessons"][0]["student_turns"] == 2
+
+
+def test_q6_server_takes_volume_answer_and_fixes_digits():
+    """실제 모델(12/14 재현)은 맞는 답에도 '막연하구먼' 하며 되묻고, '800자'를 '8000자'로 썼다. 분량 답은 서버가 받는다."""
+    from hunjang.fill import fill_volume
+    out, ch = fill_volume("자네 글은 249자인데 제시한 800자보다 너무 짧구먼. 그럼 8000자에 맞추려면 몇 자쯤 더 써야겠나?",
+                          {"글자수": 249, "제시분량": 800})
+    assert "그럼 800자에 맞추려면" in out and ch == [("8000자", "800자")]
+    vague = {"content": "'551자쯤 더 써야 해요'라, 방향은 옳네. 다만 아직 조금 막연하구먼.", "tool_calls": []}
+    rt, sid, _ = open_session("sub_000037", [(lambda h, p: p == "hunjang" and h[-1]["role"] == "user" and "551자" in last_user(h), vague)])
+    rt.message(sid, "네, 배우겠습니다")
+    r = rt.message(sid, "551자쯤 더 써야 해요")
+    assert "셈이 맞네" in texts(r)[0] and "막연" not in " ".join(texts(r))
+    assert ("script", "hunjang") not in rt.llm.calls                       # 모델에 맡기지 않았다
+    assert [d["lesson_id"] for d in rt._state(sid)["done_lessons"]] == ["L1"]

@@ -238,6 +238,21 @@ def clarify_reply(state, speak_as):
     return T.reask("되물음", msgs[-1]["content"], l["items"][0], state)
 
 
+def volume_reply(state, speak_as):
+    """Q6: 분량 수업에서 학생이 답하면 서버가 받는다(셈이 맞으면 짚어 주고 complete_lesson, 아니면 셈을 도와 다시 묻기).
+    모델은 분량 문답을 배운 적이 없어 맞는 답에도 '막연하구먼' 하며 내용 수업처럼 되묻는다(12/14 실제 모델). 해당 없으면 None."""
+    msgs = state.get("messages") or []
+    lid = state.get("active_lesson")
+    l = T._lesson(state, lid) if lid else None
+    if (speak_as != "hunjang" or not l or l["items"] != [T.VOLUME] or l["teacher"] != "hunjang" or not msgs
+            or msgs[-1]["role"] != "user" or msgs[-1]["content"].startswith("[")):
+        return None
+    b = evaljson.item_brief(state["eval_json"], T.VOLUME)
+    text, memo = T.volume_turn(b.get("글자수"), b.get("제시분량"), T.lesson_answers(state, lid))
+    calls = [{"id": _call_id(), "name": "complete_lesson", "arguments": {"lesson_id": lid, "summary": memo}}] if memo else []
+    return text, calls
+
+
 def apply_rules(state, speak_as, text, calls):
     """모델 말·도구 호출을 서버 규칙으로 고친다. 반환 (말, 도구 호출, 기록 dict)."""
     note = {}
@@ -257,7 +272,19 @@ def apply_rules(state, speak_as, text, calls):
             calls = [x for x in calls if x is not c]
             note["complete_refused"] = b["reason"]
             note["model_said"] = text
-            text = b["say"] if b["mode"] == "replace" or not text.strip() else f"{text.rstrip()} {b['say']}"
+            if b["mode"] == "replace" or not text.strip():
+                text = b["say"]
+            elif "?" not in text:   # 이미 물었으면 덧붙이지 않는다
+                text = f"{text.rstrip()} {b['say']}"
+    if speak_as == "expression" and active and any(c["name"] == "complete_lesson" for c in calls):
+        # B1: 고쳐 쓰지 못한 채 끝나면 바른 꼴을 꼭 보여 주고 끝낸다
+        sp = state.get("spell_last") or {}
+        errs = sp.get("essay_errors") or sp.get("all_errors") or []
+        if errs and not T.lesson_facts(state, active).get("rewrote", True) and "→" not in text:
+            e = errs[0]
+            if e.get("revised") and e["revised"] not in text:
+                text = f"{text.rstrip()} 바른 꼴은 「{e['origin']}」→「{e['revised']}」이오.".strip()
+                note["right_form_added"] = True
     if speak_as != "hunjang":
         return text, calls, note
     tname, tres = turn_tool(msgs)
@@ -282,7 +309,12 @@ def apply_rules(state, speak_as, text, calls):
     plan = state.get("plan") or {}
     if any(x["name"] == "announce_plan" for x in calls) and plan.get("deferred"):
         rest = "', '".join(plan["deferred"])
-        text = f"{text.rstrip()} 한꺼번에 많이 하면 힘드니, 나머지 '{rest}'{T._josa(rest, '은', '는')} 다음 서당에서 이어 보세.".strip()
+        later = f"한꺼번에 많이 하면 힘드니, 나머지 '{rest}'{T._josa(rest, '은', '는')} 다음 서당에서 이어 보세."
+        parts = SENT_SPLIT.split(text.strip()) if text.strip() else []
+        if parts and parts[-1].endswith("?"):   # '준비되었는가?' 같은 물음은 맨 끝에 둔다
+            text = " ".join(parts[:-1] + [later, parts[-1]])
+        else:
+            text = f"{text.rstrip()} {later}".strip()
         note["deferred_said"] = plan["deferred"]
     # Q8: 아무 수업도 안 했는데 '배운 것을 살려'라고 하지 않는다
     if not state.get("done_lessons") and "배운 것을 살려" in text:
@@ -290,10 +322,17 @@ def apply_rules(state, speak_as, text, calls):
     # B1·Q6: 학생이 한마디도 하지 않은 수업을 '잘 해냈다'고 칭찬하지 않는다
     if tname == "complete_lesson" and "error" not in tres and state.get("done_lessons"):
         d = state["done_lessons"][-1]
-        if d.get("student_turns", 0) == 0 and d.get("teacher") in ("hunjang", "expression") and FALSE_PRAISE.search(text):
+        no_rewrite = d.get("teacher") == "expression" and d.get("rewrote") is False and d.get("student_turns", 0) > 0
+        if ((d.get("student_turns", 0) == 0 and d.get("teacher") in ("hunjang", "expression")) or no_rewrite) and FALSE_PRAISE.search(text):
             items = "', '".join(d["items"])
-            text = FALSE_PRAISE.sub(f"앞의 '{items}' 공부를 마쳤네. ", text, count=1).strip()
+            said = (f"앞의 '{items}' 공부는 고쳐 쓰기까지 가지 못했구먼. 표현 스승이 보여 준 바른 꼴을 꼭 다시 보게. " if no_rewrite
+                    else f"앞의 '{items}' 공부를 마쳤네. ")
+            text = FALSE_PRAISE.sub(said, text, count=1).strip()
             note["false_praise_fixed"] = True
+    # Q6: 분량 훈수 첫마디에 질문이 없으면 붙인다(학생 답을 듣고 끝낸다)
+    if tname == "teach_content" and "error" not in tres and tres.get("items") == [T.VOLUME] and "?" not in text:
+        text = f"{text.rstrip()} {T.volume_question(tres.get('글자수'), tres.get('제시분량'))}".strip()
+        note["volume_question_added"] = True
     # Q3: 내용 수업 첫 질문에 짚을 학생 문장이 없으면 넣는다
     if tname == "teach_content" and "error" not in tres and tres.get("items") and tres["items"] != [T.VOLUME]:
         clause = T.target_clause(state, tres["items"][0])
@@ -314,13 +353,17 @@ def build_graph(rt, checkpointer=None):
         n = len(state["messages"])
         snap = {"phase": state.get("phase"), "active_lesson": state.get("active_lesson"), "plan": state.get("plan"),
                 "done_lessons": state.get("done_lessons")}
-        srv = clarify_reply(state, speak_as)
-        if srv:   # B5: 되묻기에는 모델을 부르지 않고 서버가 문장을 다시 짚어 준다
+        srv, why, srv_calls = clarify_reply(state, speak_as), "되물음", []
+        if not srv:
+            vr = volume_reply(state, speak_as)
+            if vr:
+                (srv, srv_calls), why = vr, "분량답"
+        if srv:   # B5 되묻기·Q6 분량 답에는 모델을 부르지 않고 서버가 말한다
             shown, _ = fix_josa(srv)
-            msg = {"id": f"m_{n + 1:04d}", "role": "assistant", "speaker": speak_as, "content": shown, "tool_calls": [],
-                   "ts": now(), "_snap": snap, "server_said": "되물음"}
+            msg = {"id": f"m_{n + 1:04d}", "role": "assistant", "speaker": speak_as, "content": shown, "tool_calls": srv_calls,
+                   "ts": now(), "_snap": snap, "server_said": why}
             return {"messages": [msg], "steps": state.get("steps", 0) + 1, "persona": speak_as,
-                    "trace": [{"kind": "server", "persona": speak_as, "why": "되물음"}]}
+                    "trace": [{"kind": "server", "persona": speak_as, "why": why, "tool_calls": [c["name"] for c in srv_calls]}]}
         tools = tool_specs(speak_as)
         out = chat_fresh(rt.llm, model_messages(st, params), tools, state, speak_as)
         text = (out.get("content") or "").strip()

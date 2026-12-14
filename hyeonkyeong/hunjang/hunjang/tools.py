@@ -306,7 +306,11 @@ def lesson_answers(state, lid):
 
 def lesson_facts(state, lid):
     """수업 메모에 서버가 덧붙이는 사실(모델이 틀릴 일 없게 서버가 센다): 학생이 답한 횟수, 표현 수업이면 남은 오류 수."""
-    facts = {"student_turns": len(lesson_answers(state, lid))}
+    answers = lesson_answers(state, lid)
+    facts = {"student_turns": len(answers)}
+    l = _lesson(state, lid)
+    if l and l["teacher"] == "expression":   # 고쳐 쓴 문장을 한 번이라도 냈나(B1: 못 했으면 '끝까지 붙들었다'고 하지 않는다)
+        facts["rewrote"] = any(rewritten(a, state) and not UNSURE_RE.search(a) and not is_clarify(a) for a in answers)
     last = state.get("spell_last")
     if last and last.get("lesson") == lid and last.get("target") == "answer":
         facts["left_errors"] = len(last.get("errors") or [])
@@ -508,6 +512,24 @@ def volume_question(n, goal):
     if not isinstance(n, int) or not isinstance(goal, int):
         return "다음 글에서는 분량을 어떻게 맞추면 좋겠나?"
     return f"그럼 {goal}자에 맞추려면 몇 자쯤 더 써야 하겠나?" if n < goal else f"그럼 {goal}자에 맞추려면 몇 자쯤 줄여야 하겠나?"
+
+
+def volume_turn(n, goal, answers):
+    """분량 수업에서 학생 답을 받는 말(서버가 정한다, 목업도 같은 말). 반환 (말, 끝낼 때 메모 | None).
+    맞게 셈하면 짚어 주고 끝내고, 아니면 셈을 도와 다시 묻는다. 세 번째 답에도 못 하면 정리해 주고 끝낸다."""
+    ans = answers[-1]
+    short = isinstance(n, int) and isinstance(goal, int) and n < goal
+    gap = abs(goal - n) if isinstance(n, int) and isinstance(goal, int) else None
+    if volume_answer_ok(ans, n, goal):
+        memo = (f"분량이 {'모자란' if short else '넘친'} 만큼({gap}자)을 스스로 셈함" if len(answers) == 1
+                else f"분량 셈을 어려워해 {len(answers)}번째 답에서 맞힘")
+        return f"그렇지, '{_snip(ans)}'라 했으니 셈이 맞네. 다음 글에서는 {goal}자 안팎에 맞추어 쓰게나.", memo
+    if len(answers) < 3:
+        more = "모자라는가" if short else "넘치는가"
+        return (f"음, 다시 셈해 보게. 자네 글은 {n}자이고 제시한 분량은 {goal}자일세. 몇 자가 {more}?" if len(answers) == 1 else
+                f"{goal}자와 {n}자의 차이가 얼마인지 셈해 보게. 그만큼이 자네가 {'더 쓸' if short else '줄일'} 분량일세."), None
+    return (f"괜찮네, 내가 셈해 주지. {gap}자쯤 {'더 써야' if short else '줄여야'} {goal}자에 맞네. 다음 글에서는 분량을 먼저 헤아리고 쓰게나.",
+            "분량 셈을 어려워해 모자란 글자 수를 정리해 줌")
 
 
 def _nums(text):

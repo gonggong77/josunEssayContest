@@ -324,23 +324,10 @@ def _content_reply(res, lid, answers):
 
 
 def _volume_reply(res, lid, answers):
-    """분량 수업(12/14 Q6): 모자란(넘친) 글자 수를 맞게 셈하면 짚어 주고 끝내고, 아니면 셈을 도와 다시 묻는다(세 번째 답에는 정리해 주고 끝냄)."""
-    from .tools import volume_answer_ok
-    n, goal = res.get("글자수"), res.get("제시분량")
-    ans = answers[-1]
-    short = isinstance(n, int) and isinstance(goal, int) and n < goal
-    gap = abs(goal - n) if isinstance(n, int) and isinstance(goal, int) else None
-    if volume_answer_ok(ans, n, goal):
-        return _say(f"그렇지, '{_snip(ans)}'라 했으니 셈이 맞네. 다음 글에서는 {goal}자 안팎에 맞추어 쓰게나.",
-                    _call("complete_lesson", lesson_id=lid,
-                          summary=f"분량이 {'모자란' if short else '넘친'} 만큼({gap}자)을 스스로 셈함" if len(answers) == 1
-                          else f"분량 셈을 어려워해 {len(answers)}번째 답에서 맞힘"))
-    if len(answers) < 3:
-        more = "모자라는가" if short else "넘치는가"
-        return _say(f"음, 다시 셈해 보게. 자네 글은 {n}자이고 제시한 분량은 {goal}자일세. 몇 자가 {more}?" if len(answers) == 1 else
-                    f"{goal}자와 {n}자의 차이가 얼마인지 셈해 보게. 그만큼이 자네가 {'더 쓸' if short else '줄일'} 분량일세.")
-    return _say(f"괜찮네, 내가 셈해 주지. {gap}자쯤 {'더 써야' if short else '줄여야'} {goal}자에 맞네. 다음 글에서는 분량을 먼저 헤아리고 쓰게나.",
-                _call("complete_lesson", lesson_id=lid, summary="분량 셈을 어려워해 모자란 글자 수를 정리해 줌"))
+    """분량 수업(12/14 Q6): 학생 답을 받는 말은 서버와 같은 규칙(tools.volume_turn)."""
+    from .tools import volume_turn
+    text, memo = volume_turn(res.get("글자수"), res.get("제시분량"), answers)
+    return _say(text, _call("complete_lesson", lesson_id=lid, summary=memo)) if memo else _say(text)
 
 
 def _content_lesson_text(res):
