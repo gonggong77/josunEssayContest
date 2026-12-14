@@ -251,8 +251,10 @@ def _memo_lead(done_event, lessons):
         return "수고했네. "
     if "오류가 없어" in args.get("summary", ""):
         return f"'{items}'은 깔끔했다니 다행이구먼. "
-    return (f"앞의 '{items}' 공부는 어려워했어도 끝까지 붙들었구먼. " if _struggled(args.get("summary", ""))
-            else f"앞의 '{items}' 공부는 잘 해냈구먼. ")
+    if _struggled(args.get("summary", "")):   # 12/15 골든 B: '끝까지 붙들었구먼' 대신 사실만(graph.memo_lead와 같은 꼴)
+        from .graph import memo_lead
+        return memo_lead(items.split("', '"), sum(1 for l in lessons if l.get("status") == "done") - 1)
+    return f"앞의 '{items}' 공부는 잘 해냈구먼. "
 
 
 def _pick(res):

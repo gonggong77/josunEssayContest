@@ -216,3 +216,14 @@ def test_n9_serving_uses_diagram_prompt_v2(monkeypatch):
     assert "{TEMPLATES}" in v2
     monkeypatch.delenv("HUNJANG_OVERRIDES")
     assert diagram_key.settings(config.load_params())["프롬프트"] == "v1"   # 저장소 기본(판)은 그대로
+
+
+def test_b1_no_giveup_words_when_essay_had_no_errors():
+    """골든 B(G16, 12/15 로컬): 검사해 보니 오류가 없어 끝내는데 '이번에는 고쳐 쓰지 못했구려'가 붙었다(a19b777 회귀)."""
+    rt, sid, r = open_session("sub_000048")   # 오류 없는 글(목업 검사기)
+    st = rt._state(sid)
+    st2 = dict(st, active_lesson="L9", spell_last={"lesson": "L9", "target": "essay", "errors": [], "all_errors": [], "essay_errors": []},
+               plan={"lessons": [{"lesson_id": "L9", "teacher": "expression", "items": ["문법의 정확성"], "status": "active"}]})
+    said = "검사해 보니 그대 글에서는 맞춤법이나 띄어쓰기 오류가 잡히지 않았소. 이제 훈장님께 돌아가시오."
+    t, _, _ = apply_rules(st2, "expression", said, [{"id": "c1", "name": "complete_lesson", "arguments": {"lesson_id": "L9"}}])
+    assert t == said

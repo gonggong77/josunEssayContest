@@ -172,7 +172,9 @@ def chat_fresh(llm, messages, tools, state, persona):
     (씨앗만 바꿈, 학습 때 없던 안내는 넣지 않는다)."""
     out, k = llm.chat(messages, tools, persona=persona, history=state["messages"]), 0
     why = flaw((out.get("content") or "").strip(), state)
-    while k < 2 and why:
+    # 골든 B 12/15: '반복문장'(세션 안 같은 문장)은 다시 뽑아도 거의 늘 같은 말이 나와 지연만 늘었다(7건에 다시뽑기 10번).
+    # 이때는 다시 뽑지 않고 아래에서 그 문장만 뺀다.
+    while k < 2 and why and why != "반복문장":
         k += 1
         out = llm.chat(messages, tools, persona=persona, history=state["messages"],
                        gen={"seed": llm.seed + k, "temperature": max(llm.temperature, 0.7)})
@@ -181,7 +183,7 @@ def chat_fresh(llm, messages, tools, state, persona):
         bad = foreign(out["content"], seen_text(state))
         out = dict(out, content=re.sub(r" {2,}", " ", re.sub("|".join(map(re.escape, bad)), "", out["content"])))
     if why == "반복문장":   # 끝내 같은 문장을 되풀이하면 그 문장만 뺀다(남는 말이 있을 때)
-        rep = set(repeated_sentences(out["content"], state["messages"]))
+        rep = {x for x in repeated_sentences(out["content"], state["messages"]) if not x.rstrip().endswith("?")}   # 물음은 남긴다
         rest = " ".join(s for s in SENT_SPLIT.split(out["content"].strip()) if s.strip() not in rep)
         if rest.strip():
             out = dict(out, content=rest)
@@ -329,6 +331,36 @@ def structure_note(state):
             "다음 글에서는 생각이 바뀌는 곳마다 문단을 나누어 보게.")
 
 
+HOLD_ON = re.compile(r"[ \t]*[^.?!\n \t][^.?!\n]*끝까지 붙들었[^.?!\n]*[.?!]?")
+MEMO_LEADS = ["앞의 '{x}' 공부를 마쳤네. ", "'{x}' 공부는 여기서 매듭지었네. ", "'{x}'까지 함께 살펴보았구먼. "]
+
+
+def memo_lead(items, n):
+    """훈장님이 앞 수업을 돌아보는 말(사실만, 칭찬 없이). n: 이미 마친 수업 수(차례마다 꼴을 바꾼다)."""
+    return MEMO_LEADS[n % len(MEMO_LEADS)].format(x="', '".join(items))
+
+
+def no_hold_on(state, speak_as, text):
+    """골든 B 12/15 G19·G11: B1에서 막은 '끝까지 붙들었구먼' 칭찬이 수업을 돌아보는 말로 남아 되풀이됐다(표현 스승도 '구먼'으로 따라 함).
+    사실만 말하는 꼴로 바꾼다. 반환 (말, 바꿨나)."""
+    if "끝까지 붙들었" not in text:
+        return text, False
+    done = state.get("done_lessons") or []
+    if speak_as == "expression":
+        new = "앞 수업 이야기는 훈장님께 들었소. "
+    else:
+        new = memo_lead(done[-1]["items"], len(done) - 1) if done else ""
+    return re.sub(r"[ \t]{2,}", " ", HOLD_ON.sub(" " + new.strip() + " ", text, count=1)).strip(), True
+
+
+ODD_ERR = re.compile(r"'([^']+)'에서 오류가구려\.?")
+
+
+def odd_error_phrase(text):
+    """골든 B 12/15 G11: "이번에도 '발생시킬수도'에서 오류가구려." → "이번에도 '발생시킬수도'가 그대로 남았구려." """
+    return ODD_ERR.sub(lambda m: f"'{m.group(1)}'{T._josa(m.group(1), '이', '가')} 그대로 남았구려.", text)
+
+
 def apply_rules(state, speak_as, text, calls):
     """모델 말·도구 호출을 서버 규칙으로 고친다. 반환 (말, 도구 호출, 기록 dict)."""
     note = {}
@@ -354,9 +386,16 @@ def apply_rules(state, speak_as, text, calls):
                 text = f"{text.rstrip()} {b['say']}"
     if speak_as == "expression" and active and any(c["name"] == "complete_lesson" for c in calls):
         # B1: 고쳐 쓰지 못한 채 끝나면 칭찬 없이 그 사실을 말하고, 이 수업에서 짚은 바른 꼴을 모두 보여 주고 끝낸다
-        if not T.lesson_facts(state, active).get("rewrote", True):
+        sp = state.get("spell_last") or {}
+        had = sp.get("essay_errors") or sp.get("all_errors")   # 고칠 곳이 없어 끝나는 수업은 '못 고쳤다'가 아니다(골든 G16)
+        if had and not T.lesson_facts(state, active).get("rewrote", True):
             text, added = expr_giveup(text, state)
             note.update(added)
+    text, held = no_hold_on(state, speak_as, text)
+    if held:
+        note["hold_on_fixed"] = True
+    if speak_as == "expression":
+        text = odd_error_phrase(text)
     if speak_as != "hunjang":
         return text, calls, note
     text, judged = judge_answer(state, text, calls)
@@ -406,12 +445,17 @@ def apply_rules(state, speak_as, text, calls):
     if tname == "complete_lesson" and "error" not in tres and state.get("done_lessons"):
         d = state["done_lessons"][-1]
         no_rewrite = d.get("teacher") == "expression" and d.get("rewrote") is False and d.get("student_turns", 0) > 0
+        items = "', '".join(d["items"])
         if ((d.get("student_turns", 0) == 0 and d.get("teacher") in ("hunjang", "expression")) or no_rewrite) and FALSE_PRAISE.search(text):
-            items = "', '".join(d["items"])
             said = (f"앞의 '{items}' 공부는 고쳐 쓰기까지 가지 못했구먼. 표현 스승이 보여 준 바른 꼴을 꼭 다시 보게. " if no_rewrite
                     else f"앞의 '{items}' 공부를 마쳤네. ")
             text = FALSE_PRAISE.sub(said, text, count=1).strip()
             note["false_praise_fixed"] = True
+        elif no_rewrite and "가지 못했" not in text:   # 칭찬이 없어도 고쳐 쓰지 못한 사실은 말한다(돌아보는 말이 있으면 그 자리에)
+            said = f"앞의 '{items}' 공부는 고쳐 쓰기까지 가지 못했구먼. 표현 스승이 보여 준 바른 꼴을 꼭 다시 보게. "
+            lead = next((f.format(x=items) for f in MEMO_LEADS if f.format(x=items) in text), None)
+            text = (text.replace(lead, said, 1) if lead else said + text).strip()
+            note["no_rewrite_said"] = True
     # Q6: 분량 훈수 첫마디에 질문이 없으면 붙인다(학생 답을 듣고 끝낸다)
     if tname == "teach_content" and "error" not in tres and tres.get("items") == [T.VOLUME] and "?" not in text:
         text = f"{text.rstrip()} {T.volume_question(tres.get('글자수'), tres.get('제시분량'))}".strip()

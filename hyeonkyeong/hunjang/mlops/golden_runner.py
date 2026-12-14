@@ -186,7 +186,8 @@ def check_case(case, run):
     res["스승_연결"] = {"pass": not wrong and not misroute, "wrong": wrong, "misroute_errors": misroute}
 
     # 3 맞춤법 API 일치: 표현 스승이 보여 준 「틀린 말」→「고친 말」이 모두 맞춤법 도구 결과에 있다. 문법 수업이면 맞춤법 도구를 불렀다
-    pairs_api = {(e.get("origin"), e.get("revised")) for _, n, _, r, _ in log if n == "spellcheck" for e in r.get("errors", [])}
+    pairs_api = {(e.get("origin"), e.get("revised")) for _, n, _, r, _ in log if n == "spellcheck"
+                 for e in r.get("errors", []) + r.get("나머지_오류", [])}   # 12개 넘는 오류도 학생에게는 보인다(12/15 G11)
     shown_pairs = [p for m in msgs if m["role"] == "assistant" and m.get("speaker") == "expression" for p in PAIR_RE.findall(m.get("content") or "")]
     grammar = any("문법의 정확성" in l["items"] for l in exp["lessons"])
     called = any(n == "spellcheck" for _, n, *_ in log)
@@ -256,8 +257,10 @@ def check_case(case, run):
     # 7~10: 12/10 앱 시험에서 나온 문제(같은 말 반복, 영어·코드 조각, 스승 말투 섞임, 분량 수업에 질문)
     said = [m for m in msgs if m["role"] == "assistant" and (m.get("content") or "").strip()]
     texts = [m["content"] for m in said]
-    rep = [b[:40] for i, b in enumerate(texts) for c in texts[:i]
-           if b == c or (len(b) >= 60 and SequenceMatcher(None, b[:200], c[:200]).ratio() > 0.85)]
+    # 12/15 G11: 서버가 붙인 맞춤법 오류 줄("- 「…」→「…」: …")은 빼고 견준다. 고쳐 쓴 뒤에도 남은 오류를 다시 보이는 것은 맞는 일(C2)
+    bare = [ERR_LINE.sub("", t).strip() for t in texts]
+    rep = [texts[i][:40] for i, b in enumerate(bare) for c in bare[:i]
+           if b and (b == c or (len(b) >= 60 and SequenceMatcher(None, b[:200], c[:200]).ratio() > 0.85))]
     res["반복_없음"] = {"pass": not rep, "repeated": sorted(set(rep))}   # 긴 말이 거의 같으면(85% 이상 겹침) 반복으로 본다
     junk = [t[:40] for t in texts if JUNK_RE.search(QUOTE_RE.sub("", t))]   # 학생 글 인용은 빼고 본다
     res["이상한_글자_없음"] = {"pass": not junk, "bad": junk}
@@ -342,6 +345,7 @@ def multiturn_checks(case, run):
     return res
 
 
+ERR_LINE = re.compile(r"^- 「[^」]*」→「[^」]*」.*$\n?", re.M)
 JUNK_RE = re.compile(r"[A-Za-z]{3,}|[{}<>`]|\*\*|^#|tool_call", re.M)
 QUOTE_RE = re.compile(r'"[^"]*"|\'[^\']*\'|「[^」]*」|“[^”]*”|‘[^’]*’')
 EXPR_MARK = re.compile(r"그대|하시오|겠소|보시구려")

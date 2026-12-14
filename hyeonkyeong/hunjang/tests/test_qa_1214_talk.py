@@ -34,7 +34,7 @@ def test_q1_dont_know_differs_between_essays():
 
 
 def test_q1_sentence_repeat_anywhere_in_session():
-    """바로 앞 말이 아니어도 세션 안에서 이미 한 문장(따옴표·상투어 아닌 15자 넘는 문장)이면 다시 뽑고, 끝내 같으면 그 문장만 뺀다."""
+    """바로 앞 말이 아니어도 세션 안에서 이미 한 문장(따옴표·상투어 아닌 15자 넘는 문장)이면 그 문장만 뺀다(12/15: 다시 뽑지 않음)."""
     said = "주장과 근거, 마무리가 어떻게 이어지는지 다음 글에서도 떠올려 보게."
     msgs = [{"role": "assistant", "content": said}, {"role": "user", "content": "네"}, {"role": "assistant", "content": "다른 말일세."},
             {"role": "user", "content": "네"}]
@@ -46,7 +46,7 @@ def test_q1_sentence_repeat_anywhere_in_session():
         def chat(self, *a, **k):
             return {"content": f"이제 다음으로 가세. {said}", "tool_calls": []}
     out = chat_fresh(Same(), [], [], {"messages": msgs}, "hunjang")
-    assert out["resampled"] == 2 and out["content"] == "이제 다음으로 가세."
+    assert out["resampled"] == 0 and out["content"] == "이제 다음으로 가세."   # 12/15 골든 B: 반복문장은 다시 뽑지 않고 그 문장만 뺀다
 
 
 # ---------------- Q2 ----------------

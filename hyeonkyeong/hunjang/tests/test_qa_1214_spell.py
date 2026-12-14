@@ -33,7 +33,7 @@ def test_c1_an_doenda_spaced(monkeypatch):
     _api(monkeypatch, lambda t: ESSAY_ERRS)
     res, upd, _ = tools.run_tool("spellcheck", {"target": "essay"}, _state(), RT)
     e = next(x for x in res["errors"] if x["origin"] == "않된다고")
-    assert e["revised"] == "안 된다고" and e["api_revised"] == "안된다고" and "띄어 씁니다" in e["이유"]
+    assert e["revised"] == "안 된다고" and e["api_revised"] == "안된다고" and "띄어 씀" in e["이유"]
     assert [x["revised"] for x in upd["spell_last"]["essay_errors"]][1] == "안 된다고"
 
 

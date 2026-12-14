@@ -402,9 +402,11 @@ def t_spellcheck(args, state, rt):
     essay_errs = (prev.get("all_errors") if prev.get("target") == "essay" else prev.get("essay_errors")) or []
     if args.get("target") == "answer":
         found += still_there(text, essay_errs, found)   # C2: 처음 짚은 오류가 고쳐 쓴 문장에 그대로 남았나
-    every = [dict(e, 번호=i) for i, e in enumerate(found, 1)]
+    every = [dict(e, 번호=i, 이유=noun_end(e.get("이유") or "")) for i, e in enumerate(found, 1)]
     errs = every[:12]   # 표현 스승은 [오류N]으로 번호만 쓴다(fill.py). 모델에는 12개까지만 보인다
     r = dict(r, errors=errs)
+    if len(every) > 12:   # 골든 B 12/15 G11: 학생에게는 모두 보이니(fill.add_rest) 나머지 쌍도 결과에 남긴다(검사·기록용)
+        r["나머지_오류"] = [{"origin": e["origin"], "revised": e["revised"]} for e in every[12:]]
     # all_errors: 스승이 몇 개만 짚어도 학생에게는 오류를 모두 보여 준다(fill.py add_rest)
     # essay_errors: 글 전체 검사 결과(고쳐 쓴 문장을 검사할 때 처음 짚은 오류가 남았는지 본다)
     return r, {"spell_last": {"text": text, "errors": errs, "all_errors": every, "target": args.get("target"),
@@ -416,7 +418,24 @@ def t_spellcheck(args, state, rt):
 # 바른 API가 자주 틀리게 고치는 꼴. 틀린 말(origin)의 앞머리 → 바른 앞머리. '않된다고'를 '안된다고'로 고치지만
 # 부정의 '안'은 띄어 써야 한다('안 된다고').
 NEG_DOE = re.compile(r"^(?:않|안)\s*(되|돼|된|될|됩|됐|됬)")
-NEG_DOE_WHY = "부정하는 말 '안'('아니'의 준말)은 뒤의 '되다'와 띄어 씁니다. '않'은 '아니하-'의 준말이라 이 자리에 쓰지 않습니다."
+NEG_DOE_WHY = "부정하는 말 '안'('아니'의 준말)은 뒤의 '되다'와 띄어 씀. '않'은 '아니하-'의 준말이라 이 자리에 쓰지 않음."
+
+
+END_HAPSYO = re.compile(r"([가-힣])니다(?=[.!]?(?:[\s(]|$))")
+
+
+def noun_end(text):
+    """골든 B 12/15 말투 섞임: 바른 API 까닭 풀이의 '띄어 씁니다/적습니다'(합쇼체)가 하오체 표현 스승 말에 그대로 섞여 보였다.
+    문장 끝을 '띄어 씀/적음'처럼 명사형으로 바꾼다(앱 시험에서 API가 내던 다른 꼴과 같다)."""
+    def put(m):
+        ch = m.group(1)
+        if ch == "습":   # 적습니다 → 적음 (앞 글자는 그대로, '습'만 '음')
+            return "음"
+        code = ord(ch) - 0xAC00
+        if 0 <= code and code % 28 == 17:   # 씁·합·됩·입 → 씀·함·됨·임 (받침 ㅂ → ㅁ)
+            return chr(0xAC00 + code - 1)
+        return m.group(0)
+    return END_HAPSYO.sub(put, text)
 
 
 def fix_api_error(e):
