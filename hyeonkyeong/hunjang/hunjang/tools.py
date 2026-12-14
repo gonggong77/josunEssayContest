@@ -6,12 +6,15 @@ handler(args, state, rt) -> (결과 dict, 상태 갱신 dict, 앱으로 넘길�
   '앱으로 넘김'이 참이면 이번 턴을 끝내고 앱 화면(구성 스승 도식 수업)으로 넘어간다.
 """
 import json
+import logging
 import re
 from difflib import SequenceMatcher
 
 from . import diagram_key, evaljson, korean_tools, rubric
 from . import diagram_templates as dt
 from . import structure_teacher as st_teacher
+
+log = logging.getLogger("hunjang")
 
 # 스승(페르소나)별로 쓸 수 있는 도구
 PERSONA_TOOLS = {
@@ -189,14 +192,19 @@ def t_make_diagram_answer_key(args, state, rt):
     ev = state["eval_json"]
     topic, sents = evaljson.topic_text(ev), evaljson.sentences(ev)
     fail = {"answer_key": None, "answer_key_failed": True}
+    who = f"{state.get('session_id')} {state.get('submission_id')}"
+    # 12/15 N9: 실패 까닭이 세션 상태(메모리)에만 있어 서버 로그로는 볼 수 없었다. 까닭을 로그에 남긴다
     try:
         key, meta = rt.make_answer_key(topic, sents)
     except diagram_key.DiagramKeyGenError as e:
+        log.warning("도식 정답지 실패(규칙 위반) %s: %s; 문제=%s; 시도=%s", who, e, e.problems[:5], (e.meta or {}).get("tries"))
         return ({"ok": False, "error": f"도식 정답지를 만들지 못했다: {e}", "problems": e.problems[:5]},
                 dict(fail, answer_key_meta=_key_meta(e.meta)), False)
     except Exception as e:  # noqa: BLE001 (네트워크 등)
+        log.warning("도식 정답지 실패(호출 오류) %s: %s: %s", who, type(e).__name__, e)
         return {"ok": False, "error": f"도식 정답지 생성 실패: {type(e).__name__}: {e}"}, fail, False
     if key["type"] == dt.UNDECIDABLE:
+        log.warning("도식 정답지 실패(판정 불가) %s: %s; 시도=%s", who, key.get("type_reason"), meta.get("tries"))
         return ({"ok": False, "error": "글의 짜임을 6유형 어디에도 놓을 수 없다(판정 불가)", "reason": key["type_reason"]},
                 dict(fail, answer_key_meta=_key_meta(meta)), False)
     roles = {}
@@ -567,8 +575,8 @@ def weak_answer(answer, item, state):
     if UNSURE_RE.search(a) or len(a) < 5 or (len(a) < 8 and not re.search(r"다[.!]?$", a)):
         return "모름"   # 12/15 N2: '과학이 좋다'처럼 짧아도 평서문이면 답이다
     topic = evaljson.topic_text(ev)
-    if item == "문장 표현의 적절성" and shuffled_only(a, ev, item):
-        return "어순만 바꿈"
+    if shuffled_only(a, ev, item) or (item == "문장 표현의 적절성" and inverted(a)):
+        return "어순만 바꿈"   # 12/15 2차 N8: 다른 항목에서도 짚은 문장을 뒤섞기만 한 답은 딴소리가 아니라 어순 문제
     if ADMIT_RE.search(a) and not any(ADMIT_RE.search(x) for x in lesson_answers_before(state)):
         return "잘못 인정"   # 12/15 Q4: 자기 글의 잘못을 말한 답은 칭찬 대신 받아 주고 고칠 방향을 묻는다(한 번만)
     if item == "주제의 명료성" and off_topic(ev) and not on_topic(a, topic):
@@ -589,6 +597,15 @@ def weak_answer(answer, item, state):
 
 ADMIT_RE = re.compile(r"(안|못)\s*(썼|적었|했|넣었|다뤘|밝혔)|빠뜨렸|빠졌|빼먹었|놓쳤|잘못\s*(썼|했|읽)")
 WORDS = re.compile(r"[가-힣A-Za-z0-9]+")
+
+
+END_PRED = re.compile(r"(다|요|까|네|지|죠|음|함|니|군|구나|라)[.!?]?$")
+
+
+def inverted(answer):
+    """12/15 2차 Q4: 풀이말을 맨 앞에 두고 풀이말로 끝나지 않는 도치문('신기했다 로봇이 식판을 나르는 모습이')."""
+    w = WORDS.findall(answer)
+    return len(w) >= 3 and w[0].endswith("다") and len(w[0]) >= 2 and not END_PRED.search(answer.strip())
 
 
 def shuffled_only(answer, ev, item):
@@ -749,8 +766,11 @@ def reask(why, answer, item, state, nth=0):
         return " ".join(x for x in (f"'{s}'라, 이음말을 넣어 본 것은 좋네. 다만 내가 짚은 곳은 다른 문장일세.", clause,
                                     QUESTION["구조의 일관성"]) if x)
     if why == "어순만 바꿈":
-        return (f"'{s}'라, 낱말 차례만 바꾸면 우리말 문장이 어색해진다네. 우리말은 풀이말('지킨다' 같은 말)을 끝에 두지. "
-                f"{clause + ' ' if clause else ''}이번에는 까닭('~해서')을 붙이거나 두 문장을 이어('~하고') 짜임을 바꿔 보겠나?") if nth == 0 else (
+        head = f"'{s}'라, 낱말 차례만 바꾸면 우리말 문장이 어색해진다네. 우리말은 풀이말('~했다' 같은 말)을 끝에 두지."
+        if item != "문장 표현의 적절성":   # 2차 N8: 다른 수업에서는 물은 것에 자기 말로 답하게 한다
+            return f"{head} 이번에는 문장을 옮기지 말고, 내가 물은 것에 자네 말로 답해 보게. {QUESTION.get(item, '자네 생각을 말해 보겠나?')}" if nth == 0 else (
+                   f"{lead}글의 문장을 그대로 쓰지 말고, 자네 생각을 '나는 ~라고 생각한다' 꼴로 한 문장 말해 보게.")
+        return (f"{head} {clause + ' ' if clause else ''}이번에는 까닭('~해서')을 붙이거나 두 문장을 이어('~하고') 짜임을 바꿔 보겠나?") if nth == 0 else (
                 f"{lead}풀이말은 끝에 두고, 문장 앞에 '그래서'나 '~기 때문에' 같은 말을 붙여 다시 써 보게.")
     if why == "잘못 인정":
         ask = f"논제 '{topic}'에 대한 자네 생각을 한 문장으로 쓴다면 어떻게 쓰겠나?" if topic else "그 부분을 고친다면 어떤 문장을 넣겠나?"

@@ -163,3 +163,42 @@ def test_n7_revision_is_typed():
     got = new or next(x for x in subs if x.get("parent_id") == s["submission_id"])
     assert got["input_method"] == "typed"
     assert rt.history.get(s["submission_id"])["input_method"] == "ocr"
+
+
+# ---------- 12/15 2차 재확인: Q4 도치문, N8 어순만 뒤집은 답을 딴소리로 (s_8f0e144e, sub_000056) ----------
+def test_q4_inverted_sentence_not_passed():
+    from qa1214_util import eval_of
+    assert T.inverted("신기했다 로봇이 식판을 나르는 모습이")
+    assert not T.inverted("로봇이 식판을 나르는 모습이 정말 신기했다.") and not T.inverted("신기했다, 로봇이 식판을 나르다니.")
+    say = {"content": "'신기했다 로봇이 식판을 나르는 모습이'라, 제법 쓸 만한 생각일세! 같은 말을 되풀이하지 않고 새로운 모습을 그려냈구먼. "
+                      "다음에 고쳐 쓸 때 꼭 살려 보게. 이 공부는 여기까지 하세.",
+           "tool_calls": [call("complete_lesson", lesson_id="L1", summary="바로 스스로 답함")]}
+    rt, sid, _ = open_session("sub_000056", [(lambda h, p: p == "hunjang" and h[-1]["role"] == "user"
+                                              and "로봇이 식판" in last_user(h), say)])
+    rt.message(sid, "네, 배우겠습니다")
+    r = rt.message(sid, "신기했다 로봇이 식판을 나르는 모습이")
+    said = " ".join(texts(r))
+    assert not rt._state(sid)["done_lessons"] and "쓸 만한 생각" not in said and "풀이말" in said
+
+
+def test_n8_shuffled_target_is_word_order_not_off_topic():
+    q = "자네 글의 1번째 문장 '과학 기술은 우리 생활을 많이 바꾸었다'를 다시 보게. 이 문장을 첫머리로 삼았을 때 좋은 점과 나쁜 점을 함께 말해 보겠나?"
+    st, ev = _lesson_state("sub_000056", "글 구조의 완결성", ["바꾸었다 과학 기술은 우리 생활을 많이"], asked=q)
+    model = "허허, 그 이야기는 잠시 접어 두세. 범위를 줄여 보세. 논제부터 다시 보게. 무엇을 하라고 했는지 낱말 하나로 말해 보겠나?"
+    t, _, note = apply_rules(st, "hunjang", model, [])
+    assert "접어 두세" not in t and "낱말 차례만 바꾸면" in t and "자네 말로 답해 보게" in t and note["judged"] == "어순만 바꿈"
+
+
+def test_n9_answer_key_failure_is_logged(caplog):
+    """12/15 2차 N9: 도식 정답지 실패 까닭이 메모리 상태에만 있었다. 로그에 남긴다."""
+    import logging
+    from qa1214_util import P, eval_of
+    from hunjang import diagram_templates as dt
+    from hunjang.service import Runtime
+    rt = Runtime(P, db_path=":memory:")
+    rt.make_answer_key = lambda topic, sents: ({"type": dt.UNDECIDABLE, "type_reason": "주제와 무관해 구조를 찾을 수 없음", "nodes": []}, {"tries": 1})
+    st = {"eval_json": eval_of("sub_000056"), "session_id": "s_test", "submission_id": "sub_000056"}
+    with caplog.at_level(logging.WARNING, logger="hunjang"):
+        res, upd, _ = T.t_make_diagram_answer_key({}, st, rt)
+    assert res["ok"] is False and upd["answer_key_failed"]
+    assert "판정 불가" in caplog.text and "s_test" in caplog.text and "주제와 무관" in caplog.text

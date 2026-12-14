@@ -297,7 +297,7 @@ def judge_answer(state, text, calls):
     item = l["items"][0]
     why = T.weak_answer(ans, item, state)
     nth = sum(1 for m in msgs[T.lesson_begin(state, lid):] if m["role"] == "assistant" and (m.get("complete_refused") or m.get("judged")))
-    if why in JUDGE_WEAK and PRAISE_RE.search(text):
+    if why in JUDGE_WEAK and (PRAISE_RE.search(text) or (why == "어순만 바꿈" and OFF_RE.search(text))):
         return T.reask(why, ans, item, state, nth), {"judged": why, "model_said": text}
     if why is None and OFF_RE.search(text):
         ev = state["eval_json"]
