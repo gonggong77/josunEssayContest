@@ -89,7 +89,6 @@ export function MemoBar({ memos, add, sessionId, remaining, setRemaining }: Retu
           <div className="small" style={{ color: !answer || answer.refused ? 'var(--ink2)' : 'var(--red)', margin: '10px 0' }}>
             {!answer ? '답을 찾고 있어요' : !answer.keep ? '이 질문은 메모로 남기지 않았어요.' : `✓ 답변이 메모로 저장됐어요 (메모 ${memos.length})`}
           </div>
-          <div className="notice" style={{ background: '#efe7da', color: 'var(--ink2)', marginBottom: 12 }}>이런 질문은 답하지 않아요 · 첨삭, 맞춤법 고치기, 대신 써 주기, 글 구조나 글 쓰는 방법, 찬반 근거 만들기</div>
         </Sheet>
       )}
     </>

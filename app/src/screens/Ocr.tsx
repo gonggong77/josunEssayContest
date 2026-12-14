@@ -1,4 +1,4 @@
-// 내 글 가져오기(OCR): 촬영/앨범 → 글자 읽기 → 인식 결과 확인(자신 없는 글자 표시) → 원고지로 변환 → 서당 제출
+// 내 글 가져오기(OCR): 촬영/앨범 → 글자 읽기 → 인식 결과 확인(자신 없는 글자 표시·논제) → 바로 평가(글쓰기 화면은 건너뜀)
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { runOcr } from '../api/services';
@@ -6,13 +6,15 @@ import { getConfig } from '../api/config';
 import type { Topic } from '../api/types';
 import Wongoji, { wongojiCount } from '../components/Wongoji';
 import { Screen } from '../components/ui';
+import SeodangSteps from '../components/SeodangSteps';
 import { setDraft } from '../store';
 import { photoHandoff } from '../photoHandoff';
 
 export default function Ocr() {
   const nav = useNavigate();
   const loc = useLocation();
-  const st = (loc.state ?? {}) as { topic: Topic | null; categoryName?: string };
+  const st = (loc.state ?? {}) as { topic: Topic | null; categoryName?: string; source?: string };
+  const steps = st.source === 'gwageo' ? undefined : <SeodangSteps step={2} />; // 서당에서 온 경우만 진행 단계 표시
   const [stage, setStage] = useState<'shoot' | 'reading' | 'check'>(photoHandoff.file ? 'reading' : 'shoot');
   const [img, setImg] = useState<string | null>(null);
   const [text, setText] = useState('');
@@ -42,13 +44,13 @@ export default function Ocr() {
   const submit = () => {
     const topic: Topic = st.topic ?? { id: `ocr-${Date.now()}`, text: topicText, length: Number(topicText.match(/(\d{3,4})자/)?.[1] ?? 800) };
     setDraft({ source: 'seodang', topic, text, inputMethod: 'ocr', uncertain: unc, categoryName: st.categoryName });
-    nav('/write', { replace: true });
+    nav('/evaluating', { replace: true }); // 원고지·메모봇 글쓰기 화면을 거치지 않고 바로 평가
   };
 
   if (stage === 'check') {
     return (
-      <Screen back onBack={() => setStage('shoot')} title="인식 결과 확인" sun={false}
-        bottom={<button className="btn dark" disabled={!topicText.trim()} onClick={submit}>원고지로 옮기고 계속하기</button>}>
+      <Screen back onBack={() => setStage('shoot')} title={steps ? '서당' : '인식 결과 확인'} sun={false} sub={steps}
+        bottom={<button className="btn dark" disabled={!topicText.trim()} onClick={submit}>제출하고 평가받기</button>}>
         <div className="card row" style={{ alignItems: 'center', padding: 10 }}>
           {img && <img src={img} style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 8, flex: 'none' }} />}
           <div><b className="small">원고지 1장 · {wongojiCount(text)}자 인식</b>{getConfig().mode !== 'server' && <div className="small muted">OCR 목업 결과 · 실제 OCR 모델 연결 시 사진 내용으로 바뀜</div>}</div>
@@ -66,7 +68,7 @@ export default function Ocr() {
     );
   }
   return (
-    <Screen back title="내 글 가져오기" sun={false}
+    <Screen back title={steps ? '서당' : '내 글 가져오기'} sun={false} sub={steps}
       bottom={stage === 'reading' ? <button className="btn light" onClick={() => setStage('shoot')}>취소하고 다시 찍기</button> : (
         <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'center' }}>
           <button className="camera" onClick={() => fileAlbum.current?.click()} aria-label="앨범">🖼</button>

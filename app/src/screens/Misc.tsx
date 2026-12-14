@@ -5,6 +5,9 @@ import { getConfig, setConfig, type AppConfig } from '../api/config';
 import type { Source, SubmissionDetail, SubmissionSummary } from '../api/types';
 import { aiHealth, gradeOf, GRADE_INFO } from '../api/services';
 import Wongoji from '../components/Wongoji';
+import EvaluatingView from '../components/EvaluatingView';
+import { Mapae } from '../components/Mapae';
+import SeodangSteps from '../components/SeodangSteps';
 import { MemoBar, MemoTab, useMemos, ago } from '../components/Memo';
 import { Dialog, ErrorBox, Loading, Screen, Seal, Sheet } from '../components/ui';
 import { weekOf } from '../data/gwageoWeek';
@@ -31,10 +34,11 @@ export function Revise() {
     try { await api().revision(sid, text); clearMemos(reviseMemoKey(sid)); nav(`/hunjang/${sid}`, { replace: true }); }
     catch (e) { setErr((e as Error).message); setBusy(false); }
   };
+  if (busy) return <Screen title="서당" sun sub={<SeodangSteps step={4} />}><EvaluatingView kind="revision" /></Screen>;
   return (
-    <Screen back title="서당 · 글 고치기" sun={false}
-      bottom={<><MemoBar {...memo} /><button className="btn dark" disabled={busy || !text.trim()} onClick={() => setAsk(true)}>{busy ? '다시 평가하는 중…' : '고친 글 제출'}</button></>}>
-      <div className="notice" style={{ marginBottom: 10 }}>수업에서 배운 것을 살려 고쳐 보세요. 고친 글은 다시 평가받고, 원래 글과 함께 답안 제출 이력에 남아요.</div>
+    <Screen back title="서당" sun={false} sub={<SeodangSteps step={4} />}
+      bottom={<><MemoBar {...memo} /><button className="btn dark" disabled={busy || !text.trim()} onClick={() => setAsk(true)}>고친 글 제출</button></>}>
+      <div className="notice" style={{ marginBottom: 10 }}>수업에서 배운 것을 살려 고쳐 보세요. 고친 글은 다시 평가받고, 원래 글과 함께 글 제출 이력에 남아요.</div>
       {err && <ErrorBox error={err} />}
       <Wongoji value={text} onChange={setText} note="수정 중 · 다시 평가받아요" minRows={14} />
       <MemoTab memos={memo.memos} />
@@ -45,7 +49,6 @@ export function Revise() {
 
 // ---------- 답안 제출 이력 ----------
 const AREAS = ['표현', '구성', '내용'] as const;
-const UP_COLOR = '#3b7a37'; // 원래 글보다 오른 점수
 
 /** 서당 답안을 원래 글 하나에 고친 글들을 묶는다. 묶음 안은 [원래 글, 고친 글 1, …], 묶음끼리는 최근에 낸 순서. */
 function groupSeodang(list: SubmissionSummary[]): SubmissionSummary[][] {
@@ -67,7 +70,8 @@ function groupSeodang(list: SubmissionSummary[]): SubmissionSummary[][] {
 }
 
 /** 화면에 보이는 점수(소수 첫째 자리)끼리 비교해 오른 만큼. 안 올랐으면 0 */
-const gain = (now: number, before: number) => Math.max(0, Math.round(now * 10) - Math.round(before * 10)) / 10;
+// 0.1 단위로 견줘서 오르면 빨강, 내려가면 파랑
+const diffColor = (d: number) => (Math.round(d * 10) > 0 ? 'var(--red)' : Math.round(d * 10) < 0 ? 'var(--blue)' : undefined);
 
 export function History() {
   const nav = useNavigate();
@@ -85,7 +89,7 @@ export function History() {
   const load = () => { setErr(null); api().listSubmissions(getConfig().studentId).then(setList).catch(e => setErr(e.message)); };
   useEffect(load, []);
   return (
-    <Screen menu={!pick} back={pick} sun={false} title="답안 제출 이력">
+    <Screen menu={!pick} back={pick} sun={false} title="글 제출 이력">
       {err && <ErrorBox error={err} onRetry={load} />}
       {!list && !err && <Loading />}
       <div className="tabs" role="tablist" style={{ marginBottom: 6 }}>{([['gwageo', '과거시험'], ['seodang', '서당']] as const).map(([k, label]) => <button key={k} role="tab" aria-selected={k === tab} className={`chip ${k === tab ? 'on' : ''}`} onClick={() => nav('/history', { replace: true, state: { pick, tab: k } })}>{label}</button>)}</div>
@@ -109,10 +113,7 @@ export function History() {
                   <span className="small muted">마지막 수정 {ago(s.created_at)}</span>
                 </div>}
                 <div className="chips" style={{ gap: 4 }}>
-                  {AREAS.map(a => {
-                    const up = first ? gain(s.area_avg[a], first.area_avg[a]) : 0;
-                    return <span key={a} className="tag" style={{ fontWeight: 500 }}>{a} {s.area_avg[a].toFixed(1)}{up > 0 && <b style={{ color: UP_COLOR, marginLeft: 4 }}>▲{up.toFixed(1)}</b>}</span>;
-                  })}
+                  {AREAS.map(a => <span key={a} className="tag" style={{ fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: 4 }}>{a} <Mapae score={s.area_avg[a]} size={16} /></span>)}
                   {!first && <span className="small muted" style={{ marginLeft: 4 }}>{ago(s.created_at)}</span>}
                 </div>
               </div>
@@ -178,31 +179,43 @@ export function SeodangCompare() {
     try { const t = await api().startSession(s.submission_id); handoff.turn = t; nav(`/hunjang/${t.session_id}`); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
-  if (!texts) return <Screen back onBack={back} sun={false} title="서당 답안">{err ? <ErrorBox error={err} onRetry={load} /> : <Loading />}</Screen>;
+  if (!texts) return <Screen back onBack={back} sun={false} title="글 제출 이력">{err ? <ErrorBox error={err} onRetry={load} /> : <Loading />}</Screen>;
   const last = texts.length - 1;
   const found = texts.findIndex(s => s.submission_id === st.id);
   const cur = found < 0 ? last : found; // 처음 들어오면 마지막 글
   const sel = texts[cur];
-  const name = (i: number) => (i === 0 ? '원래 글' : `고친 글 ${i}`);
-  const cell = { padding: '7px 8px', textAlign: 'center', whiteSpace: 'nowrap' } as const;
+  // 보여 주는 순서: 최초 · 최종(고정) → 중간 고침 1, 2, …
+  const name = (i: number) => (i === 0 ? '최초' : i === last ? '최종' : `고침 ${i}`);
+  const order = last > 0 ? [0, last, ...texts.slice(1, last).map((_, k) => k + 1)] : [0];
+  const pinned = order.slice(0, 2), middle = order.slice(2);
+  const cell = { padding: '7px 8px', textAlign: 'center', whiteSpace: 'nowrap', minWidth: 58 } as const;
+  // 표에서 왼쪽 칸(영역 이름) + 최초 + 최종은 가로로 밀어도 고정
+  const LABEL_W = 44, COL_W = 58;
+  const stick = (k: number) => k < pinned.length + 1 ? { position: 'sticky', left: k === 0 ? 0 : LABEL_W + (k - 1) * COL_W, zIndex: 1, background: 'var(--card)', width: k === 0 ? LABEL_W : COL_W, minWidth: k === 0 ? LABEL_W : COL_W, maxWidth: k === 0 ? LABEL_W : COL_W, boxShadow: k === pinned.length && middle.length ? 'inset -1px 0 0 var(--line)' : undefined } as const : {};
+  const tab = (i: number) => <button key={texts[i].submission_id} role="tab" aria-selected={i === cur} className={`chip ${i === cur ? 'on' : ''}`} style={{ flex: 'none' }} onClick={() => nav(`/history/seodang/${rootId}`, { replace: true, state: { ...st, id: texts[i].submission_id } })}>{name(i)}</button>;
   return (
-    <Screen back onBack={back} sun={false} title="서당 답안">
+    <Screen back onBack={back} sun={false} title="글 제출 이력">
       <button className="card" style={{ width: '100%', padding: '10px 14px', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left' }} onClick={() => setShowTopic(true)}>
         <span className="tag" style={{ flex: 'none' }}>논제</span>
         <span className="serif small" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sel.topic_text}</span>
       </button>
       <div className="card" style={{ padding: '8px 10px', marginBottom: 10, overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-          <thead><tr><td />{texts.map((s, i) => <th key={s.submission_id} scope="col" className="small muted" style={{ ...cell, fontWeight: 400 }}>{name(i)}</th>)}</tr></thead>
+          <thead><tr><td style={stick(0)} />{order.map((i, k) => <th key={texts[i].submission_id} scope="col" className="small muted" style={{ ...cell, fontWeight: 400, ...stick(k + 1) }}>{name(i)}</th>)}</tr></thead>
           <tbody>{AREAS.map(a => (
             <tr key={a}>
-              <th scope="row" style={{ ...cell, textAlign: 'left' }}>{a}</th>
-              {texts.map((s, i) => <td key={s.submission_id} style={{ ...cell, fontWeight: i === last ? 700 : 400 }}>{s.area_avg[a].toFixed(1)}{i === last && gain(s.area_avg[a], texts[0].area_avg[a]) > 0 && <span style={{ color: UP_COLOR, fontSize: 11, marginLeft: 4 }}>▲</span>}</td>)}
+              {/* 최초보다 최종이 오른 영역은 빨강, 내려간 영역은 파랑(재평가 결과와 같게). 칸에는 마패만 */}
+              <th scope="row" style={{ ...cell, textAlign: 'left', ...stick(0), color: diffColor(texts[last].area_avg[a] - texts[0].area_avg[a]) }}>{a}</th>
+              {order.map((i, k) => { const s = texts[i]; return <td key={s.submission_id} style={{ ...cell, verticalAlign: 'middle', ...stick(k + 1) }}><span style={{ display: 'inline-flex' }}><Mapae score={s.area_avg[a]} size={i === last ? 28 : 24} /></span></td>; })}
             </tr>
           ))}</tbody>
         </table>
       </div>
-      <div><div className="tabs" role="tablist">{texts.map((s, i) => <button key={s.submission_id} role="tab" aria-selected={i === cur} className={`chip ${i === cur ? 'on' : ''}`} style={{ flex: 'none' }} onClick={() => nav(`/history/seodang/${rootId}`, { replace: true, state: { ...st, id: s.submission_id } })}>{name(i)}</button>)}</div></div>
+      {/* 최초·최종 탭은 고정, 중간 고침 탭만 가로로 넘김 */}
+      <div role="tablist" style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+        <div className="tabs" style={{ flex: 'none', overflow: 'visible' }}>{pinned.map(tab)}</div>
+        {middle.length > 0 && <div className="tabs" style={{ flex: 1, minWidth: 0, borderLeft: '1px solid var(--line)', paddingLeft: 6 }}>{middle.map(tab)}</div>}
+      </div>
       <div className="serif" style={{ background: '#fffdf8', border: '1px solid var(--line)', borderRadius: 10, padding: '12px 14px', marginBottom: 12, fontSize: 14, lineHeight: 1.9, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
         <MarkedText text={details[cur].text} origin={cur > 0 ? details[0].text : undefined} />
       </div>

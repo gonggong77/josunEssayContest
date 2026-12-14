@@ -1,50 +1,88 @@
-// 화원: 화병에 표현(빨강)·구성(파랑)·내용(노랑) 세 꽃가지. 영역 평균이 높을수록 꽃이 많고 가지가 길다.
-const COLORS = { 표현: ['#d2493a', '#9e2d22'], 구성: ['#4a69a8', '#2c4579'], 내용: ['#e9b23f', '#b98316'] } as const;
+// 화원(어사화): 복두(모자) 위로 왼쪽부터 표현(빨강)·구성(파랑)·내용(노랑) 세 꽃줄기.
+// 영역 평균이 높을수록 줄기가 길고 꽃이 많다. 모양·색·좌표는 Figma '화원 (어사화 · 빨파노 3줄)'(900×740)을 따른다.
+type Pt = [number, number];
+type Bez = [Pt, Pt, Pt, Pt];
 
-function flower(x: number, y: number, r: number, c: readonly [string, string], key: string) {
-  const petals = [0, 72, 144, 216, 288].map(a => {
-    const rad = (a - 90) * Math.PI / 180;
-    return <circle key={a} cx={x + Math.cos(rad) * r * 0.62} cy={y + Math.sin(rad) * r * 0.62} r={r * 0.52} fill={c[0]} stroke={c[1]} strokeWidth={0.8} />;
+const COLORS = {
+  표현: { fill: '#db5447', line: '#672e26' },
+  구성: { fill: '#5980c7', line: '#3a3d53' },
+  내용: { fill: '#f5c24d', line: '#705428' },
+} as const;
+
+// 모자 쪽(시작)에서 줄기 끝까지의 3차 베지어
+const STEMS: { k: keyof typeof COLORS; c: Bez }[] = [
+  { k: '표현', c: [[408, 595], [300, 360], [140, 30], [50, 390]] },
+  { k: '구성', c: [[450, 595], [450, 200], [470, -40], [555, 130]] },
+  { k: '내용', c: [[492, 595], [600, 360], [760, 30], [850, 390]] },
+];
+
+const lerp = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+/** 곡선의 0~t 부분만 잘라 낸 베지어(드 카스텔조) */
+function head([p0, p1, p2, p3]: Bez, t: number): Bez {
+  const a = lerp(p0, p1, t), b = lerp(p1, p2, t), c = lerp(p2, p3, t);
+  const d = lerp(a, b, t), e = lerp(b, c, t);
+  return [p0, a, d, lerp(d, e, t)];
+}
+const at = (c: Bez, t: number): Pt => head(c, t)[3];
+/** 곡선 위를 길이로 고르게 나눈 점들: 시작에서 from(0~1) 지점부터 끝까지 n개 */
+function spread(c: Bez, n: number, from: number): Pt[] {
+  const N = 120, pts = Array.from({ length: N + 1 }, (_, i) => at(c, i / N));
+  const acc = [0];
+  for (let i = 1; i <= N; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const total = acc[N];
+  return Array.from({ length: n }, (_, i) => {
+    const L = total * (n === 1 ? 1 : from + (1 - from) * (i / (n - 1)));
+    let j = 1; while (j < N && acc[j] < L) j++;
+    const f = (L - acc[j - 1]) / (acc[j] - acc[j - 1] || 1);
+    return lerp(pts[j - 1], pts[j], f);
   });
-  return <g key={key}>{petals}<circle cx={x} cy={y} r={r * 0.3} fill="#fff3d6" stroke={c[1]} strokeWidth={0.6} /></g>;
+}
+const pathOf = ([p0, p1, p2, p3]: Bez) => `M${p0} C${p1} ${p2} ${p3}`;
+
+// 꽃 한 송이(Figma '어사화 꽃' 120×120 기준)
+const PETALS: Pt[] = [[60, 33], [86, 52], [76, 82], [44, 82], [34, 52]];
+const SHINES: Pt[] = [[55, 20.5], [86, 43.5], [74, 80.5], [36, 80.5], [24, 43.5]];
+function Blossom({ x, y, size, k }: { x: number; y: number; size: number; k: keyof typeof COLORS }) {
+  const { fill, line } = COLORS[k];
+  const s = size / 120;
+  return (
+    <g transform={`translate(${x - size / 2} ${y - size / 2}) scale(${s})`}>
+      {PETALS.map(([cx, cy], i) => <circle key={`o${i}`} cx={cx} cy={cy} r={23} fill={fill} stroke={line} strokeWidth={4} />)}
+      {PETALS.map(([cx, cy], i) => <circle key={`i${i}`} cx={cx} cy={cy} r={19} fill={fill} />)}
+      {SHINES.map(([cx, cy], i) => <ellipse key={`s${i}`} cx={cx} cy={cy} rx={4} ry={2.6} fill="#fff" />)}
+      <circle cx={60} cy={60} r={12} fill="#fff3cf" stroke={line} strokeWidth={4} />
+      <circle cx={60.5} cy={60.5} r={3.5} fill={line} />
+    </g>
+  );
 }
 
+const HAT = { fill: '#3f3936', line: '#313233' };
+
 export default function Flower({ areas }: { areas: { 표현: number; 구성: number; 내용: number } }) {
-  const branches: { k: keyof typeof COLORS; end: [number, number]; ctrl: [number, number] }[] = [
-    { k: '표현', end: [42, 70], ctrl: [70, 40] },
-    { k: '내용', end: [152, 18], ctrl: [140, 90] },
-    { k: '구성', end: [262, 70], ctrl: [240, 30] },
-  ];
-  const base: [number, number] = [150, 205];
   return (
-    <svg viewBox="0 0 300 260" style={{ width: '100%', maxWidth: 320, display: 'block', margin: '0 auto' }} role="img" aria-label="화원">
-      {branches.map(b => {
-        const avg = Math.max(0, Math.min(3, areas[b.k]));
-        const len = 0.35 + 0.65 * (avg / 3); // 가지 길이
+    <svg viewBox="0 0 900 740" style={{ width: '100%', maxWidth: 340, display: 'block', margin: '0 auto' }} role="img" aria-label="화원: 어사화를 꽂은 복두">
+      {STEMS.map(({ k, c }) => {
+        const avg = Math.max(0, Math.min(3, areas[k]));
+        const len = 0.35 + 0.65 * (avg / 3); // 줄기 길이(곡선의 몇 %까지)
         const n = Math.max(1, Math.round(1 + avg * 3)); // 꽃 수 1~10
-        const P = (t: number) => {
-          const tt = t * len;
-          const x = (1 - tt) ** 2 * base[0] + 2 * (1 - tt) * tt * b.ctrl[0] + tt ** 2 * b.end[0];
-          const y = (1 - tt) ** 2 * base[1] + 2 * (1 - tt) * tt * b.ctrl[1] + tt ** 2 * b.end[1];
-          return [x, y];
-        };
-        const pts = Array.from({ length: 24 }, (_, i) => P(i / 23));
-        const d = 'M' + pts.map(p => p.join(',')).join(' L');
+        const stem = head(c, len);
         return (
-          <g key={b.k}>
-            <path d={d} fill="none" stroke="#6b4b2a" strokeWidth={3} strokeLinecap="round" />
-            {Array.from({ length: n }, (_, i) => {
-              const t = 0.35 + 0.65 * ((i + 1) / n);
-              const [x, y] = P(t);
-              const off = (i % 2 ? 1 : -1) * 7;
-              return flower(x + off, y + (i % 2 ? 3 : -3), 9 + (i === n - 1 ? 1.5 : 0), COLORS[b.k], `${b.k}${i}`);
-            })}
+          <g key={k}>
+            <path d={pathOf(stem)} fill="none" stroke="#3a2a10" strokeWidth={12} strokeLinecap="round" />
+            <path d={pathOf(stem)} fill="none" stroke="#c9a24e" strokeWidth={6} strokeLinecap="round" />
+            {spread(stem, n, 0.22).map(([x, y], i) => ( // 모자 위쪽부터 줄기 끝까지 고르게
+              <Blossom key={i} x={x + (i % 2 ? 6 : -6)} y={y} size={84 - (14 * i) / Math.max(1, n - 1)} k={k} />
+            ))}
           </g>
         );
       })}
-      <path d="M118 200 Q112 178 132 176 L168 176 Q188 178 182 200 Q196 232 170 240 L130 240 Q104 232 118 200 Z" fill="#3b3330" />
-      <ellipse cx="150" cy="242" rx="58" ry="9" fill="#2c2623" />
-      <ellipse cx="150" cy="177" rx="20" ry="4" fill="#5a4d47" />
+      {/* 복두(모자 정면): 양 날개 → 윗부분 → 몸통 순서로 겹친다 */}
+      <g fill={HAT.fill} stroke={HAT.line} strokeWidth={7}>
+        <path transform="translate(291 640)" d="M80.6 9.79 C48.6 -0.21 23.6 -4.21 6.6 5.79 C-6.4 15.79 0.6 41.79 20.6 45.79 C43.6 49.79 63.6 49.79 80.6 47.79 Z" />
+        <path transform="translate(528 640)" d="M0 9.79 C32 -0.21 57 -4.21 74 5.79 C87 15.79 80 41.79 60 45.79 C37 49.79 17 49.79 0 47.79 Z" />
+        <path transform="translate(398 560)" d="M0 52 L0 26 C0 8.67 8.67 0 26 0 L78 0 C95.33 0 104 8.67 104 26 L104 52 Z" />
+        <path transform="translate(362 596)" d="M0 94 L0 42 C0 14 14 0 42 0 L134 0 C162 0 176 14 176 42 L176 94 C117.33 102 58.67 102 0 94 Z" />
+      </g>
     </svg>
   );
 }

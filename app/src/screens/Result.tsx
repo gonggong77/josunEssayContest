@@ -3,11 +3,11 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/backend';
 import type { Area, SubmissionDetail } from '../api/types';
-import { scoreLabel } from '../api/types';
 import { GRADES, GRADE_INFO, rankingOf } from '../api/services';
 import { RUBRIC } from '../api/rubric';
 import Flower from '../components/Flower';
-import { AREA_COLOR, Dots, ErrorBox, Loading, Screen, Seal, Sheet } from '../components/ui';
+import { Mapae, MapaeLabel } from '../components/Mapae';
+import { AREA_COLOR, ErrorBox, Loading, Screen, Seal, Sheet } from '../components/ui';
 
 export function useSubmission(id?: string) {
   const [d, setD] = useState<SubmissionDetail | null>(null);
@@ -34,18 +34,23 @@ export default function Result() {
       bottom={<>
         <button className="btn light" onClick={() => nav(`/result/${id}/detail`)}>평가 상세보기</button>
         {gw ? <button className="btn dark" onClick={() => nav(`/result/${id}/rank`)}>상위 % 자세히 보기 →</button>
-          : <button className="btn dark" onClick={() => nav('/history')}>답안 제출 이력으로</button>}
+          : <button className="btn dark" onClick={() => nav('/history')}>글 제출 이력으로</button>}
       </>}>
       <Flower areas={a} />
       <div className="row small" style={{ justifyContent: 'center', gap: 14, margin: '4px 0 10px', flex: 'none' }}>
-        {(Object.keys(a) as Area[]).map(k => <span key={k} style={{ flex: 'none' }}><span style={{ color: AREA_COLOR[k] }}>●</span> <b>{k}</b> <span className="muted">{a[k].toFixed(1)} / 3</span></span>)}
+        {(Object.keys(a) as Area[]).map(k => <span key={k} style={{ flex: 'none' }}><span style={{ color: AREA_COLOR[k] }}>●</span> <b>{k}</b> <Mapae score={a[k]} size={22} /></span>)}
       </div>
       {gw ? (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, margin: '6px 0 14px' }}>
-          <span className="serif" style={{ fontSize: 36, fontWeight: 700 }}>{rank.grade}</span>
-          <Seal grade={rank.grade} big />
-          <div><div className="small muted">응시자 {rank.examinees.toLocaleString()}명 중 상위</div><div className="serif" style={{ color: 'var(--red)', fontSize: 26, fontWeight: 700 }}>{rank.parts[3].top}%</div></div>
-          <button className="iconbtn" style={{ width: 28, height: 28, fontSize: 13 }} onClick={() => setGuide(true)}>?</button>
+        <div style={{ margin: '6px 0 14px' }}>
+          {/* 1줄: 등급 + 도장(가운데) / 2줄: 응시자·상위 %·도움말(가운데) */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+            <span className="serif" style={{ fontSize: 36, fontWeight: 700 }}>{rank.grade}</span>
+            <Seal grade={rank.grade} big />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 8 }}>
+            <div style={{ textAlign: 'center' }}><div className="small muted">응시자 {rank.examinees.toLocaleString()}명 중 상위</div><div className="serif" style={{ color: 'var(--red)', fontSize: 26, fontWeight: 700 }}>{rank.parts[3].top}%</div></div>
+            <button className="iconbtn" style={{ width: 28, height: 28, fontSize: 13 }} onClick={() => setGuide(true)}>?</button>
+          </div>
         </div>
       ) : (
         <div style={{ textAlign: 'center', margin: '4px 0 14px' }}>
@@ -114,23 +119,23 @@ export function Detail() {
   return (
     <Screen back title="평가 상세보기" bottom={<button className="btn light" onClick={() => nav(-1)}>평가 결과로 돌아가기</button>}>
       <div className="tabs">
-        {(['표현', '구성', '내용'] as Area[]).map(a => <button key={a} className={`chip ${tab === a ? 'on' : ''}`} onClick={() => setTab(a)}>{a} {ev.영역[a].평균.toFixed(1)}</button>)}
+        {(['표현', '구성', '내용'] as Area[]).map(a => <button key={a} className={`chip ${tab === a ? 'on' : ''}`} onClick={() => setTab(a)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{a} <Mapae score={ev.영역[a].평균} size={20} /></button>)}
       </div>
       <div className="list">
         {ev.항목.filter(i => i.영역 === tab).map(it => {
           const quotes = it.근거.filter(g => g.인용 && g.인용 !== '…' && g.인용 !== '후보 없음');
           return (
             <div key={it.이름} className="card">
-              <div className="row" style={{ alignItems: 'flex-start' }}>
-                <div><div className="tag" style={{ background: 'none', padding: 0, color: AREA_COLOR[it.영역] }}>{it.영역}</div><div style={{ fontWeight: 700, fontSize: 16 }}>{it.이름}</div></div>
-                <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6 }}><Dots score={it.score} /><b className="serif" style={{ color: 'var(--red)', fontSize: 18 }}>{scoreLabel(it.score)}</b></div>
+              <div className="row" style={{ alignItems: 'center' }}>
+                <div style={{ fontWeight: 700, fontSize: 16 }}>{it.이름}</div>
+                <MapaeLabel score={it.score} />
               </div>
               <div className="small muted" style={{ marginTop: 4 }}>{RUBRIC[it.이름]?.[it.score] ?? ''}</div>
               {quotes.length > 0 && (
                 <>
-                  <div className="chips" style={{ margin: '8px 0 6px' }}>{quotes.slice(0, 4).map((g, k) => <QuoteChip key={k} text={g.인용} />)}</div>
-                  <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12.5 }}>
-                    {it.근거.map((g, k) => <li key={k} style={{ marginBottom: 3 }}>{g.문장 > 0 && <span className="muted">{g.문장}번 문장 · </span>}<b>{g.판정}</b> — {g.이유}</li>)}
+                  <ul style={{ margin: '8px 0 0', paddingLeft: 16, fontSize: 12.5 }}>
+                    {/* 각 줄: 인용 칩 — 이유 (인용이 없으면 판정 — 이유) */}
+                    {it.근거.map((g, k) => <li key={k} style={{ marginBottom: 6 }}>{quotes.includes(g) ? <><QuoteChip text={g.인용} /> </> : <><b>{g.판정}</b> — </>}{g.이유}</li>)}
                   </ul>
                 </>
               )}
@@ -172,7 +177,6 @@ export function Rank() {
           );
         })}
       </div>
-      <div className="small muted" style={{ marginTop: 10 }}>※ 상위 %와 응시자 수는 지금 목업 분포로 계산해요. 실제 서비스에서는 같은 회차 응시자 점수로 계산합니다.</div>
     </Screen>
   );
 }

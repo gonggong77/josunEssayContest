@@ -6,17 +6,17 @@ import { CATEGORIES, CHIPS, type CategoryId } from '../data/sample';
 import { recommendTopics, type NewsSource } from '../api/services';
 import { getConfig } from '../api/config';
 import type { Topic } from '../api/types';
-import { Screen, Sheet, scrollToEnd } from '../components/ui';
-import { getDraft, setDraft, type Draft } from '../store';
+import { Dialog, Screen, Sheet, scrollToEnd } from '../components/ui';
+import SeodangSteps from '../components/SeodangSteps';
+import { removeSeodangDraft, seodangDrafts, setDraft, type Draft } from '../store';
+import { ago } from '../components/Memo';
+import { wongojiCount } from '../components/Wongoji';
 import { photoHandoff } from '../photoHandoff';
 
 interface Msg { me?: boolean; text: string; topics?: Topic[]; memory?: string; news?: boolean; sources?: NewsSource[] }
-const BOT = '논제 도우미';
 const history: Record<string, Msg[]> = {}; // 카테고리별 대화(앱 켜져 있는 동안)
 const rounds: Record<string, number> = {};
 const asked: Partial<Record<CategoryId, boolean>> = {}; // 첫 요청을 보낸 카테고리(그 뒤에는 추천 칩 2개를 숨김)
-const drafts: Record<string, Draft> = {}; // 논제별로 쓰다 만 글(앱 켜져 있는 동안). 논제 글이 이름표
-const keepDraft = () => { const d = getDraft(); if (d?.source === 'seodang' && d.text.trim()) drafts[d.topic.text] = d; };
 
 export default function Seodang() {
   const nav = useNavigate();
@@ -31,7 +31,9 @@ export default function Seodang() {
   const shown = useRef(cat); // 지금 보고 있는 카테고리(답이 늦게 와도 최신 값을 알기 위해)
   useEffect(() => { shown.current = cat; setMsgs(history[cat] ?? []); }, [cat]);
   useEffect(() => { scrollToEnd(end.current); }, [msgs, cat]);
-  useEffect(keepDraft, []); // 글쓰기에서 나왔을 때 쓰던 글을 챙겨 둔다
+  const [saved, setSaved] = useState<Draft[]>(seodangDrafts); // 쓰다 만 글(휴대폰에 저장, 최근 것부터)
+  const [allSaved, setAllSaved] = useState(false);
+  const [dropAsk, setDropAsk] = useState<Draft | null>(null);
   // 카테고리 c의 대화를 바꾸고, 지금 보고 있는 탭이면 화면에도 반영
   const put = (c: CategoryId, list: Msg[]) => { history[c] = list; if (shown.current === c) setMsgs(list); };
   const catName = CATEGORIES.find(c => c.id === cat)!.name;
@@ -60,12 +62,12 @@ export default function Seodang() {
     } finally { setBusy(null); }
   };
   const write = (t: Topic) => {
-    keepDraft();
-    const saved = drafts[t.text]; // 같은 논제를 다시 누르면 이어 쓰기
-    delete drafts[t.text]; // 글쓰기로 옮겼으니 지운다(제출한 글이 되살아나지 않게)
-    setDraft(saved ?? { source: 'seodang', topic: t, text: '', inputMethod: 'typed', categoryName: catName });
+    const prev = seodangDrafts().find(d => d.topic.text === t.text); // 같은 논제를 다시 누르면 이어 쓰기
+    setDraft(prev ?? { source: 'seodang', topic: t, text: '', inputMethod: 'typed', categoryName: catName });
     nav('/write');
   };
+  const resume = (d: Draft) => { setDraft(d); nav('/write'); };
+  const drop = (d: Draft) => { removeSeodangDraft(d.topic.text); setSaved(seodangDrafts()); };
   // 고른 사진을 카메라 화면에 넘겨 바로 글자를 읽게 한다
   const onPhoto = (f?: File) => {
     if (!f) return;
@@ -77,20 +79,37 @@ export default function Seodang() {
   const suggestChips = !asked[cat] && CHIPS[cat].map(c => <button key={c} className="chip" onClick={() => ask(c)}>{c}</button>);
 
   return (
-    <Screen back onBack={() => nav('/')} title="서당" sun={false}
+    <Screen back onBack={() => nav('/')} title="서당" sun={false} sub={<SeodangSteps step={1} />}
       right={<button className="pillbtn" onClick={() => nav('/history', { state: { pick: true } })}>내 답안 수업</button>}
       bottom={<div className="row" style={{ alignItems: 'center' }}>
         <button className="camera" style={{ flex: 'none', fontSize: 26, lineHeight: 1 }} aria-label="사진으로 내 글 가져오기" onClick={() => setPlus(true)}>+</button>
         <div className="inputbar"><input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && ask(q)} placeholder="원하는 논제를 요청해 보세요" /><button className="send" disabled={!q.trim() || !!busy} onClick={() => ask(q)}>↑</button></div>
       </div>}>
+      {saved.length > 0 && (
+        <div className="card resume">
+          <div className="small" style={{ color: 'var(--red)', fontWeight: 700, marginBottom: 4 }}>쓰던 글 이어 쓰기</div>
+          {(allSaved ? saved : saved.slice(0, 2)).map(d => (
+            <div key={d.topic.text} className="resume-row">
+              <button className="resume-main" onClick={() => resume(d)}>
+                <span className="serif resume-topic">{d.topic.text}</span>
+                <span className="small muted">{d.categoryName ? `${d.categoryName} · ` : ''}{wongojiCount(d.text)}자 · {d.savedAt ? ago(d.savedAt) : ''}</span>
+              </button>
+              <button className="resume-go" onClick={() => resume(d)}>이어 쓰기 ›</button>
+              <button className="resume-x" aria-label="이 글 지우기" onClick={() => setDropAsk(d)}>✕</button>
+            </div>
+          ))}
+          {saved.length > 2 && <button className="small muted resume-more" onClick={() => setAllSaved(v => !v)}>{allSaved ? '접기' : `${saved.length - 2}편 더 보기`}</button>}
+        </div>
+      )}
+      {dropAsk && <Dialog title="쓰던 글을 지울까요?" body={`「${dropAsk.topic.text}」에 쓰던 글이 지워져요.`} ok="지우기" cancel="취소" onCancel={() => setDropAsk(null)} onOk={() => { drop(dropAsk); setDropAsk(null); }} />}
       <div className="tabs">{CATEGORIES.map(c => <button key={c.id} className={`chip ${c.id === cat ? 'on' : ''}`} onClick={() => setCat(c.id)}>{c.name}</button>)}</div>
       <div className="chat">
-        <div className="bubble them"><div className="who"><span className="tag gray">{BOT}</span></div>서당에 온 걸 환영해요. {catName} 논제를 받아 글을 써도 좋고, 카메라로 원고지에 쓴 글을 찍어 가져와도 좋아요. 글을 내면 훈장님이 평가를 보고 수업해 주십니다.</div>
+        <div className="bubble them">서당에 온 걸 환영해요. {catName} 논제를 받아 글을 써도 좋고, 카메라로 원고지에 쓴 글을 찍어 가져와도 좋아요. 글을 내면 훈장님이 평가를 보고 수업해 주십니다.</div>
         {msgs.length === 0 && <div className="chips">{suggestChips}</div>}
         {msgs.map((m, i) => m.me ? <div key={i} className="bubble me">{m.text}</div> : (
           <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {m.memory && <span className="tag" style={{ alignSelf: 'flex-start' }}>기억해요 · {m.memory}</span>}
-            <div className="bubble them"><div className="who"><span className="tag gray">{BOT}</span></div>{m.text}</div>
+            <div className="bubble them">{m.text}</div>
             {m.topics?.map((t, k) => (
               <button key={t.id} className="card" style={{ textAlign: 'left', padding: '10px 12px', display: 'flex', gap: 10, fontSize: 13 }} onClick={() => write(t)}>
                 <span className="tag" style={{ flex: 'none', alignSelf: 'flex-start' }}>{k + 1}</span><span className="serif">{t.text}</span>
@@ -105,7 +124,7 @@ export default function Seodang() {
             {i === msgs.length - 1 && <div className="chips">{suggestChips}<button className="chip" onClick={() => ask('다시 추천해 줘')}>↻ 다시 추천</button></div>}
           </div>
         ))}
-        {busy === cat && <div className="bubble them"><div className="who"><span className="tag gray">{BOT}</span></div><span className="typing"><i /><i /><i /></span></div>}
+        {busy === cat && <div className="bubble them"><span className="typing"><i /><i /><i /></span></div>}
         <div ref={end} />
       </div>
       {plus && (

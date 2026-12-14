@@ -92,6 +92,9 @@ input, textarea { font: inherit; color: inherit; }
 .sp-structure .tag { background: #dfe5f1; color: var(--blue); }
 .sp-manuscript .tag { background: #e1ecdc; color: var(--green); }
 .sp-expression.bubble { border-left: 3px solid var(--yellow); }
+.bubble .explain { font-weight: 700; color: var(--ink); background: linear-gradient(transparent 58%, rgba(226,180,63,.38) 58%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.bubble .clamp { max-height: calc(1.5em * 10); overflow: hidden; -webkit-mask-image: linear-gradient(#000 75%, transparent); mask-image: linear-gradient(#000 75%, transparent); }
+.bubble .more { display: block; width: 100%; margin-top: 8px; padding: 8px 0 0; border: 0; border-top: 1px solid rgba(0,0,0,.08); background: none; color: var(--ink-sub, #7a706a); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .sp-structure.bubble { border-left: 3px solid var(--blue); }
 .avatar { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-family: var(--serif); font-size: 13px; flex: none; }
 .av-hunjang { background: #7a2e22; } .av-expression { background: #b8822b; } .av-structure { background: #2f4774; } .av-manuscript { background: #4f6b49; } .av-bot { background: #6f6760; }
@@ -159,3 +162,45 @@ input, textarea { font: inherit; color: inherit; }
 @keyframes grow { from { width: 0 } }
 .tabs { scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
+
+/* 서당 진행 단계(대제목 아래) */
+.steps { position: relative; z-index: 2; list-style: none; margin: -4px 0 6px; padding: 0 18px; display: flex; justify-content: center; align-items: center; gap: 2px; font-size: 12px; color: var(--ink2); }
+.steps li { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px 3px 3px; border-radius: 999px; white-space: nowrap; }
+.steps li.sep { padding: 0 1px; opacity: .5; }
+.steps .num { width: 17px; height: 17px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 10.5px; font-weight: 700; flex: none; }
+.steps .done .num { background: var(--red-soft); color: var(--red); }
+.steps .todo { opacity: .7; }
+.steps .todo .num { border: 1px solid currentColor; opacity: .7; font-weight: 500; }
+.steps .now { background: var(--red); color: #fff; font-weight: 700; padding-right: 10px; }
+.steps .now .num { background: #fff; color: var(--red); }
+
+/* 서당 대화창: 카톡형(왼쪽 프사 · 위 이름 · 아래 말풍선) */
+.face { border-radius: 50%; object-fit: cover; flex: none; display: block; box-shadow: 0 0 0 1px rgba(60, 40, 20, .12); background: #f3ede4; }
+.msg { display: flex; align-items: flex-start; gap: 8px; align-self: flex-start; max-width: 92%; }
+.msg .face-gap { width: 36px; flex: none; }
+.msg .col { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.msg .name { font-size: 12px; color: var(--ink2); padding-left: 2px; }
+.msg .bubble { max-width: 100%; border-left: 0; }
+.chat .msg + .msg .face-gap ~ .col .bubble { margin-top: -6px; }
+.sheet-who { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 15px; }
+
+/* 훈장님 수업: 대화창 위에 고정한 평가 결과(접고 펴기). 펼치면 화면의 1/4~1/3 */
+.evalpanel { position: relative; z-index: 2; margin: 2px 14px 8px; background: var(--card); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; flex: none; }
+.evalhead { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 0; background: none; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; text-align: left; }
+.evalhead b { color: var(--red); }
+.evalhead .mini { display: inline-flex; gap: 10px; font-size: 12px; color: var(--ink2); }
+.evalhead .mini > span { display: inline-flex; align-items: center; gap: 3px; }
+.evalhead .caret { margin-left: auto; font-size: 12px; color: var(--ink2); }
+.evalbody { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; padding: 2px 16px 14px; min-height: 22vh; max-height: 33vh; overflow-y: auto; }
+.evalrow { display: grid; grid-template-columns: 40px 1fr 34px; align-items: center; gap: 10px; font-size: 14px; }
+.evalrow .bar { height: 10px; }
+
+/* 서당 첫 화면: 쓰던 글 이어 쓰기 */
+.resume { padding: 12px 14px; margin-bottom: 20px; flex: none; } /* 아래 탭(sticky)이 위로 16px 덮으므로 띄운다 */
+.resume-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px dashed var(--line); }
+.resume > .small + .resume-row { border-top: 0; }
+.resume-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; border: 0; background: none; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.resume-topic { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resume-go { flex: none; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: inherit; font-size: 12px; font-weight: 600; padding: 6px 11px; cursor: pointer; }
+.resume-x { flex: none; border: 0; background: none; color: var(--ink2); font-size: 13px; padding: 4px; cursor: pointer; opacity: .6; }
+.resume-more { border: 0; background: none; padding: 6px 0 0; cursor: pointer; }

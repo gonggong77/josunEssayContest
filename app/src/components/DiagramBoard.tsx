@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { api } from '../api/backend';
 import type { ActionResponse, DiagramOp, DiagramView, Piece, Shape } from '../api/types';
 import { Sheet } from './ui';
+import Face from './Face';
 
 const LABEL: Record<Shape, string> = { terminal: '단말(문제·결론)', rect: '사각형 · 주장', parallelogram: '평행사변형 · 근거', hexagon: '육각형 · 전제', diamond: '마름모 · 반론' };
 const STYLE: Record<Shape, { bg: string; fg: string; clip?: string; radius?: number }> = {
@@ -102,11 +103,11 @@ export default function DiagramBoard({ lessonId, initial, onEnded, onClose }: {
     <div className="phone" style={{ position: 'absolute', inset: 0, zIndex: 40, maxWidth: 'none' }}>
       <div className="header">
         <div><button className="iconbtn" onClick={onClose} aria-label="닫기">✕</button></div>
-        <h1><span className="avatar av-structure">珥</span>이이 선생 · 도식 수업</h1>
+        <h1>서당</h1>
         <div className="right"><span className="tag blue">힌트 {view.stage}/4</span></div>
       </div>
       <div className="content">
-        {view.instruction && <div className="bubble them sp-structure" style={{ maxWidth: '100%', marginBottom: 10 }}><div className="who"><span className="tag">이이 선생</span></div>{view.instruction}</div>}
+        {view.instruction && <div className="msg" style={{ maxWidth: '100%', marginBottom: 10 }}><Face sp="structure" ch="珥" /><div className="col"><div className="name">이이 선생</div><div className="bubble them">{view.instruction}</div></div></div>}
         <div ref={box} className="card" style={{ position: 'relative', padding: 14 }}>
           <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', overflow: 'visible' }}>
             <defs><marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#6f6760" /></marker>
@@ -185,7 +186,7 @@ export default function DiagramBoard({ lessonId, initial, onEnded, onClose }: {
       {ending && (
         <div className="scrim center">
           <div className="dialog" style={{ textAlign: 'center' }}>
-            <div className="avatar av-structure" style={{ width: 54, height: 54, fontSize: 24, margin: '0 auto 10px' }}>珥</div>
+            <div style={{ display: 'flex', justifyContent: 'center', margin: '0 auto 10px' }}><Face sp="structure" ch="珥" size={64} /></div>
             <h3 className="serif" style={{ margin: '0 0 8px' }}>{ending.result?.ending === 'perfect' ? '단번에 맞혔소!' : '도식 수업을 마쳤소'}</h3>
             <div style={{ fontSize: 14, marginBottom: 16 }}>{ending.result?.message ?? ending.turn?.messages.find(m => m.speaker === 'structure')?.text}</div>
             <button className="btn dark" onClick={() => onEnded(ending)}>훈장님께 돌아가기</button>

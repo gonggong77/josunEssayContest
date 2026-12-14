@@ -4,7 +4,10 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/backend';
 import type { ActionResponse, ChatMessage, Score, Speaker, TurnResponse } from '../api/types';
 import DiagramBoard from '../components/DiagramBoard';
-import { AREA_COLOR, Dialog, ErrorBox, Loading, Portal, Screen, scrollToEnd } from '../components/ui';
+import Face from '../components/Face';
+import { Mapae } from '../components/Mapae';
+import SeodangSteps from '../components/SeodangSteps';
+import { AREA_COLOR, Dialog, ErrorBox, Loading, Portal, Screen, Sheet, scrollToEnd } from '../components/ui';
 import { handoff } from '../store';
 
 export const PERSONA: Record<Exclude<Speaker, 'student'>, { name: string; ch: string; sub: string; quote: string; items: string[] }> = {
@@ -14,7 +17,8 @@ export const PERSONA: Record<Exclude<Speaker, 'student'>, { name: string; ch: st
   manuscript: { name: '원고지 스승', ch: '稿', sub: '원고지 스승 · 원고지 쓰는 법', quote: '칸에 맞춰 바르게 쓰는 것이 시작이오.', items: ['원고지'] },
 };
 
-function ScoreCard({ scores, onMore }: { scores: Score[]; onMore: () => void }) {
+// 평가 결과를 대화창 위에 고정해 두고 접었다 펼 수 있게 한다. 처음 만날 땐 펼친 채(화면의 1/4~1/3), 이후엔 학생이 고른 상태를 기억한다.
+function EvalPanel({ scores, open, onToggle, onMore }: { scores: Score[]; open: boolean; onToggle: () => void; onMore: () => void }) {
   const areas = (['표현', '구성', '내용'] as const).map(a => {
     const xs = scores.filter(s => s.area === a).map(s => s.score);
     return { a, avg: xs.reduce((s, x) => s + x, 0) / Math.max(1, xs.length) };
@@ -22,17 +26,25 @@ function ScoreCard({ scores, onMore }: { scores: Score[]; onMore: () => void }) 
   const min = Math.min(...areas.map(x => x.avg));
   const weak = scores.filter(s => s.score <= 1);
   return (
-    <div className="card" style={{ padding: 14 }}>
-      <div className="small" style={{ color: 'var(--red)', fontWeight: 700, marginBottom: 6 }}>평가 요약</div>
-      {areas.map(x => (
-        <div key={x.a} style={{ display: 'grid', gridTemplateColumns: '36px 1fr 30px', alignItems: 'center', gap: 8, fontSize: 13 }}>
-          <b style={{ color: x.avg === min ? 'var(--red)' : undefined }}>{x.a}</b>
-          <div className="bar grow"><i style={{ width: `${(x.avg / 3) * 100}%`, background: x.avg === min ? 'var(--red)' : AREA_COLOR[x.a] }} /></div>
-          <b style={{ textAlign: 'right' }}>{x.avg.toFixed(1)}</b>
+    <div className={`evalpanel ${open ? 'open' : ''}`}>
+      <button className="evalhead" onClick={onToggle} aria-expanded={open}>
+        <b>내 평가 결과</b>
+        {!open && <span className="mini">{areas.map(x => <span key={x.a}>{x.a}<Mapae score={x.avg} size={16} /></span>)}</span>}
+        <span className="caret">{open ? '접기 ▴' : '펼치기 ▾'}</span>
+      </button>
+      {open && (
+        <div className="evalbody">
+          {areas.map(x => (
+            <div key={x.a} className="evalrow">
+              <b style={{ color: x.avg === min ? 'var(--red)' : undefined }}>{x.a}</b>
+              <div className="bar grow"><i style={{ width: `${(x.avg / 3) * 100}%`, background: AREA_COLOR[x.a] }} /></div>
+              <span style={{ justifySelf: 'end', display: 'inline-flex' }}><Mapae score={x.avg} size={26} /></span>
+            </div>
+          ))}
+          {weak.length > 0 && <div className="small muted">부족한 항목 · {weak.map(w => `${w.item}(${w.label})`).join(', ')}</div>}
+          <button className="chip" style={{ alignSelf: 'flex-start' }} onClick={onMore}>평가 자세히 보기 ›</button>
         </div>
-      ))}
-      {weak.length > 0 && <div className="small muted" style={{ marginTop: 6 }}>부족한 항목 · {weak.map(w => `${w.item}(${w.label})`).join(', ')}</div>}
-      <button className="chip" style={{ marginTop: 8 }} onClick={onMore}>평가 자세히 보기 ›</button>
+      )}
     </div>
   );
 }
@@ -42,7 +54,7 @@ function TeacherCard({ sp }: { sp: Exclude<Speaker, 'student' | 'hunjang'> }) {
   return (
     <div className="card" style={{ textAlign: 'center', padding: 18 }}>
       <div className="small" style={{ color: 'var(--red)' }}>새로운 스승이 입장했어요</div>
-      <div className={`avatar av-${sp}`} style={{ width: 54, height: 54, fontSize: 24, margin: '10px auto 6px' }}>{p.ch}</div>
+      <div style={{ display: 'flex', justifyContent: 'center', margin: '10px auto 6px' }}><Face sp={sp} ch={p.ch} size={64} /></div>
       <div className="serif" style={{ fontSize: 20, fontWeight: 700 }}>{p.name}</div>
       <div className="small muted">{p.sub}</div>
       {p.quote && <div className="notice" style={{ margin: '10px 0 6px', background: '#f6e7df', color: 'var(--ink)' }}>“{p.quote}”</div>}
@@ -50,13 +62,56 @@ function TeacherCard({ sp }: { sp: Exclude<Speaker, 'student' | 'hunjang'> }) {
   );
 }
 
-function Bubble({ m }: { m: ChatMessage }) {
+// 표현 스승의 "- 「틀린 말」→「고친 말」: 설명" 줄에서 설명 부분을 강조한다
+const FIX_LINE = /^(\s*-\s*「[^」]+」\s*→\s*「[^」]+」\s*[:：]\s*)(.+)$/;
+function richText(text: string) {
+  return text.split('\n').map((line, i, all) => {
+    const m = FIX_LINE.exec(line);
+    const nl = i < all.length - 1 ? '\n' : '';
+    return m ? <span key={i}>{m[1]}<span className="explain">{m[2]}</span>{nl}</span> : <span key={i}>{line}{nl}</span>;
+  });
+}
+
+// 카톡처럼 긴 말은 앞부분만 보여 주고 "전체보기"로 다 읽게 한다(줄 수는 말풍선 폭 기준 대략으로 센다)
+const LINE_CHARS = 21, MAX_LINES = 11;
+const isLong = (t: string) => t.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / LINE_CHARS)), 0) > MAX_LINES;
+
+function Bubble({ m, cont = false }: { m: ChatMessage; cont?: boolean }) {
+  const [full, setFull] = useState(false);
   if (m.speaker === 'student') return <div className="bubble me">{m.text}</div>;
+  let text = m.text;
+  let tail = '';
+  if (m.speaker === 'expression') {
+    text = text.replace(/고친 문장에는/g, '고친 문장이나 단어에는');
+    // "그럼 이 문장을 직접 바르게 고쳐 써 보시구려: ..."는 따로 말풍선으로 뗀다
+    const k = text.search(/\n\s*그럼 이 문장/);
+    if (k > 0) { tail = text.slice(k).trim(); text = text.slice(0, k); }
+  }
+  const cls = `bubble them sp-${m.speaker}`;
+  const name = m.speaker_name || PERSONA[m.speaker].name;
+  const body = m.speaker === 'expression' ? richText(text) : text;
+  const long = isLong(text);
+  // 카톡처럼: 왼쪽 프사, 위에 이름, 아래 말풍선. 같은 사람이 이어 말하면 프사·이름 없이 말풍선만
   return (
-    <div className={`bubble them sp-${m.speaker}`}>
-      <div className="who"><span className={`avatar av-${m.speaker}`} style={{ width: 20, height: 20, fontSize: 10 }}>{PERSONA[m.speaker].ch}</span><span className="tag">{m.speaker_name || PERSONA[m.speaker].name}</span></div>
-      {m.text}
-    </div>
+    <>
+      <div className="msg">
+        {cont ? <span className="face-gap" /> : <Face sp={m.speaker} ch={PERSONA[m.speaker].ch} />}
+        <div className="col">
+          {!cont && <div className="name">{name}</div>}
+          <div className={cls}>
+            {long ? <>
+              <div className="clamp">{body}</div>
+              <button className="more" onClick={() => setFull(true)}>전체보기 ›</button>
+            </> : body}
+          </div>
+        </div>
+      </div>
+      {tail && <div className="msg"><span className="face-gap" /><div className="col"><div className={cls}>{tail}</div></div></div>}
+      {full && <Sheet drag onClose={() => setFull(false)}>
+        <div className="sheet-who"><Face sp={m.speaker} ch={PERSONA[m.speaker].ch} size={32} /><b>{name}</b></div>
+        <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'keep-all', overflowWrap: 'anywhere', fontSize: 15, lineHeight: 1.65 }}>{body}</div>
+      </Sheet>}
+    </>
   );
 }
 
@@ -67,6 +122,9 @@ export default function Hunjang() {
   const [turn, setTurn] = useState<TurnResponse | null>(null);
   const [firstScores, setFirstScores] = useState<Score[]>([]);
   const [subId, setSubId] = useState<string | undefined>();
+  const openKey = `evalOpen:${sid}`;
+  const [evalOpen, setEvalOpen] = useState(() => localStorage.getItem(openKey) !== '0'); // 처음엔 펼친 채
+  const toggleEval = () => setEvalOpen(o => { localStorage.setItem(openKey, o ? '0' : '1'); return !o; });
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -95,14 +153,14 @@ export default function Hunjang() {
     }
   };
   useEffect(() => { load(); }, [sid]); // eslint-disable-line
-  // 다음 말풍선: 학생 말은 바로, 스승 말은 '입력 중' 뒤에 글 길이만큼 기다렸다가. 평가 요약 뒤에는 조금 더 쉰다.
+  // 다음 말풍선: 학생 말은 바로, 스승 말은 '입력 중' 뒤에 글 길이만큼 기다렸다가. 
   useEffect(() => {
     if (shown >= msgs.length) return;
     const m = msgs[shown];
-    const ms = m.speaker === 'student' ? 0 : Math.min(2200, 600 + m.text.length * 18) + (shown === 1 && firstScores.length ? 1200 : 0);
+    const ms = m.speaker === 'student' ? 0 : Math.min(2200, 600 + m.text.length * 18) ;
     const t = setTimeout(() => setShown(n => n + 1), ms);
     return () => clearTimeout(t);
-  }, [shown, msgs, firstScores.length]);
+  }, [shown, msgs]);
   useEffect(() => { scrollToEnd(end.current); }, [shown, busy, turn?.ui.mode]);
 
   const apply = (t: TurnResponse) => {
@@ -127,7 +185,7 @@ export default function Hunjang() {
   };
   const onDiagramEnd = (r: ActionResponse) => { setDiagram(false); if (r.turn) apply(r.turn); else load(); };
 
-  if (!turn && !err) return <Screen back title="훈장님"><Loading text="훈장님을 모시는 중…" /></Screen>;
+  if (!turn && !err) return <Screen back title="서당" sub={<SeodangSteps step={3} />}><Loading text="훈장님을 모시는 중…" /></Screen>;
   const revealing = shown < msgs.length;
   const mode = revealing ? 'wait' : turn?.ui.mode ?? 'chat';
   // 머리글은 지금 말하고 있는 사람(마지막으로 뜬 스승 말풍선)
@@ -139,7 +197,11 @@ export default function Hunjang() {
 
   return (
     <Screen back onBack={() => (mode === 'ended' || mode === 'reevaluated' ? nav('/history') : setLeaveAsk(true))} sun={false}
-      title={<><span className={`avatar av-${persona}`}>{PERSONA[persona].ch}</span>{PERSONA[persona].name}</>}
+      sub={<>
+        <SeodangSteps step={mode === 'revision_offer' || mode === 'reevaluated' || mode === 'ended' ? 4 : 3} />
+        {firstScores.length > 0 && <EvalPanel scores={firstScores} open={evalOpen} onToggle={toggleEval} onMore={() => subId && nav(`/result/${subId}`)} />}
+      </>}
+      title="서당"
       bottom={mode === 'confirm_start' ? (
         <button className="btn dark" disabled={busy} onClick={() => send(turn?.ui.confirm_label || '네')}>{turn?.ui.confirm_label || '네, 배우겠습니다'}</button>
       ) : mode === 'chat' || mode === 'choose_items' || mode === 'wait' ? (
@@ -157,12 +219,11 @@ export default function Hunjang() {
           return (
             <div key={m.id + i} style={{ display: 'contents' }}>
               {first && <TeacherCard sp={m.speaker as 'expression'} />}
-              <Bubble m={m} />
-              {i === 0 && firstScores.length > 0 && <ScoreCard scores={firstScores} onMore={() => subId && nav(`/result/${subId}`)} />}
+              <Bubble m={m} cont={!first && i > 0 && msgs[i - 1].speaker === m.speaker} />
             </div>
           );
         })}
-        {(busy || (revealing && msgs[shown].speaker !== 'student')) && <div className="bubble them"><span className="typing"><i /><i /><i /></span></div>}
+        {(busy || (revealing && msgs[shown].speaker !== 'student')) && <div className="msg"><span className="face-gap" /><div className="bubble them"><span className="typing"><i /><i /><i /></span></div></div>}
         {err && <ErrorBox error={err} onRetry={() => setErr(null)} />}
 
         {mode === 'choose_items' && turn?.ui.candidates && (
@@ -199,30 +260,34 @@ export default function Hunjang() {
             <div className="small" style={{ color: 'var(--red)', fontWeight: 700, marginBottom: 6 }}>재평가 결과</div>
             {turn.ui.after.map((a, i) => {
               const b = turn.ui.before!.find(x => x.item === a.item) ?? turn.ui.before![i];
-              const up = a.score > (b?.score ?? 0);
+              const diff = a.score - (b?.score ?? a.score);
+              // 오른 항목은 빨간 글씨, 내려간 항목은 파란 글씨, 그대로면 검은 글씨
+              const color = diff > 0 ? 'var(--red)' : diff < 0 ? 'var(--blue)' : undefined;
               return (
-                <div key={a.item} className="row small" style={{ padding: '3px 0', borderBottom: '1px dashed var(--line)' }}>
-                  <span>{a.item}</span>
-                  <span style={{ textAlign: 'right', flex: 'none' }}>{b?.label} → <b style={{ color: up ? 'var(--red)' : undefined }}>{a.label}</b>{up ? ' ▲' : ''}</span>
+                <div key={a.item} className="row small" style={{ padding: '3px 0', borderBottom: '1px dashed var(--line)', alignItems: 'center' }}>
+                  <span style={{ color, fontWeight: diff ? 600 : undefined }}>{a.item}</span>
+                  <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    {b && <Mapae score={b.score} size={22} />}{b && <span className="muted">→</span>}<Mapae score={a.score} size={22} />
+                  </span>
                 </div>
               );
             })}
             <div className="row" style={{ marginTop: 12 }}>
-              <button className="btn light sm" onClick={() => nav('/history')}>답안 제출 이력</button>
+              <button className="btn light sm" onClick={() => nav('/history')}>글 제출 이력</button>
               {turn.ui.new_submission_id && <button className="btn dark sm" onClick={() => nav(`/result/${turn.ui.new_submission_id}`)}>평가 보기</button>}
             </div>
           </div>
         )}
         {mode === 'ended' && (
           <div className="row">
-            <button className="btn light sm" onClick={() => nav('/history')}>답안 제출 이력</button>
+            <button className="btn light sm" onClick={() => nav('/history')}>글 제출 이력</button>
             <button className="btn dark sm" onClick={() => nav('/seodang')}>새 논제 받기</button>
           </div>
         )}
         <div ref={end} />
       </div>
       {diagram && turn?.ui.lesson_id && <Portal><DiagramBoard lessonId={turn.ui.lesson_id} initial={turn.ui.view} onClose={() => setDiagram(false)} onEnded={onDiagramEnd} /></Portal>}
-      {leaveAsk && <Dialog title="서당을 나갈까요?" body="오늘 수업을 마치고 나가요. 이 답안은 답안 제출 이력에서 다시 서당으로 가져올 수 있어요." ok="나가기" cancel="더 배우기" onCancel={() => setLeaveAsk(false)} onOk={leave} />}
+      {leaveAsk && <Dialog title="서당을 나갈까요?" body="오늘 수업을 마치고 나가요. 이 답안은 글 제출 이력에서 다시 서당으로 가져올 수 있어요." ok="나가기" cancel="더 배우기" onCancel={() => setLeaveAsk(false)} onOk={leave} />}
     </Screen>
   );
 }

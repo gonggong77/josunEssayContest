@@ -180,5 +180,6 @@ export interface ActionResponse {
   turn: TurnResponse | null;
 }
 
-export const LABELS = ['하', '중', '상', '최상'] as const;
+// 항목 점수 0~3 → 동·은·금·옥 마패(예전 하·중·상·최상)
+export const LABELS = ['동패', '은패', '금패', '옥패'] as const;
 export const scoreLabel = (s: number) => LABELS[Math.max(0, Math.min(3, Math.round(s)))];

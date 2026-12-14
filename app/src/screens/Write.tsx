@@ -5,6 +5,7 @@ import Wongoji from '../components/Wongoji';
 import { MemoBar, MemoTab, useMemos } from '../components/Memo';
 import { memoSessionId } from '../api/services';
 import { Dialog, Screen, Sheet } from '../components/ui';
+import SeodangSteps from '../components/SeodangSteps';
 import { daysLeft, deadlineLabel, isClosed, useNow } from '../data/gwageoWeek';
 import { getDraft, memoKey, purgeClosedDrafts, setDraft, type Draft } from '../store';
 
@@ -33,16 +34,16 @@ export default function Write() {
   useEffect(() => { if (!d || closed) return; const t = setTimeout(() => setDraft(d), 400); return () => clearTimeout(t); }, [d, closed]);
   if (!d || closed) return null;
   const gw = d.source === 'gwageo';
-  const photo = () => { setDraft(d); nav('/ocr', { state: { topic: d.topic, categoryName: d.categoryName } }); };
+  const photo = () => { setDraft(d); nav('/ocr', { state: { topic: d.topic, categoryName: d.categoryName, source: d.source } }); };
   const submit = () => {
     if (sent.current) return;
     sent.current = true;
     setDraft(d);
     nav('/evaluating', { replace: true });
   };
-  const title = gw ? '과거시험 답안' : '서당 · 글쓰기';
+  const title = gw ? '과거시험 답안' : '서당';
   return (
-    <Screen back onBack={() => setLeave(true)} title={title} sun={false}
+    <Screen back onBack={() => setLeave(true)} title={title} sun={false} sub={gw ? undefined : <SeodangSteps step={2} />}
       right={!gw && <button className="camera" aria-label="사진으로 답안 내기" onClick={() => (d.text.trim() ? setAskPhoto(true) : photo())}>📷</button>}
       bottom={<>
         <MemoBar {...memo} />

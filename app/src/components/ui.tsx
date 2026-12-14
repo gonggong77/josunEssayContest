@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { GRADE_INFO, type Ranking } from '../api/services';
 
-export function Screen({ title, back, onBack, right, children, bottom, menu, sun = true }: {
+export function Screen({ title, back, onBack, right, children, bottom, menu, sun = true, sub }: {
   title?: ReactNode; back?: boolean; onBack?: () => void; right?: ReactNode; children: ReactNode; bottom?: ReactNode; menu?: boolean; sun?: boolean;
+  sub?: ReactNode; // 대제목 아래 줄(예: 서당 진행 단계)
 }) {
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
@@ -19,6 +20,7 @@ export function Screen({ title, back, onBack, right, children, bottom, menu, sun
         <h1>{title}</h1>
         <div className="right">{right}</div>
       </div>
+      {sub}
       <div className="content">{children}</div>
       {bottom && <div className="bottom">{bottom}</div>}
       {open && <SideMenu onClose={() => setOpen(false)} />}
@@ -30,7 +32,7 @@ export function SideMenu({ onClose }: { onClose: () => void }) {
   const nav = useNavigate();
   const here = location.hash.replace('#', '') || '/';
   const items: [string, string, string?][] = [
-    ['/', '과거시험'], ['/seodang', '서당'], ['/history', '답안 제출 이력'], ['/others', '다른 사람 글 보기', 'MVP 이후'], ['/settings', '설정'],
+    ['/', '과거시험'], ['/seodang', '서당'], ['/history', '글 제출 이력'], ['/others', '다른 사람 글 보기', 'MVP 이후'], ['/settings', '설정'],
   ];
   return (
     <>
@@ -144,10 +146,6 @@ export function useToast(): [ReactNode, (s: string) => void] {
 export function Seal({ grade, big }: { grade: Ranking['grade']; big?: boolean }) {
   const s = GRADE_INFO[grade].seal;
   return <div className={`seal ${big ? 'big' : ''} ${grade === '응시생' ? 'gray' : ''}`}>{s.slice(0, 1)}<br />{s.slice(1)}</div>;
-}
-
-export function Dots({ score }: { score: number }) {
-  return <span className="dots">{[0, 1, 2].map(i => <span key={i} className={i < score ? '' : 'off'}>●</span>)}</span>;
 }
 
 export function Loading({ text }: { text?: string }) {

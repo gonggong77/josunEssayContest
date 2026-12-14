@@ -19,6 +19,11 @@ export function setDraft(d: Draft) {
   const all = gwageoDrafts(); // 덮어쓰기 전에 먼저 읽어, 회차 없는 예전 임시저장도 챙긴다
   if (v.source === 'gwageo' && v.week) localStorage.setItem(GDKEY, JSON.stringify({ ...all, [v.week]: v }));
   else localStorage.setItem(GDKEY, JSON.stringify(all));
+  if (v.source === 'seodang') { // 서당 글은 논제마다 따로 남긴다(빈 글은 남기지 않음)
+    const sd = seodangDraftMap();
+    if (v.text.trim()) sd[v.topic.text] = v; else delete sd[v.topic.text];
+    localStorage.setItem(SDKEY, JSON.stringify(sd));
+  }
   localStorage.setItem(DKEY, JSON.stringify(v));
 }
 /** 제출한 글의 임시저장만 지운다(다른 회차 글은 그대로) */
@@ -26,8 +31,29 @@ export function removeDraft(d: Draft) {
   const all = gwageoDrafts();
   if (d.source === 'gwageo' && d.week) delete all[d.week];
   localStorage.setItem(GDKEY, JSON.stringify(all));
+  if (d.source === 'seodang') removeSeodangDraft(d.topic.text);
   const cur = getDraft();
   if (cur && cur.source === d.source && cur.topic.id === d.topic.id && cur.week === d.week) localStorage.removeItem(DKEY);
+}
+
+// 서당 임시저장: 논제 글을 이름표로 논제마다 하나씩. 서당 첫 화면 "쓰던 글 이어 쓰기"에 최근 것부터 보인다. 글을 내면 지운다.
+const SDKEY = 'josun.seodang.drafts.v1';
+function seodangDraftMap(): Record<string, Draft> {
+  let sd: Record<string, Draft> = {};
+  try { sd = JSON.parse(localStorage.getItem(SDKEY) || '{}'); } catch { /* 깨진 값이면 빈 목록 */ }
+  const cur = getDraft(); // 논제별 저장 전에 쓰던 서당 글 한 편
+  if (cur?.source === 'seodang' && cur.text?.trim() && !(cur.topic.text in sd)) sd[cur.topic.text] = cur;
+  return sd;
+}
+/** 쓰다 만 서당 글(최근 저장 순) */
+export function seodangDrafts(): Draft[] {
+  return Object.values(seodangDraftMap()).filter(d => d.text?.trim()).sort((a, b) => (b.savedAt ?? '').localeCompare(a.savedAt ?? ''));
+}
+export function removeSeodangDraft(topicText: string) {
+  const sd = seodangDraftMap();
+  if (topicText in sd) { delete sd[topicText]; localStorage.setItem(SDKEY, JSON.stringify(sd)); }
+  const cur = getDraft(); // 지금 열어 둔 칸에 같은 글이 남아 있으면 그것도 비운다(목록에 되살아나지 않게)
+  if (cur?.source === 'seodang' && cur.topic.text === topicText) localStorage.removeItem(DKEY);
 }
 
 // 과거시험 임시저장: 회차마다 따로 두고, 마감이 지난 회차의 글은 버린다(DKEY는 지금 열어 둔 글 하나)
