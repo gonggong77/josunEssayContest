@@ -179,6 +179,9 @@ def mock_raw_key(sentences):
 
 
 # ---------------- 진입점 ----------------
+UNDECIDABLE_MIN = 3   # 이 문장 수 이상이면 판정 불가를 한 번 되묻는다(프롬프트 v4의 '두 문장 이하'와 같은 기준. v3의 5는 골든 G12 4문장 글을 막았다)
+
+
 def make_answer_key(topic, sentences, params, maker=None):
     """반환 (정답지, meta). 정답지 type 이 undecidable 이어도 정상 반환한다(구성 스승 수업은 못 함)."""
     c = settings(params)
@@ -202,6 +205,17 @@ def make_answer_key(topic, sentences, params, maker=None):
         try:
             raw = json.loads(text)
             key = dt.validate_answer_key(raw, n_sentences=n, topic=topic)
+            # 12/15 골든 B G14: 10문장 일화 글을 '논증 구조가 없다'며 판정 불가로 냈다. 문장이 넉넉하면 한 번은 되묻는다
+            if (key["type"] == dt.UNDECIDABLE and len(ss) >= UNDECIDABLE_MIN and attempt < int(c["최대시도"])
+                    and not any(x.get("undecidable_retry") for x in meta["notes"])):
+                meta["notes"].append({"try": attempt, "undecidable_retry": True, "type_reason": key.get("type_reason")})
+                messages = messages + [
+                    {"role": "assistant", "content": content},
+                    {"role": "user", "content": f"이 답안은 {len(ss)}문장이고 문장들이 이어져 있어 짜임을 읽을 수 있다. undecidable 로 두지 말고 "
+                                                "6유형 가운데 가장 가까운 유형을 골라 정답지 전체를 다시 내라. 경험담 중심이면 깨달은 점을 특성으로 "
+                                                "삼는 요약·설명형이나, 경험에서 끌어낸 생각을 입장으로 삼는 주장·논증형으로 놓는다. "
+                                                "논제에 답했는지는 따지지 않는다. 답안에 없는 내용을 지어내지 않는다."}]
+                continue
             meta["latency_ms"] = int((time.time() - t0) * 1000)
             return key, meta
         except json.JSONDecodeError as e:

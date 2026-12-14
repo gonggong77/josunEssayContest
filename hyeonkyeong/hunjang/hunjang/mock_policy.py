@@ -149,13 +149,15 @@ def _hunjang(history):
         if name == "teach_content":
             taught = _assistant_texts(history, after=i, speaker="hunjang")
             if not taught:
-                if res.get("items") == ["분량의 적절성"]:
+                if res.get("items") == ["분량의 적절성"]:   # 12/14 Q6: 짧게 짚고 질문 하나. 학생이 답한 뒤에만 짚어 주고 끝낸다
                     n, goal = res.get("글자수"), res.get("제시분량")
                     how = "짧구먼" if n and goal and n < goal else "길구먼"
-                    return _say(f"자네 글은 {n}자로, 제시한 {goal}자보다 너무 {how}. 다음부터는 분량을 지켜 쓰는 연습을 하게나.",
-                                _call("complete_lesson", lesson_id=lid, summary="분량이 맞지 않아 짧게 훈수만 함"))
+                    q = res.get("질문") or "다음 글에서는 분량을 어떻게 맞추면 좋겠나?"
+                    return _say(f"자네 글은 {n}자로, 제시한 {goal}자보다 너무 {how}. {q}")
                 return _say(_content_lesson_text(res))
             student = [u for j, u in users if j > taught[0][0] and not u.startswith("[")]
+            if student and res.get("items") == ["분량의 적절성"]:
+                return _volume_reply(res, lid, student)
             if student:
                 return _content_reply(res, lid, student)
             return _say("천천히 생각해 보고 답해 주게나.")
@@ -173,7 +175,8 @@ def _hunjang(history):
             hard = [_items_of(e[2].get("lesson_id"), lessons) for e in ev if e[1] == "complete_lesson" and "error" not in e[3]
                     and _struggled(e[2].get("summary", ""))]
             msg += (f"특히 '{hard[0]}'에서 애를 먹었으니, 그 부분부터 살려 자네 글을 한번 고쳐 보면 어떻겠나? " if hard
-                    else "배운 것을 살려 자네 글을 한번 고쳐 보면 어떻겠나? ")
+                    else "배운 것을 살려 자네 글을 한번 고쳐 보면 어떻겠나? " if n
+                    else "평가에서 짚은 곳을 살펴 자네 글을 한번 고쳐 보면 어떻겠나? ")   # 12/14 Q8: 배운 것이 없으면 '배운 것을 살려'라 하지 않는다
             msg += "억지로 할 것은 없으니, 고치지 않고 서당을 나가도 괜찮네."
             return _say(msg, _call("recommend_revision"))
         return _say("글을 고쳐 보겠거든 '글 고치기'를, 오늘은 여기까지라면 '서당 나가기'를 누르게나.")
@@ -188,7 +191,7 @@ def _hunjang(history):
                         _call("call_structure_teacher", lesson_id=lid))
         mk = _last(ev, "make_diagram_answer_key")
         if mk and not mk[3].get("ok"):
-            return _say("도식을 그리기가 쉽지 않구먼. 짜임 공부는 내가 직접 해 주겠네.", _call("teach_content", lesson_id=lid))
+            return _say(f"자네 글을 도식으로 옮기기가 쉽지 않구먼. 그럼 '{items}'은(는) 내가 직접 보겠네.", _call("teach_content", lesson_id=lid))
         return _say(f"{lead}다음은 '{items}'일세. 구성 스승께 보여 드리려면 자네 글을 도식으로 옮겨야 하니 잠시 기다리게.",
                     _call("make_diagram_answer_key"))
     if t == "manuscript":
@@ -248,8 +251,10 @@ def _memo_lead(done_event, lessons):
         return "수고했네. "
     if "오류가 없어" in args.get("summary", ""):
         return f"'{items}'은 깔끔했다니 다행이구먼. "
-    return (f"앞의 '{items}' 공부는 어려워했어도 끝까지 붙들었구먼. " if _struggled(args.get("summary", ""))
-            else f"앞의 '{items}' 공부는 잘 해냈구먼. ")
+    if _struggled(args.get("summary", "")):   # 12/15 골든 B: '끝까지 붙들었구먼' 대신 사실만(graph.memo_lead와 같은 꼴)
+        from .graph import memo_lead
+        return memo_lead(items.split("', '"), sum(1 for l in lessons if l.get("status") == "done") - 1)
+    return f"앞의 '{items}' 공부는 잘 해냈구먼. "
 
 
 def _pick(res):
@@ -318,6 +323,13 @@ def _content_reply(res, lid, answers):
     crit = (mat.get("기준") or "").rstrip(".")
     return end(f"괜찮네, 오늘은 내가 정리해 주지. 이 항목의 요점은 '{crit}'일세. 다음 글을 쓸 때 이것 하나만 떠올려 보게.",
                "힌트 3단계에도 어려워해 요점을 정리해 줌")
+
+
+def _volume_reply(res, lid, answers):
+    """분량 수업(12/14 Q6): 학생 답을 받는 말은 서버와 같은 규칙(tools.volume_turn)."""
+    from .tools import volume_turn
+    text, memo = volume_turn(res.get("글자수"), res.get("제시분량"), answers)
+    return _say(text, _call("complete_lesson", lesson_id=lid, summary=memo)) if memo else _say(text)
 
 
 def _content_lesson_text(res):
