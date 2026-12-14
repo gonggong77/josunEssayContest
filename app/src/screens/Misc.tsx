@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/backend';
-import { getConfig, setConfig, type AppConfig } from '../api/config';
+import { getConfig, setConfig, type AppConfig, evalModeLabel } from '../api/config';
 import type { Source, SubmissionDetail, SubmissionSummary } from '../api/types';
 import { aiHealth, gradeOf, GRADE_INFO } from '../api/services';
 import Wongoji from '../components/Wongoji';
@@ -320,7 +320,7 @@ export function Settings() {
         </div>
         <button className="btn light sm" onClick={() => setReset(true)}>휴대폰에 저장된 목업 기록 지우기</button>
       </div>
-      <div className="small muted" style={{ marginTop: 12, textAlign: 'center' }}>조선논술대전 앱 0.1 · 평가 LLM 연결 전(목업 평가)</div>
+      <div className="small muted" style={{ marginTop: 12, textAlign: 'center' }}>조선논술대전 앱 0.1 · {evalModeLabel(c.mode)}</div>
       {reset && <Dialog title="기록을 지울까요?" body="휴대폰 목업 모드의 답안 이력·수업·메모·임시저장이 모두 지워져요. 서버 기록은 그대로예요." ok="지우기" cancel="취소" onCancel={() => setReset(false)}
         onOk={() => { Object.keys(localStorage).filter(k => k.startsWith('josun.') && k !== 'josun.config.v1').forEach(k => localStorage.removeItem(k)); setReset(false); }} />}
     </Screen>

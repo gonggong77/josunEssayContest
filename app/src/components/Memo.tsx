@@ -65,17 +65,21 @@ export function MemoBar({ memos, add, sessionId, remaining, setRemaining }: Retu
       setSheet({ q: text, answer: { id: `err_${Date.now()}`, q: text, a: (e as Error).message, refused: true, keep: false, at: new Date().toISOString() } });
     } finally { sending.current = false; setBusy(false); }
   };
+  // 질문 입력줄. 답 시트가 열리면 시트 안에도 같은 입력줄을 두어, 시트를 닫지 않고 다음 질문을 할 수 있게 한다(QA 12/14 U10)
+  const inputBar = (inSheet: boolean) => (
+    <div className="memobar" style={inSheet ? { marginTop: 4 } : undefined}>
+      <span className="memopic"><MemoIcon /></span>
+      <label className="memosay">
+        <textarea rows={2} value={q} disabled={used} aria-label={inSheet ? '메모봇에게 다음 질문' : '메모봇에게 질문'} enterKeyHint="send"
+          onChange={e => setQ(e.target.value.replace(/\n/g, ' '))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); ask(); } }}
+          placeholder={used ? '메모봇 질문 5번을 다 썼어요' : inSheet ? '이어서 물어보기' : '메모봇에게 배경지식 묻기\n(예: 발해는 어떻게 멸망했어?)'} />
+      </label>
+      <button className="send" aria-label={inSheet ? '다음 질문 보내기' : '보내기'} disabled={!q.trim() || busy || used} onClick={ask}><SendIcon /></button>
+    </div>
+  );
   return (
     <>
-      <div className="memobar">
-        <span className="memopic"><MemoIcon /></span>
-        <label className="memosay">
-          <textarea rows={2} value={q} disabled={used} aria-label="메모봇에게 질문" enterKeyHint="send"
-            onChange={e => setQ(e.target.value.replace(/\n/g, ' '))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); ask(); } }}
-            placeholder={used ? '메모봇 질문 5번을 다 썼어요' : '메모봇에게 배경지식 묻기\n(예: 발해는 어떻게 멸망했어?)'} />
-        </label>
-        <button className="send" aria-label="보내기" disabled={!q.trim() || busy || used} onClick={ask}><SendIcon /></button>
-      </div>
+      {inputBar(false)}
       <div className="small muted" style={{ marginTop: -4, paddingLeft: 8 }}>낱말 뜻과 배경지식만 답해요. 글쓰기는 도와드리지 않아요. ({memos.length}개 저장됨{remaining !== null ? ` · 남은 질문 ${remaining}번` : ''})</div>
       {sheet && (
         <Sheet drag onClose={() => setSheet(null)}>
@@ -89,6 +93,7 @@ export function MemoBar({ memos, add, sessionId, remaining, setRemaining }: Retu
           <div className="small" style={{ color: !answer || answer.refused ? 'var(--ink2)' : 'var(--red)', margin: '10px 0' }}>
             {!answer ? '답을 찾고 있어요' : !answer.keep ? '이 질문은 메모로 남기지 않았어요.' : `✓ 답변이 메모로 저장됐어요 (메모 ${memos.length})`}
           </div>
+          {answer && inputBar(true)}
         </Sheet>
       )}
     </>

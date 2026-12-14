@@ -17,3 +17,8 @@ export function getConfig(): AppConfig {
 export function setConfig(c: Partial<AppConfig>) {
   localStorage.setItem(KEY, JSON.stringify({ ...getConfig(), ...c }));
 }
+
+// 설정 화면 맨 아래 한 줄(QA 12/14 U1: 서버 모드인데 '평가 LLM 연결 전(목업 평가)'로 보였다)
+export function evalModeLabel(mode: AppConfig['mode']) {
+  return mode === 'server' ? '서버 모드 · 평가 LLM으로 평가' : '휴대폰 목업 모드 · 목업 평가(서버 없이 시연용)';
+}

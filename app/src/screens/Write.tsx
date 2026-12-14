@@ -7,6 +7,7 @@ import { memoSessionId } from '../api/services';
 import { Dialog, Screen, Sheet } from '../components/ui';
 import SeodangSteps from '../components/SeodangSteps';
 import { daysLeft, deadlineLabel, isClosed, useNow } from '../data/gwageoWeek';
+import { submitBlockReason } from './writeRules';
 import { getDraft, memoKey, purgeClosedDrafts, setDraft, type Draft } from '../store';
 
 // 사진을 찍고 돌아오면 이 화면이 뒤로가기 기록에 겹친다. "나가기"를 누르면 겹친 화면은 건너뛴다.
@@ -42,12 +43,14 @@ export default function Write() {
     nav('/evaluating', { replace: true });
   };
   const title = gw ? '과거시험 답안' : '서당';
+  const blocked = submitBlockReason(d.text);
   return (
     <Screen back onBack={() => setLeave(true)} title={title} sun={false} sub={gw ? undefined : <SeodangSteps step={2} />}
       right={!gw && <button className="camera" aria-label="사진으로 답안 내기" onClick={() => (d.text.trim() ? setAskPhoto(true) : photo())}>📷</button>}
       bottom={<>
         <MemoBar {...memo} />
-        <button className="btn dark" disabled={d.text.replace(/\s/g, '').length < 10} onClick={submit}>{gw ? '답안 제출하기' : '제출하고 평가받기'}</button>
+        <button className="btn dark" disabled={!!blocked} onClick={submit}>{gw ? '답안 제출하기' : '제출하고 평가받기'}</button>
+        {blocked && <div className="small muted" role="status" style={{ textAlign: 'center' }}>{blocked}</div>}
         {gw && <div className="small" style={{ textAlign: 'center', color: 'var(--red)' }}>회차마다 한 번만 낼 수 있어요</div>}
       </>}>
       <button className="card" style={{ width: '100%', textAlign: 'left', padding: '10px 14px', marginBottom: 10, display: 'flex', gap: 8 }} onClick={() => setShowTopic(true)}>
