@@ -12,7 +12,7 @@
  6) 3~5에서 답을 못 냈으면 Claude API에 묻는다(claude_fallback.py, 위키백과에서 찾은 글도 같이 넘김).
     출처 "AI 답변 · 틀릴 수 있어요". 하루 전체 300회·학생당 10회, 같은 질문은 그날 받은 답을 다시 쓴다. Claude도 모르면 "확실한 정보를 찾지 못했어요"
 
-세션(시험 한 번 = session_id): 과거시험은 질문 5회 제한, 서당은 제한 없음. 메모와 질문 기록은 submit()에서 삭제한다.
+세션(시험 한 번 = session_id): 과거시험은 질문 5회 제한(거절된 질문은 세지 않음), 서당은 제한 없음. 메모와 질문 기록은 submit()에서 삭제한다.
 서버 메모리에만 둔다(앱 연결 때 DB로 옮김).
 
 사용 예:
@@ -550,7 +550,6 @@ class MemoService:
         lim = LIMIT[st["mode"]]
         if lim is not None and st["count"] >= lim:
             return {"type": "limit", "message": LIMIT_MSG, "remaining": 0}
-        st["count"] += 1
         # 세션 id는 앱이 "학생ID:source:topic.id"로 만든다 → 앞부분이 학생 ID(Claude 하루 10회 제한에 씀)
         r = self.answer(question, st["problem"], student=session_id.split(":")[0])
         print(f"[메모봇] {question!r} → {r['type']}/{r.get('source') or r.get('kind') or '-'} "
@@ -558,6 +557,10 @@ class MemoService:
         if r["type"] == "answer":
             st["memos"].append({"q": question, "headline": r["headline"], "body": r["body"], "source": r["source"],
                                 "at": time.time()})
+        # 횟수는 답을 낸 뒤에 센다. 거절(대필·채점 요청 등)은 세지 않는다(B6, 12-14 앱 QA: 거절 2번이 5회에서 빠져 답은 3개뿐).
+        # 찾지 못함(not_found)은 실제로 찾아본 질문이라 센다.
+        if r["type"] != "refuse":
+            st["count"] += 1
         st["log"].append({"q": question, "type": r["type"]})
         r["remaining"] = None if lim is None else lim - st["count"]
         return r

@@ -113,7 +113,7 @@ kill <app.py 프로세스 번호>              # 끄기(OCR 작업 프로세스�
 
 ### POST /memo/sessions
 
-`mode`: `gwageo`(과거시험, 질문 5번까지) 또는 `seodang`(서당, 제한 없음). `problem`은 지금 논제 글(낱말 뜻 고르기에만 씀).
+`mode`: `gwageo`(과거시험, 질문 5번까지. 거절된 질문은 세지 않음) 또는 `seodang`(서당, 제한 없음). `problem`은 지금 논제 글(낱말 뜻 고르기에만 씀).
 
 ```json
 {"session_id": "exam_123", "mode": "gwageo", "problem": "[문제] 저작권 보호 기간을 늘리는 것은 ..."}
