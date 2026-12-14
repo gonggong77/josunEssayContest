@@ -47,7 +47,16 @@ def _build_correct(sess, key, given):
             sess["connect"](pid_of[e["from"]], pid_of[e["to"]])
 
 
-def run_case(rt, case, max_turns=15):
+def _volume_gap(ev):
+    """분량 질문에 가상 학생이 할 답: '약 N자 더 쓰겠습니다'."""
+    it = next((x for x in ev.get("항목", []) if x.get("이름") == "분량의 적절성"), {})
+    n, goal = it.get("글자수"), it.get("제시분량")
+    if not isinstance(n, int) or not isinstance(goal, int):
+        return "분량을 맞춰 더 쓰겠습니다."
+    return f"{goal - n}자쯤 더 쓰겠습니다." if n < goal else f"{n - goal}자쯤 줄이겠습니다."
+
+
+def run_case(rt, case, max_turns=20):
     """반환: {"turns": [...응답], "state": 마지막 그래프 상태, "latency_ms": [...], "error": None|str}"""
     ev = case["eval_json"]
     script = case.get("script", {})
@@ -100,8 +109,14 @@ def run_case(rt, case, max_turns=15):
             else:
                 last = next((m for m in reversed(r["messages"]) if m["speaker"] != "student"), None)
                 q = (_quoted_sentence(last["text"]) if last else None) or q   # 다시 고쳐 쓰라 할 때는 앞서 보여 준 문장
+                vol = _volume_gap(ev) if last and last["speaker"] == "hunjang" and "몇 자" in last["text"] else None
                 if last and last["speaker"] == "expression":
                     ans = _fix(q) if q else "말씀하신 곳을 고쳐서 바르게 다시 써 보았습니다. 알맞은 낱말로 바꾸었습니다."
+                elif vol is not None:   # 분량 수업 질문(12/14 Q6): 모자란(넘친) 글자 수로 답한다. 대본 답은 쓰지 않는다
+                    r = rt.message(sid, vol)
+                    lat.append(int((time.time() - t1) * 1000))
+                    turns.append(r)
+                    continue
                 else:
                     ans = "제 글에 구체적인 예와 까닭을 더 넣고, 저만의 생각을 분명하게 밝혀 보겠습니다."
                 if script.get("say"):   # 학습 데이터용 가상 학생(여러 반응)
@@ -253,9 +268,13 @@ def check_case(case, run):
     if vol is None:
         res["분량_짧은_훈수"] = {"pass": None}
     else:
+        # 12/14 Q6: 분량 수업은 짧게 짚고 질문 하나를 한 뒤, 학생이 답한 다음에만 칭찬하고 끝낸다(예전 '질문 없는 훈수'를 바꿈)
         end_i = next((i for i, n, a, r, _ in log if i > vol and n == "complete_lesson" and "error" not in r), len(msgs))
         span = msgs[vol + 1:end_i + 1]
-        ok10 = not any(m["role"] == "user" for m in span) and not any("?" in (m.get("content") or "") for m in span if m["role"] == "assistant")
+        first_user = next((k for k, m in enumerate(span) if m["role"] == "user"), None)
+        before = [m.get("content") or "" for m in span[:first_user] if m["role"] == "assistant"]
+        ok10 = (first_user is not None and any("?" in t for t in before)
+                and not any(w in t for t in before for w in ("잘 해냈", "해냈구먼", "훌륭")))
         res["분량_짧은_훈수"] = {"pass": ok10}
     if case.get("script", {}).get("answers"):
         res.update(multiturn_checks(case, run))

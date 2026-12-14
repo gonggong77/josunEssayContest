@@ -3181,15 +3181,13 @@
       "items": [
        "주제의 명료성"
       ]
-     },
-     {
-      "teacher": "hunjang",
-      "items": [
-       "설명의 구체성"
-      ]
      }
     ],
-    "candidates": []
+    "candidates": [],
+    "deferred": [
+     "설명의 구체성"
+    ],
+    "note": "2026-12-14 Q7: 필수 수업은 4개까지(진단.필수_수업_최대수). 설명의 구체성은 다음 서당으로 미룸"
    },
    "script": {
     "structure": "give_up",

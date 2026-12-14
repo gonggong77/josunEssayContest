@@ -123,20 +123,160 @@ def _norm(s):
     return re.sub(r"\s+", " ", s).strip()
 
 
-def fill_quotes(text, sents):
-    """반환 (학생에게 보일 말, 바꾼 것 [(원래, 바꾼)]). sents: [(번호, 문장)]"""
-    if not text or not sents or not CLIP_RE.search(text):
+SAID_STRIP = re.compile(r"[\"'“”‘’「」ㅋㅎㅠㅜ]+")
+
+
+def said_pool(said):
+    """학생 말(대화 기록) → 따온 말을 찾을 곳: 말 한 문장씩, 그다음 말 전체. 스승은 따올 때 따옴표·웃음 글자를 떼고 옮긴다(Q2)."""
+    sents, whole = [], []
+    for s in said or []:
+        t = _norm(SAID_STRIP.sub("", s or ""))
+        if not t:
+            continue
+        sents += [x.strip() for x in re.split(r"(?<=[.?!])\s+", t) if x.strip()]
+        whole.append(t)
+    return sents, whole
+
+
+def fill_quotes(text, sents, said=None):
+    """반환 (학생에게 보일 말, 바꾼 것 [(원래, 바꾼)]). sents: [(번호, 문장)] 학생 글, said: [학생이 한 말] (글에서 못 찾으면 여기서 찾는다)"""
+    if not text or not (sents or said) or not CLIP_RE.search(text):
         return text, []
-    pool = [_norm(t) for _, t in sents if isinstance(t, str) and t.strip()]
+    pools = [[_norm(t) for _, t in sents or [] if isinstance(t, str) and t.strip()], *said_pool(said)]
     changed = []
 
     def put(m):
         head = _norm(m.group(2))
-        hits = [s for s in pool if s.startswith(head)] or [s for s in pool if head in s]
-        if len(hits) != 1:
+        hits = []
+        for pool in pools:
+            hits = [s for s in pool if s.startswith(head)] or [s for s in pool if head in s]
+            if hits:
+                break
+        if len(set(hits)) != 1:
             return m.group(0)
         full = hits[0].rstrip(".!?。 ")
         changed.append((m.group(0), full))
         return f"{m.group(1)}{full}{m.group(3)}"
 
     return CLIP_RE.sub(put, text), changed
+
+
+# ---------- 따온 말 뒤 조사 (2026-12-14 Q5) ----------
+# 모델은 따온 말 뒤 조사를 '을'로 굳혀 쓴다("'…연락할 수 있다'을"). 따옴표 안 마지막 글자의 받침에 맞춘다.
+JOSA_RE = re.compile(r"(을|를|은|는|이|가|과|와|으로|로)(?=[\s,.!?]|$)")
+JOSA_PAIR = {"을": ("을", "를"), "를": ("을", "를"), "은": ("은", "는"), "는": ("은", "는"), "이": ("이", "가"), "가": ("이", "가"),
+             "과": ("과", "와"), "와": ("과", "와"), "으로": ("으로", "로"), "로": ("으로", "로")}
+QUOTE_SPAN = re.compile(r"'[^'\n]*'|‘[^’\n]*’|\"[^\"\n]*\"|“[^”\n]*”|「[^」\n]*」")
+
+
+def _final(ch):
+    """받침 번호(0=없음, 8=ㄹ), 한글이 아니면 None."""
+    return (ord(ch) - 0xAC00) % 28 if "가" <= ch <= "힣" else None
+
+
+def fix_josa(text):
+    """반환 (고친 말, 바꾼 수). 따옴표로 닫힌 말 바로 뒤 조사를 그 말의 끝 글자 받침에 맞춘다."""
+    if not text:
+        return text, 0
+    out, last, n = [], 0, 0
+    for q in QUOTE_SPAN.finditer(text):
+        m = JOSA_RE.match(text, q.end())
+        if not m:
+            continue
+        inner = re.sub(r"[\s.…?!,~]+$", "", q.group(0)[1:-1])
+        f = _final(inner[-1]) if inner else None
+        if f is None:
+            continue
+        j = m.group(1)
+        with_f, without_f = JOSA_PAIR[j]
+        want = (without_f if f in (0, 8) else with_f) if j in ("으로", "로") else (with_f if f else without_f)
+        if want == j:
+            continue
+        out.append(text[last:q.end()] + want)
+        last = q.end() + len(j)
+        n += 1
+    out.append(text[last:])
+    return "".join(out), n
+
+
+# ---------- 상투어 변주 (2026-12-14 Q1) ----------
+# 학습 데이터(목업 훈장님)의 맺음말·힌트 머리말이 굳어서 한 세션에 같은 말이 일곱 번 나왔다("그렇게 글에 보태면 훨씬 단단해지겠네").
+# 알려진 상투어는 이 세션에서 아직 안 쓴 말로 바꾼다(세션마다 고르는 차례도 달리 해 세션끼리도 덜 겹치게).
+STOCK = [
+    (re.compile(r"(?:바로 )?그렇게 글에 보태면 (?:훨씬|한결) 단단해지(?:겠네|네)\.?"),
+     ["그렇게 글에 보태면 훨씬 단단해지겠네.", "그 생각을 글에 옮기면 한결 나아지겠네.", "다음에 고쳐 쓸 때 꼭 살려 보게.",
+      "이것만 챙겨도 글이 한결 또렷해지네.", "그 점을 글에 담으면 읽는 이가 더 잘 알아듣겠지.", "이 깨달음을 글에 고스란히 옮겨 보게나."]),
+    (re.compile(r"괜찮네, 처음엔 다 어렵지\."),
+     ["괜찮네, 처음엔 다 어렵지.", "걱정 말게, 누구나 처음엔 막히는 법일세.", "괜찮네, 천천히 생각해도 되네.", "그럴 수 있지, 서두를 것 없네."]),
+    (re.compile(r"음, 그건 이 항목과는 조금 거리가 있네\."),
+     ["음, 그건 이 항목과는 조금 거리가 있네.", "허허, 그 이야기는 잠시 접어 두세.", "그건 나중에 이야기하고, 지금 공부로 돌아오세."]),
+    (re.compile(r"질문을 좁혀 보세\."),
+     ["질문을 좁혀 보세.", "더 쉽게 물어보겠네.", "하나만 콕 집어 묻겠네.", "범위를 줄여 보세."]),
+    (re.compile(r"이 공부는 여기까지 하세\."),
+     ["이 공부는 여기까지 하세.", "이 항목은 이만하면 되었네.", "이번 공부는 여기서 매듭짓세.", "이 항목은 이쯤에서 마치세."]),
+    (re.compile(r"바로 그것일세!"),
+     ["바로 그것일세!", "옳게 짚었네!", "그렇지, 잘 보았네!", "맞네, 그게 요점일세!"]),
+    (re.compile(r"좋은 생각일세!"),
+     ["좋은 생각일세!", "그럴듯한 생각이구먼!", "제법 쓸 만한 생각일세!", "괜찮은 생각이네!"]),
+    (re.compile(r"조금만 더 말해 주겠나\?"),
+     ["조금만 더 말해 주겠나?", "한마디만 더 보태 주겠나?", "조금 더 풀어서 말해 보겠나?"]),
+]
+# 논제와 어긋난 글(독해력 수업)에서 '글에 보태라'는 맺음말은 엉뚱하다(L07). 이때는 이 말로 바꾼다.
+TOPIC_CLOSE = "다음에는 논제를 먼저 읽고, 그 물음에 답하는 글을 써 보게."
+
+
+def vary(text, used, seed=0, topic_lesson=False):
+    """반환 (바꾼 말, 바꾼 수). used: 이 세션에서 학생에게 이미 보인 말들."""
+    if not text:
+        return text, 0
+    seen = "\n".join(used or [])
+    n = 0
+    for k, (pat, forms) in enumerate(STOCK):
+        def put(m, forms=forms, k=k):
+            nonlocal n, seen
+            if k == 0 and topic_lesson:
+                pick = TOPIC_CLOSE
+            else:
+                start = (seed + k) % len(forms)
+                order = forms[start:] + forms[:start]
+                fresh = [f for f in order if f not in seen]
+                pick = fresh[0] if fresh else min(order, key=seen.count)
+            if pick != m.group(0):
+                n += 1
+            seen += "\n" + pick
+            return pick
+        text = pat.sub(put, text)
+    return text, n
+
+
+def is_stock(sentence):
+    return any(p.search(sentence) for p, _ in STOCK)
+
+
+# ---------- 내용 수업 질문에 대상 문장 넣기 (2026-12-14 Q3) ----------
+# 모델이 "같은 꼴로 시작하는 문장 하나를…"처럼 어느 문장인지 안 짚고 묻는다. 학생 글 문장을 하나도 따오지 않았으면
+# 서버가 평가 근거 문장을 질문 바로 앞에 넣고, 막연한 질문 말머리는 '이 문장'으로 바꾼다.
+VAGUE = [("같은 꼴로 시작하는 문장 하나를", "이 문장을"), ("끊긴 두 문장 사이에", "이 문장과 그 앞 문장 사이에"),
+         ("그 부분에 구체적인", "이 문장에 구체적인"), ("이 부분을 어떻게 고치면", "이 문장을 어떻게 고치면")]
+
+
+def quotes_essay(text, sents):
+    """말 속 따옴표 안에 학생 글 문장(6자 넘는 조각)이 있는가."""
+    for q in QUOTE_SPAN.finditer(text or ""):
+        piece = re.sub(r"[…]|\.{2,}", "", q.group(0)[1:-1]).strip(" .")
+        if any((len(piece) >= 6 and piece in t) or (len(t.rstrip(". ")) >= 2 and t.rstrip(". ") in piece) for _, t in sents):
+            return True
+    return False
+
+
+def fill_target(text, clause, sents):
+    """반환 (고친 말, 넣었나). clause: "자네 글의 N번째 문장 '…'를 다시 보게." 질문(?)이 있고 글 문장을 하나도 안 따왔을 때만."""
+    if not text or not clause or "?" not in text or quotes_essay(text, sents):
+        return text, False
+    parts = re.split(r"(?<=[.?!])\s+", text.strip())
+    qi = next(i for i, p in enumerate(parts) if "?" in p)
+    q = parts[qi]
+    for a, b in VAGUE:
+        q = q.replace(a, b)
+    parts[qi] = clause + " " + q
+    return " ".join(parts), True

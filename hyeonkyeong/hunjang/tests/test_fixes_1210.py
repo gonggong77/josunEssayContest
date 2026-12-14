@@ -39,5 +39,6 @@ def test_volume_lesson_is_short_advice():
     st = {"eval_json": ev, "plan": plan, "persona": "hunjang", "phase": "lesson", "messages": []}
     res, upd, _ = tools.run_tool("teach_content", {"lesson_id": "L1"}, st, rt)
     assert res["판단"] == "제시 분량보다 짧았다" and "sentences" not in res
+    assert res["질문"] == "그럼 800자에 맞추려면 몇 자쯤 더 써야 하겠나?"
     st.update(upd)
-    assert "질문하지 않는다" in tools.next_hint(st)
+    assert "하나만 묻는다" in tools.next_hint(st)   # 12/14 Q6: 분량도 질문 하나를 하고 답을 들은 뒤에 끝낸다

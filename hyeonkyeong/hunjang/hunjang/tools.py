@@ -258,11 +258,15 @@ def t_teach_content(args, state, rt):
         m = mats[0]
         n, goal = m.get("글자수"), m.get("제시분량")
         how = "짧았다" if n and goal and n < goal else "길었다" if n and goal else "맞지 않았다"
-        return ({"lesson_id": l["lesson_id"], "items": l["items"], "글자수": n, "제시분량": goal, "판단": f"제시 분량보다 {how}"},
+        return ({"lesson_id": l["lesson_id"], "items": l["items"], "글자수": n, "제시분량": goal, "판단": f"제시 분량보다 {how}",
+                 "질문": volume_question(n, goal)},
                 {"active_lesson": l["lesson_id"], "plan": _set_status(state, l["lesson_id"], "active")}, False)
-    return ({"lesson_id": l["lesson_id"], "items": l["items"], "material": mats, "fallback": fallback,
-             "sentences": [{"i": i, "text": t} for i, t in evaljson.sentences(ev)][:40]},
-            {"active_lesson": l["lesson_id"], "plan": _set_status(state, l["lesson_id"], "active")}, False)
+    res = {"lesson_id": l["lesson_id"], "items": l["items"], "material": mats, "fallback": fallback,
+           "sentences": [{"i": i, "text": t} for i, t in evaljson.sentences(ev)][:40]}
+    tgt = lesson_target(ev, l["items"][0])
+    if tgt:   # 질문할 때 꼭 인용할 학생 문장(Q3). 모델이 빠뜨리면 서버가 넣는다(graph.py)
+        res["짚을_문장"] = {"i": tgt["i"], "text": tgt["text"]}
+    return res, {"active_lesson": l["lesson_id"], "plan": _set_status(state, l["lesson_id"], "active")}, False
 
 
 def t_complete_lesson(args, state, rt):
@@ -274,6 +278,9 @@ def t_complete_lesson(args, state, rt):
     l = _lesson(state, lid)
     if l["teacher"] == "structure" and not state.get("answer_key_failed") and not state.get("structure_result"):
         return _err("구성 스승 수업이 아직 끝나지 않았다.")
+    block = completion_block(state, lid)
+    if block:   # 학생이 아직 고쳐 쓰지 않았거나(B1) 답하지 않았거나(Q6) 답이 엉뚱함(Q4): 끝내지 않고 다시 묻는다
+        return _err(f"아직 수업을 끝낼 수 없다({block['reason']}). 끝내지 말고 학생에게 다시 묻는다: {block['say']}")
     plan = _set_status(state, lid, "done")
     done = list(state.get("done_lessons") or []) + [dict(lesson_facts(state, lid), lesson_id=lid, items=l["items"],
                                                          teacher=l["teacher"], summary=args.get("summary", ""))]
@@ -282,14 +289,24 @@ def t_complete_lesson(args, state, rt):
             {"plan": plan, "done_lessons": done, "active_lesson": None, "persona": "hunjang"}, False)
 
 
-def lesson_facts(state, lid):
-    """수업 메모에 서버가 덧붙이는 사실(모델이 틀릴 일 없게 서버가 센다): 학생이 답한 횟수, 표현 수업이면 남은 오류 수."""
+def lesson_begin(state, lid):
+    """수업 lid 를 시작한 도구 결과의 위치(없으면 대화 끝)."""
     msgs = state.get("messages") or []
     starts = {"call_expression_teacher", "teach_content", "call_structure_teacher"}
     calls = {c["id"]: c for m in msgs if m["role"] == "assistant" for c in m.get("tool_calls") or []}
-    begin = max((i for i, m in enumerate(msgs) if m["role"] == "tool" and m.get("name") in starts
-                 and (calls.get(m["tool_call_id"]) or {}).get("arguments", {}).get("lesson_id") == lid), default=len(msgs))
-    facts = {"student_turns": sum(1 for m in msgs[begin:] if m["role"] == "user" and not m["content"].startswith("["))}
+    return max((i for i, m in enumerate(msgs) if m["role"] == "tool" and m.get("name") in starts
+                and (calls.get(m["tool_call_id"]) or {}).get("arguments", {}).get("lesson_id") == lid), default=len(msgs))
+
+
+def lesson_answers(state, lid):
+    """수업 lid 에서 학생이 직접 한 말(앱 알림·[선택] 빼고)."""
+    msgs = state.get("messages") or []
+    return [m["content"] for m in msgs[lesson_begin(state, lid):] if m["role"] == "user" and not m["content"].startswith("[")]
+
+
+def lesson_facts(state, lid):
+    """수업 메모에 서버가 덧붙이는 사실(모델이 틀릴 일 없게 서버가 센다): 학생이 답한 횟수, 표현 수업이면 남은 오류 수."""
+    facts = {"student_turns": len(lesson_answers(state, lid))}
     last = state.get("spell_last")
     if last and last.get("lesson") == lid and last.get("target") == "answer":
         facts["left_errors"] = len(last.get("errors") or [])
@@ -368,12 +385,302 @@ def t_spellcheck(args, state, rt):
     if not text.strip() or (args.get("target") == "answer" and not rewritten(text, state)):
         return _err("검사할 글이 없다(학생이 아직 고쳐 쓰지 않았다)")
     r = korean_tools.spellcheck(text, rt.params["도구"].get("맞춤법", "auto"))
-    every = [dict(e, 번호=i) for i, e in enumerate(r.get("errors", []), 1)]
+    found = [x for x in (fix_api_error(e) for e in r.get("errors", [])) if x]   # C1: 바른 API가 자주 틀리는 꼴을 바로잡는다
+    prev = state.get("spell_last") or {}
+    essay_errs = (prev.get("all_errors") if prev.get("target") == "essay" else prev.get("essay_errors")) or []
+    if args.get("target") == "answer":
+        found += still_there(text, essay_errs, found)   # C2: 처음 짚은 오류가 고쳐 쓴 문장에 그대로 남았나
+    every = [dict(e, 번호=i) for i, e in enumerate(found, 1)]
     errs = every[:12]   # 표현 스승은 [오류N]으로 번호만 쓴다(fill.py). 모델에는 12개까지만 보인다
     r = dict(r, errors=errs)
     # all_errors: 스승이 몇 개만 짚어도 학생에게는 오류를 모두 보여 준다(fill.py add_rest)
+    # essay_errors: 글 전체 검사 결과(고쳐 쓴 문장을 검사할 때 처음 짚은 오류가 남았는지 본다)
     return r, {"spell_last": {"text": text, "errors": errs, "all_errors": every, "target": args.get("target"),
-                              "lesson": state.get("active_lesson")}}, False
+                              "lesson": state.get("active_lesson"),
+                              "essay_errors": every if args.get("target") != "answer" else essay_errs}}, False
+
+
+# ---------- 바른 API 결과 바로잡기(C1)·고쳐 쓴 문장 재검사(C2) (2026-12-14 앱 시험) ----------
+# 바른 API가 자주 틀리게 고치는 꼴. 틀린 말(origin)의 앞머리 → 바른 앞머리. '않된다고'를 '안된다고'로 고치지만
+# 부정의 '안'은 띄어 써야 한다('안 된다고').
+NEG_DOE = re.compile(r"^(?:않|안)\s*(되|돼|된|될|됩|됐|됬)")
+NEG_DOE_WHY = "부정하는 말 '안'('아니'의 준말)은 뒤의 '되다'와 띄어 씁니다. '않'은 '아니하-'의 준말이라 이 자리에 쓰지 않습니다."
+
+
+def fix_api_error(e):
+    """바른 API 오류 하나. 예외 목록에 걸리면 고친 말(revised)과 까닭을 바로잡는다. 바로잡으니 원래 말과 같으면(오류가 아님) None."""
+    o, rv = e.get("origin") or "", e.get("revised") or ""
+    if NEG_DOE.search(o) and NEG_DOE.search(rv) and not rv.startswith("안 "):
+        new = NEG_DOE.sub(lambda m: "안 " + m.group(1), rv)   # 바른 API가 함께 고친 곳('됬'→'됐')은 살린다
+        if new == o:
+            return None
+        return dict(e, revised=new, 이유=NEG_DOE_WHY, api_revised=rv)
+    return e
+
+
+def _bare(s):
+    return (s or "").strip().rstrip(".?!,")
+
+
+def still_there(answer, essay_errs, found):
+    """처음 글 검사에서 짚은 오류(틀린 말)가 고쳐 쓴 문장에 그대로 남았으면 그 오류를 다시 낸다(바른 API가 놓친 것만)."""
+    have = {_bare(e.get("origin")) for e in found}
+    out = []
+    for e in essay_errs:
+        o, rv = _bare(e.get("origin")), _bare(e.get("revised"))
+        if len(o) < 2 or o in have or o not in answer:
+            continue
+        if rv and o in rv and rv in answer:   # 틀린 말이 고친 말 안에 든 꼴(고쳐 쓴 것)
+            continue
+        have.add(o)
+        out.append(dict({k: v for k, v in e.items() if k != "번호"}, 재검사="처음 짚은 곳이 그대로 남음"))
+    return out
+
+
+# ---------- 수업을 끝내도 되는가 (2026-12-14 앱 시험 B1·Q3·Q4·Q6) ----------
+UNSURE_RE = re.compile(r"모르|몰라|모름|글쎄|어렵|어려워|힌트|못 하겠|못하겠")
+CONNECTIVES = ("그래서", "그러나", "하지만", "그런데", "그리고", "또한", "따라서", "그러므로", "왜냐하면", "예를 들어", "예컨대",
+               "게다가", "한편", "즉", "결국", "그러면", "그래야", "덕분에", "반면", "이처럼", "먼저", "다음으로", "마지막으로",
+               "그 결과", "그렇지만", "더구나", "뿐만 아니라", "그 덕분에", "그 때문에", "이 때문에")
+WEAK_VERDICTS = ("무관", "구체적 아님", "언급 없음", "약함")
+TOPIC_STOP = {"처럼", "해도", "되는", "하는", "해야", "있는", "없는", "것을", "것이", "무엇", "어떻", "대한", "위해", "인가", "한가",
+              "에서", "으로", "에게", "그리", "또한", "여러", "생각", "작성", "서술", "써라", "쓰시"}
+CLARIFY_Q = re.compile(r"어떤|어느|무슨|무엇|뭐|뭘|몇\s*번")
+CLARIFY_N = re.compile(r"문장|부분|곳|거|것|뜻|말|낱말|단어|이음말|글|예")
+QUESTION = {
+    "문장 표현의 적절성": "이 문장을 다른 짜임으로 바꿔 써 보겠나?",
+    "구조의 일관성": "이 문장과 그 앞 문장 사이에 어떤 이음말을 넣으면 자연스럽겠나?",
+    "설명의 구체성": "이 문장에 구체적인 예나 까닭을 하나 붙인다면 무엇을 들겠나?",
+    "주제의 명료성": "자네 글의 주제를 한 문장으로 말해 보겠나?",
+    "사고의 창의성": "이 문제를 남들과 다르게 본다면 어떻게 말해 보겠나?",
+    "프롬프트 독해력": "논제가 물은 것에 자네 글은 답했는가? 빠뜨린 것은 무엇이라 보나?",
+    "글 구조의 완결성": "글의 시작에서 논제에 대한 자네 입장을 한 문장으로 밝힌다면 어떻게 쓰겠나?",
+    "문단 내 구조의 적절성": "이 문장이 문단의 중심 생각과 어떻게 이어지는지 말해 보겠나?",
+}
+
+
+def lesson_target(ev, item):
+    """수업에서 짚을 학생 문장 {i, text, 이유}: 평가 근거 가운데 문장 번호가 있는 것(약함 판정 먼저). 없으면 None."""
+    it = evaljson.item(ev, item) or {}
+    sents = dict(evaljson.sentences(ev))
+    gs = [g for g in it.get("근거") or [] if isinstance(g, dict) and isinstance(g.get("문장"), int) and g["문장"] in sents]
+    weak = [g for g in gs if g.get("판정") in WEAK_VERDICTS or "약함" in str(g.get("판정", ""))]
+    g = (weak or gs or [None])[0]
+    if g is None:
+        return None
+    return {"i": g["문장"], "text": sents[g["문장"]].strip(), "이유": g.get("이유", ""), "near": {x["문장"] for x in gs}}
+
+
+def topic_brief(ev, n=70):
+    """논제에서 따올 한 문장: 물음 문장(여럿이면 마지막), 없으면 마지막 문장. 길면 낱말 경계에서 줄인다. 안쪽 따옴표는 뺀다."""
+    t = re.sub(r"\s+", " ", re.sub(r"['‘’\"“”]", "", evaljson.topic_text(ev))).strip()
+    sents = [x.strip() for x in re.split(r"(?<=[.?!])\s+", t) if x.strip()]
+    pick = ([x for x in sents if x.endswith("?")] or sents or [""])[-1]
+    if len(pick) > n:
+        cut = pick.rfind(" ", 0, n)
+        pick = pick[:cut if cut > 10 else n] + "…"
+    return pick
+
+
+def off_topic(ev):
+    """프롬프트 독해력이 1점 이하(논제와 어긋난 글)인가."""
+    s = {x["item"]: x for x in rubric.item_scores(ev)}.get("프롬프트 독해력")
+    return bool(s and s["measured"] and s["score"] <= 1)
+
+
+def topic_keys(topic):
+    return {w[:2] for w in re.findall(r"[가-힣]{2,}", topic or "")} - TOPIC_STOP
+
+
+def on_topic(answer, topic):
+    return bool(topic_keys(topic) & {w[:2] for w in re.findall(r"[가-힣]{2,}", answer)})
+
+
+def is_clarify(text):
+    """'어떤 문장이요?' 같은 되묻기(딴소리가 아니다)."""
+    t = re.sub(r"[ㅋㅎㅠㅜ~\s]+$", "", (text or "").strip())
+    if not t.endswith("?") or len(t) > 30:
+        return False
+    return bool(CLARIFY_Q.search(t) and CLARIFY_N.search(t)) or bool(re.fullmatch(r"(네|예|어디|어디요|어디에요|어디예요)\?+", t))
+
+
+def volume_question(n, goal):
+    if not isinstance(n, int) or not isinstance(goal, int):
+        return "다음 글에서는 분량을 어떻게 맞추면 좋겠나?"
+    return f"그럼 {goal}자에 맞추려면 몇 자쯤 더 써야 하겠나?" if n < goal else f"그럼 {goal}자에 맞추려면 몇 자쯤 줄여야 하겠나?"
+
+
+def _nums(text):
+    return [int(x.replace(",", "")) for x in re.findall(r"\d{1,3}(?:,\d{3})+|\d+", text)]
+
+
+def volume_answer_ok(answer, n, goal):
+    """분량 질문에 답이 맞는 쪽인가: 모자란(넘친) 글자 수나 제시 분량에 가까운 수, 수가 없으면 '더 쓰다·줄이다' 같은 말."""
+    if UNSURE_RE.search(answer):
+        return False
+    if not isinstance(n, int) or not isinstance(goal, int):
+        return True
+    gap = abs(goal - n)
+    nums = _nums(answer)
+    if nums:
+        return any(abs(x - gap) <= max(30, gap * 0.35) or abs(x - goal) <= goal * 0.1 for x in nums)
+    return bool(re.search(r"더 (써|쓰|늘|채)|늘리|늘려|채우|채워|줄이|줄여|덜 ", answer))
+
+
+def quoted_sentence_ids(answer, ev):
+    """학생 답이 따옴표로 짚은 글 문장 번호들."""
+    out = set()
+    for q in re.findall(r"[\"'“‘「]([^\"'”’」]{2,})[\"'”’」]", answer):
+        q = q.strip()
+        out |= {i for i, t in evaljson.sentences(ev) if q in t}
+    return out
+
+
+def weak_answer(answer, item, state):
+    """훈장님 직접 수업에서 학생 답이 수업을 끝낼 만큼 되지 않았으면 까닭, 아니면 None(Q4)."""
+    ev = state["eval_json"]
+    a = answer.strip()
+    if is_clarify(a):
+        return "되물음"
+    if UNSURE_RE.search(a) or len(a) < 8:
+        return "모름"
+    topic = evaljson.topic_text(ev)
+    if item == "주제의 명료성" and off_topic(ev) and not on_topic(a, topic):
+        return "논제와 어긋남"
+    if item == "프롬프트 독해력" and not (on_topic(a, topic) or "논제" in a or "물음" in a or "문제" in a):
+        return "논제를 안 짚음"
+    if item == "구조의 일관성":
+        if not any(c in a for c in CONNECTIVES):
+            return "이음말 없음"
+        tgt = lesson_target(ev, item)
+        ids = quoted_sentence_ids(a, ev)
+        if tgt and ids and not any(abs(i - j) <= 1 for i in ids for j in tgt["near"]):
+            return "다른 문장"
+    return None
+
+
+def _josa(word, with_final, without_final):
+    """word 끝 글자 받침에 맞는 조사."""
+    ch = next((c for c in reversed(word) if "가" <= c <= "힣"), "")
+    if not ch:
+        return without_final
+    return with_final if (ord(ch) - 0xAC00) % 28 else without_final
+
+
+def target_clause(state, item):
+    """'자네 글의 N번째 문장 '…'을(를) 보게.' (짚을 문장이 없으면 논제나 빈 말)"""
+    ev = state["eval_json"]
+    tgt = lesson_target(ev, item)
+    if tgt:
+        t = tgt["text"].rstrip(".!?")
+        return f"자네 글의 {tgt['i']}번째 문장 '{t}'{_josa(t, '을', '를')} 다시 보게."
+    if item in ("프롬프트 독해력", "주제의 명료성", "사고의 창의성"):
+        topic = topic_brief(ev)
+        return f"논제는 '{topic}' 하고 물었네." if topic else ""
+    return ""
+
+
+def _snip(text, n=20):
+    t = re.sub(r"\s+", " ", re.sub(r"[\"'“”‘’「」ㅋㅎㅠㅜ]+", "", text)).strip(" .!?~")
+    if len(t) <= n:
+        return t
+    cut = t.rfind(" ", 0, n)
+    return t[:cut if cut > 6 else n] + "…"
+
+
+def _expr_sentence(state, lid):
+    """표현 스승이 이 수업에서 고쳐 쓰라고 보인 문장(가장 최근)."""
+    msgs = state.get("messages") or []
+    for m in reversed(msgs[lesson_begin(state, lid):]):
+        if m["role"] == "assistant" and m.get("speaker") == "expression":
+            q = re.findall(r'"([^"]{4,})"', m.get("content") or "")
+            if q:
+                return q[-1]
+    sp = state.get("spell_last") or {}
+    errs = sp.get("essay_errors") or sp.get("all_errors") or []
+    if errs:
+        from .fill import sentence_around   # 순환 import 피함
+        return sentence_around(evaljson.essay_text(state["eval_json"]), errs[0].get("origin", "")) or ""
+    return ""
+
+
+def completion_block(state, lid):
+    """수업 lid 를 지금 끝내면 안 되면 {"reason", "say", "mode"}(say: 서버가 대신 할 말, mode: replace|append), 아니면 None.
+    - 표현 수업: 학생이 고쳐 쓴 문장을 한 번도 내지 않았으면 끝내지 않는다(B1). 고칠 곳이 없었거나 세 번 넘게 답했으면 끝낼 수 있다.
+    - 훈장님 분량 수업: 학생이 '몇 자 더'에 답하기 전에는 끝내지 않는다(Q6).
+    - 훈장님 내용 수업: 답이 없거나, 모름·엉뚱한 답이면 한 번 더 좁혀 묻는다(Q4). 세 번 답한 뒤에는 끝낼 수 있다."""
+    l = _lesson(state, lid)
+    if not l:
+        return None
+    answers = lesson_answers(state, lid)
+    ev = state["eval_json"]
+    msgs = state.get("messages") or []
+    nth = sum(1 for m in msgs[lesson_begin(state, lid):] if m["role"] == "assistant" and m.get("complete_refused"))
+    if l["teacher"] == "expression":
+        sp = state.get("spell_last") or {}
+        if sp.get("lesson") == lid and sp.get("target") == "essay" and not sp.get("all_errors"):
+            return None   # 검사해 보니 고칠 곳이 없었다
+        if len(answers) >= 3 or any(rewritten(a, state) and not UNSURE_RE.search(a) and not is_clarify(a) for a in answers):
+            return None
+        sent = _expr_sentence(state, lid)
+        say = ("아직 고쳐 쓴 문장을 받지 못했구려. 위에 보인 고친 말을 그대로 옮겨 넣어 이 문장을 직접 다시 써 보시구려"
+               + (f": \"{sent}\"" if sent else "."))
+        return {"reason": "학생이 아직 고쳐 쓴 문장을 내지 않음", "say": say, "mode": "replace"}
+    if l["teacher"] == "structure" and not state.get("answer_key_failed"):
+        return None
+    if l["teacher"] == "manuscript" and not state.get("manuscript_unavailable"):
+        return None
+    item = l["items"][0]
+    if l["items"] == [VOLUME]:
+        b = evaljson.item_brief(ev, VOLUME)
+        n, goal = b.get("글자수"), b.get("제시분량")
+        if not answers:
+            return {"reason": "분량 질문에 학생이 아직 답하지 않음", "say": volume_question(n, goal), "mode": "append"}
+        if len(answers) < 3 and not volume_answer_ok(answers[-1], n, goal):
+            more = "모자라는가" if isinstance(n, int) and isinstance(goal, int) and n < goal else "넘치는가"
+            say = (f"음, 다시 셈해 보게. 자네 글은 {n}자이고 제시한 분량은 {goal}자일세. 몇 자가 {more}?" if not nth else
+                   f"{goal}자와 {n}자의 차이가 얼마인지 셈해 보게. 그만큼이 자네가 {'더 쓸' if more == '모자라는가' else '줄일'} 분량일세.")
+            return {"reason": "분량 답이 맞지 않음", "say": say, "mode": "replace"}
+        return None
+    if not answers:
+        clause = target_clause(state, item)
+        return {"reason": "학생이 아직 답하지 않음", "say": " ".join(x for x in (clause, QUESTION.get(item, "자네 생각을 말해 보겠나?")) if x),
+                "mode": "replace"}
+    if len(answers) >= 3:
+        return None
+    why = weak_answer(answers[-1], item, state)
+    if not why:
+        return None
+    return {"reason": f"학생 답이 약함({why})", "say": reask(why, answers[-1], item, state, nth), "mode": "replace"}
+
+
+REASK_LEAD = ["", "그럼 다르게 물어보겠네. ", "하나만 더 좁혀 보세. "]
+
+
+def reask(why, answer, item, state, nth=0):
+    """약한 답에 한 번 더 좁혀 묻는 말(하게체). nth: 이 수업에서 몇 번째로 다시 묻는가(같은 말을 되풀이하지 않게)."""
+    ev = state["eval_json"]
+    s = _snip(answer)
+    clause = target_clause(state, item)
+    topic = topic_brief(ev)
+    lead = REASK_LEAD[nth % len(REASK_LEAD)]
+    if why == "논제와 어긋남":
+        return (f"'{s}'라, 그건 자네 글이 실제로 다룬 이야기일세. 그런데 논제는 '{topic}' 하고 물었네. "
+                "이 물음에 대한 자네 생각을 주제로 삼는다면 한 문장으로 어떻게 말하겠나?") if nth == 0 else (
+                f"{lead}논제 '{topic}'에 자네는 찬성인가, 반대인가? 그 입장이 곧 글의 주제가 되네.")
+    if why == "논제를 안 짚음":
+        return (f"음, 논제부터 다시 읽어 보게. 논제는 '{topic}' 하고 물었네. 자네 글은 이 물음에 답했는가?") if nth == 0 else (
+                f"{lead}논제가 물은 것과 자네 글이 실제로 다룬 것을 한 줄씩 견주어 말해 보겠나?")
+    if why == "이음말 없음":
+        return (f"'{s}'라, 한데 이음말이 빠졌구먼. {clause + ' ' if clause else ''}이 문장 앞에 '그래서', '하지만', '예를 들어' 가운데 무엇을 넣으면 어울리겠나?"
+                if nth == 0 else f"{lead}앞 문장과 이 문장이 원인과 결과인가, 서로 반대인가? 그에 맞는 이음말 하나만 골라 보게.")
+    if why == "다른 문장":
+        return " ".join(x for x in (f"'{s}'라, 이음말을 넣어 본 것은 좋네. 다만 내가 짚은 곳은 다른 문장일세.", clause,
+                                    QUESTION["구조의 일관성"]) if x)
+    if why == "되물음":
+        return " ".join(x for x in (f"내가 짚은 것은 이것일세. {clause}" if clause else "", QUESTION.get(item, "자네 생각을 말해 보겠나?")) if x)
+    return " ".join(x for x in (("서두를 것 없네. 하나만 보세." if nth == 0 else lead.strip()), clause,
+                                QUESTION.get(item, "자네 생각을 말해 보겠나?")) if x)
 
 
 def t_dict_lookup(args, state, rt):
@@ -428,9 +735,10 @@ def next_hint(state):
         if l["teacher"] == "structure" and state.get("structure_result"):
             return f"구성 스승 수업 결과를 한두 문장으로 짚고 complete_lesson(lesson_id='{active}')."
         if l["items"] == [VOLUME]:
-            return (f"분량은 질문하지 않는다. 글자 수와 제시 분량을 견주어 너무 짧았다(길었다)고 한 문장, 다음부터 분량을 지켜 쓰라고 "
-                    f"한 문장 말하고 바로 complete_lesson(lesson_id='{active}').")
-        return f"{active} 수업 중이다. 근거를 짚어 설명하고 질문 하나를 한 뒤, 학생이 답하면 complete_lesson(lesson_id='{active}')."
+            return (f"글자 수와 제시 분량을 견주어 너무 짧았다(길었다)고 한 문장 말하고, 몇 자를 더 쓰면(줄이면) 좋겠는지 하나만 묻는다. "
+                    f"학생이 답한 뒤에만 짚어 주고 complete_lesson(lesson_id='{active}').")
+        return (f"{active} 수업 중이다. 짚을_문장을 따옴표로 인용해 근거를 설명하고 질문 하나를 한 뒤, "
+                f"학생 답이 근거에 맞으면 complete_lesson(lesson_id='{active}'). 엉뚱하거나 약하면 한 번 더 좁혀 묻는다.")
     rem = [l for l in plan["lessons"] if l.get("status") != "done"]
     if not rem:
         return "모든 수업이 끝났다. recommend_revision 을 부른다."

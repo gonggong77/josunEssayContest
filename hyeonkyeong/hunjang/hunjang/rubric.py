@@ -93,6 +93,23 @@ def build_lessons(items, merge_structure=True):
     return lessons
 
 
+def cap_required(must, limit, merge=True):
+    """필수 수업이 너무 많으면(12/14 앱 시험: 8개) 수업 limit 개까지만 하고 나머지는 다음 서당으로 미룬다(Q7).
+    고르는 순서: 프롬프트 독해력(논제와 어긋난 글이면 가장 먼저 짚어야 함) → 점수 낮은 것 → 루브릭 순서.
+    구성 스승 항목 둘은 (merge면) 한 수업이라 함께 들어간다. 반환 (할 것, 미룬 것) — 둘 다 루브릭 순서."""
+    if not limit or limit <= 0:
+        return must, []
+    order = sorted(must, key=lambda s: (s["item"] != "프롬프트 독해력", s["score"], ITEM_NAMES.index(s["item"])))
+    keep, units = [], set()
+    for s in order:
+        unit = "structure" if merge and teacher_of(s["item"]) == "structure" else s["item"]
+        if unit not in units and len(units) >= limit:
+            continue
+        units.add(unit)
+        keep.append(s["item"])
+    return [s for s in must if s["item"] in keep], [s for s in must if s["item"] not in keep]
+
+
 def diagnose(eval_json, params, selected_items=None):
     """평가 JSON → 수업 계획.
     반환 {"mode": required|choice|perfect, "targets": [점수 dict], "candidates": [...], "lessons": [...], "needs_choice": bool}"""
@@ -101,8 +118,9 @@ def diagnose(eval_json, params, selected_items=None):
     must = [s for s in scores if s["score"] <= d["필수_수업_최대점수"]]
     merge = d.get("구성_항목_한번에", True)
     if must:
-        return {"mode": "required", "targets": must, "candidates": [],
-                "lessons": build_lessons([s["item"] for s in must], merge), "needs_choice": False}
+        keep, later = cap_required(must, d.get("필수_수업_최대수", 4), merge)
+        return {"mode": "required", "targets": keep, "candidates": [], "deferred": [s["item"] for s in later],
+                "lessons": build_lessons([s["item"] for s in keep], merge), "needs_choice": False}
     cands = [s for s in scores if s["score"] <= d["선택_수업_최대점수"]]
     if not cands:
         return {"mode": "perfect", "targets": [], "candidates": [], "lessons": [], "needs_choice": False}

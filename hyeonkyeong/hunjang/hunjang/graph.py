@@ -14,8 +14,11 @@ from typing import Annotated, Any, Optional, TypedDict
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 
-from . import config, evaljson, rubric
-from .fill import fill, fill_quotes, fill_volume
+import zlib
+
+from . import config, evaljson, rubric, tools as T
+from .fill import fill, fill_quotes, fill_target, fill_volume, fix_josa, is_stock, vary
+from .llm import _call_id
 from .tools import memo_lines, next_hint, run_tool, tool_specs
 
 KST = timezone(timedelta(hours=9))
@@ -134,11 +137,28 @@ def foreign(text, seen):
     return [w for w in re.findall(r"[A-Za-z]{2,}", text) if w not in seen]
 
 
+SENT_SPLIT = re.compile(r"(?<=[.?!])\s+")
+QUOTE_CH = re.compile(r"['‘’\"“”「」]")
+
+
+def repeated_sentences(text, msgs):
+    """이 세션에서 앞서 한 말에 이미 있던 문장(15자 넘고, 따옴표·상투어 아닌 것). Q1: 바로 앞 말이 아니라 세션 전체를 본다."""
+    before = [m.get("content") or "" for m in msgs if m["role"] == "assistant"] + [said(m) for m in msgs if m["role"] == "assistant"]
+    out = []
+    for s in SENT_SPLIT.split((text or "").strip()):
+        s = s.strip()
+        if len(s) >= 15 and not QUOTE_CH.search(s) and not is_stock(s) and any(s in b for b in before):
+            out.append(s)
+    return out
+
+
 def flaw(text, state):
     """다시 뽑아야 할 말이면 까닭을, 아니면 None."""
     msgs = state["messages"]
     if repeats(text, msgs):
         return "반복"
+    if repeated_sentences(text, msgs):
+        return "반복문장"
     seen = seen_text(state)
     if foreign(text, seen):   # 학생 글·말에 없는 영어(작은 모델이 섞어 냄)
         return "영어"
@@ -160,7 +180,127 @@ def chat_fresh(llm, messages, tools, state, persona):
     if why == "영어":   # 끝내 섞이면 그 낱말만 지운다(학생에게 영어를 보이지 않는다)
         bad = foreign(out["content"], seen_text(state))
         out = dict(out, content=re.sub(r" {2,}", " ", re.sub("|".join(map(re.escape, bad)), "", out["content"])))
+    if why == "반복문장":   # 끝내 같은 문장을 되풀이하면 그 문장만 뺀다(남는 말이 있을 때)
+        rep = set(repeated_sentences(out["content"], state["messages"]))
+        rest = " ".join(s for s in SENT_SPLIT.split(out["content"].strip()) if s.strip() not in rep)
+        if rest.strip():
+            out = dict(out, content=rest)
     return dict(out, resampled=k, flaw=why)
+
+
+# ---------- 서버가 지키는 수업 규칙 (2026-12-14 앱 시험 B1·B4·B5·Q3·Q4·Q6·Q7·Q8) ----------
+LESSON_START_TOOLS = ("teach_content", "call_expression_teacher", "make_diagram_answer_key", "call_structure_teacher",
+                      "call_manuscript_teacher")
+FALSE_PRAISE = re.compile(r"[^.?!]*(잘 해냈|끝까지 붙들었|해냈구먼)[^.?!]*[.?!]?\s*")
+
+
+def turn_tool(msgs):
+    """이번 턴(마지막 학생 말 뒤)의 가장 최근 도구 결과 (이름, 결과 dict) | (None, None)."""
+    for m in reversed(msgs):
+        if m["role"] == "user":
+            return None, None
+        if m["role"] == "tool":
+            try:
+                r = json.loads(m.get("content") or "{}")
+            except ValueError:
+                r = {}
+            return m.get("name"), r if isinstance(r, dict) else {}
+    return None, None
+
+
+def student_said(state):
+    return [m["content"] for m in state.get("messages") or [] if m["role"] == "user" and not m["content"].startswith("[")]
+
+
+def hunjang_teaches(state, l):
+    """이 수업을 훈장님이 직접 말로 가르치는가(대신 맡은 구성·원고지 수업 포함)."""
+    return l and (l["teacher"] == "hunjang" or (l["teacher"] == "structure" and state.get("answer_key_failed"))
+                  or (l["teacher"] == "manuscript" and state.get("manuscript_unavailable")))
+
+
+def clarify_reply(state, speak_as):
+    """B5: 학생이 '어떤 문장이요?'처럼 되물으면 딴소리로 돌리지 않고, 모델 없이 짚은 문장을 다시 보여 준다. 해당 없으면 None."""
+    msgs = state.get("messages") or []
+    if not msgs or msgs[-1]["role"] != "user" or msgs[-1]["content"].startswith("[") or not T.is_clarify(msgs[-1]["content"]):
+        return None
+    lid = state.get("active_lesson")
+    l = T._lesson(state, lid) if lid else None
+    if not l:
+        return None
+    if speak_as == "expression":
+        sent = T._expr_sentence(state, lid)
+        return (f"이 문장이오: \"{sent}\" 위에 보인 고친 말을 넣어 바르게 다시 써 보시구려." if sent else None)
+    if not hunjang_teaches(state, l):
+        return None
+    if l["items"] == [T.VOLUME]:
+        b = evaljson.item_brief(state["eval_json"], T.VOLUME)
+        return f"자네 글은 {b.get('글자수')}자이고 제시한 분량은 {b.get('제시분량')}자일세. {T.volume_question(b.get('글자수'), b.get('제시분량'))}"
+    return T.reask("되물음", msgs[-1]["content"], l["items"][0], state)
+
+
+def apply_rules(state, speak_as, text, calls):
+    """모델 말·도구 호출을 서버 규칙으로 고친다. 반환 (말, 도구 호출, 기록 dict)."""
+    note = {}
+    msgs = state.get("messages") or []
+    ev = state.get("eval_json") or {}
+    active = state.get("active_lesson")
+    # B1·Q4·Q6: 끝내면 안 되는 수업을 끝내려 하면 호출을 빼고 서버가 다시 묻는다(이번 차례는 학생 답을 기다리며 끝남)
+    for c in list(calls):
+        if c["name"] != "complete_lesson":
+            continue
+        lid = (c.get("arguments") or {}).get("lesson_id")
+        lid = T._lesson_id_from_item(state, lid) or lid
+        if not active or lid != active:
+            continue
+        b = T.completion_block(state, lid)
+        if b:
+            calls = [x for x in calls if x is not c]
+            note["complete_refused"] = b["reason"]
+            note["model_said"] = text
+            text = b["say"] if b["mode"] == "replace" or not text.strip() else f"{text.rstrip()} {b['say']}"
+    if speak_as != "hunjang":
+        return text, calls, note
+    tname, tres = turn_tool(msgs)
+    # B4: 도식 정답지를 못 만들었으면 '패스하고 다음 같은 항목' 같은 말 대신 훈장님이 직접 본다고 말한다
+    if tname == "make_diagram_answer_key" and tres.get("ok") is False:
+        l = next((x for x in T._plan_lessons(state) if x["teacher"] == "structure" and x.get("status") != "done"), None)
+        if l:
+            items = "', '".join(l["items"])
+            text = f"자네 글을 도식으로 옮기기가 쉽지 않구먼. 그럼 '{items}'{T._josa(items, '은', '는')} 내가 직접 보겠네."
+            if not any(x["name"] == "teach_content" for x in calls):
+                calls = [x for x in calls if x["name"] not in LESSON_START_TOOLS] + [
+                    {"id": _call_id(), "name": "teach_content", "arguments": {"lesson_id": l["lesson_id"]}}]
+            note["key_fail_said"] = True
+    # Q4: 논제와 어긋난 글이면 첫 수업을 열 때 그 사실부터 말한다
+    if (any(x["name"] in LESSON_START_TOOLS for x in calls) and not state.get("done_lessons") and T.off_topic(ev)
+            and not any(m.get("offtopic_noted") for m in msgs)):
+        topic = T.topic_brief(ev)
+        text = (f"먼저 하나 짚고 가세. 논제는 '{topic}' 하고 물었는데, 자네 글은 그 물음에 답하지 않고 다른 이야기를 했네. "
+                f"오늘 공부 내내 이 점을 함께 떠올려 보세. " + text).strip()
+        note["offtopic_noted"] = True
+    # Q7: 수업이 많아 미룬 항목은 계획을 알릴 때 다음 서당으로 미룬다고 덧붙인다
+    plan = state.get("plan") or {}
+    if any(x["name"] == "announce_plan" for x in calls) and plan.get("deferred"):
+        rest = "', '".join(plan["deferred"])
+        text = f"{text.rstrip()} 한꺼번에 많이 하면 힘드니, 나머지 '{rest}'{T._josa(rest, '은', '는')} 다음 서당에서 이어 보세.".strip()
+        note["deferred_said"] = plan["deferred"]
+    # Q8: 아무 수업도 안 했는데 '배운 것을 살려'라고 하지 않는다
+    if not state.get("done_lessons") and "배운 것을 살려" in text:
+        text = re.sub(r"배운 것을 살려\s*", "평가에서 짚은 곳을 살펴 ", text)
+    # B1·Q6: 학생이 한마디도 하지 않은 수업을 '잘 해냈다'고 칭찬하지 않는다
+    if tname == "complete_lesson" and "error" not in tres and state.get("done_lessons"):
+        d = state["done_lessons"][-1]
+        if d.get("student_turns", 0) == 0 and d.get("teacher") in ("hunjang", "expression") and FALSE_PRAISE.search(text):
+            items = "', '".join(d["items"])
+            text = FALSE_PRAISE.sub(f"앞의 '{items}' 공부를 마쳤네. ", text, count=1).strip()
+            note["false_praise_fixed"] = True
+    # Q3: 내용 수업 첫 질문에 짚을 학생 문장이 없으면 넣는다
+    if tname == "teach_content" and "error" not in tres and tres.get("items") and tres["items"] != [T.VOLUME]:
+        clause = T.target_clause(state, tres["items"][0])
+        text, put = fill_target(text, clause, evaljson.sentences(ev))
+        if put:
+            note["target_filled"] = clause
+    return text, calls, note
 
 
 def build_graph(rt, checkpointer=None):
@@ -171,21 +311,39 @@ def build_graph(rt, checkpointer=None):
         persona = state.get("persona", "hunjang")
         speak_as = persona if persona in ("hunjang", "expression") else "hunjang"
         st = dict(state, persona=speak_as)
+        n = len(state["messages"])
+        snap = {"phase": state.get("phase"), "active_lesson": state.get("active_lesson"), "plan": state.get("plan"),
+                "done_lessons": state.get("done_lessons")}
+        srv = clarify_reply(state, speak_as)
+        if srv:   # B5: 되묻기에는 모델을 부르지 않고 서버가 문장을 다시 짚어 준다
+            shown, _ = fix_josa(srv)
+            msg = {"id": f"m_{n + 1:04d}", "role": "assistant", "speaker": speak_as, "content": shown, "tool_calls": [],
+                   "ts": now(), "_snap": snap, "server_said": "되물음"}
+            return {"messages": [msg], "steps": state.get("steps", 0) + 1, "persona": speak_as,
+                    "trace": [{"kind": "server", "persona": speak_as, "why": "되물음"}]}
         tools = tool_specs(speak_as)
         out = chat_fresh(rt.llm, model_messages(st, params), tools, state, speak_as)
-        n = len(state["messages"])
         text = (out.get("content") or "").strip()
         if any(m["role"] == "assistant" and said(m) == text for m in state["messages"]):
             text = ""   # 앞서 한 말을 되풀이하면(작은 모델에서 잦음) 말풍선을 다시 내보내지 않는다
+        text, calls, rule = apply_rules(state, speak_as, text, list(out.get("tool_calls") or []))
         shown, dropped = fill(text, state.get("spell_last")) if speak_as == "expression" else (text, [])
         vol_fixed = []
         if speak_as == "hunjang":
             shown, vol_fixed = fill_volume(shown, turn_volume(state["messages"]))
-        shown, quote_fixed = fill_quotes(shown, evaljson.sentences(state.get("eval_json") or {}))
+        shown, quote_fixed = fill_quotes(shown, evaljson.sentences(state.get("eval_json") or {}), student_said(state))
+        shown, josa_fixed = fix_josa(shown)
+        lesson = T._lesson(state, state.get("active_lesson")) if state.get("active_lesson") else None
+        shown, varied = vary(shown, [m.get("content") or "" for m in state["messages"] if m["role"] == "assistant"],
+                             seed=zlib.crc32(evaljson.essay_text(state.get("eval_json") or {}).encode()),   # 글마다 다르게, 다시 돌려도 같게
+                             topic_lesson=bool(lesson and lesson["items"] == ["프롬프트 독해력"]))
         msg = {"id": f"m_{n + 1:04d}", "role": "assistant", "speaker": speak_as, "content": shown,
-               "tool_calls": out.get("tool_calls") or [], "ts": now(),
-               "_snap": {"phase": state.get("phase"), "active_lesson": state.get("active_lesson"), "plan": state.get("plan"),
-                         "done_lessons": state.get("done_lessons")}}
+               "tool_calls": calls, "ts": now(), "_snap": snap}
+        msg.update(rule)
+        if josa_fixed:
+            msg["josa_fixed"] = josa_fixed
+        if varied:
+            msg["varied"] = varied
         if shown != text:
             msg["raw"] = text           # 모델에는 자기가 쓴 자리표시 꼴을 돌려준다(학습 데이터도 이 꼴)
         if dropped:
@@ -196,7 +354,7 @@ def build_graph(rt, checkpointer=None):
             msg["quote_filled"] = quote_fixed   # 줄여 따온 학생 문장을 서버가 문장 전체로 채운 기록
         tr = {"kind": "llm", "persona": speak_as, "latency_ms": rt.llm.last_latency_ms,
               "tool_calls": [c["name"] for c in msg["tool_calls"]], "fill_dropped": len(dropped), "volume_fixed": len(vol_fixed),
-              "resampled": out["resampled"], "flaw": out["flaw"]}
+              "resampled": out["resampled"], "flaw": out["flaw"], "rule": sorted(k for k in rule if k != "model_said")}
         return {"messages": [msg], "steps": state.get("steps", 0) + 1, "persona": speak_as, "trace": [tr]}
 
     def tools(state: State):
