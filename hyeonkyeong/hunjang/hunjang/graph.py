@@ -443,12 +443,16 @@ def apply_rules(state, speak_as, text, calls):
                     {"id": _call_id(), "name": "teach_content", "arguments": {"lesson_id": l["lesson_id"]}}]
             note["key_fail_said"] = True
     # Q4: 논제와 어긋난 글이면 첫 수업을 열 때 그 사실부터 말한다
-    if (any(x["name"] in LESSON_START_TOOLS for x in calls) and not state.get("done_lessons") and T.off_topic(ev)
+    # N13: 논제에 답은 했지만 독해력이 낮은 글(평가기 관련 판정 '해당 아님')에는 "다른 이야기"라 하지 않는다
+    if (any(x["name"] in LESSON_START_TOOLS for x in calls) and not state.get("done_lessons") and T.low_reading(ev)
             and not any(m.get("offtopic_noted") for m in msgs)):
         topic = T.topic_brief(ev)
-        text = (f"먼저 하나 짚고 가세. 논제는 '{topic}' 하고 물었는데, 자네 글은 그 물음에 답하지 않고 다른 이야기를 했네. "
-                f"오늘 공부 내내 이 점을 함께 떠올려 보세. " + text).strip()
-        note["offtopic_noted"] = True
+        if T.off_topic(ev):
+            head = f"먼저 하나 짚고 가세. 논제는 '{topic}' 하고 물었는데, 자네 글은 그 물음에 답하지 않고 다른 이야기를 했네. "
+        else:
+            head = f"먼저 하나 짚고 가세. 논제는 '{topic}' 하고 물었는데, 자네 글은 논제가 묻는 것을 덜 짚었네. "
+        text = (head + "오늘 공부 내내 이 점을 함께 떠올려 보세. " + text).strip()
+        note["offtopic_noted"] = "off" if T.off_topic(ev) else "low"
     # Q7: 수업이 많아 미룬 항목은 계획을 알릴 때 다음 서당으로 미룬다고 덧붙인다
     plan = state.get("plan") or {}
     if any(x["name"] == "announce_plan" for x in calls) and plan.get("deferred"):

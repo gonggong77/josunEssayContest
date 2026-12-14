@@ -541,10 +541,25 @@ def topic_brief(ev, n=70):
     return pick
 
 
-def off_topic(ev):
-    """프롬프트 독해력이 1점 이하(논제와 어긋난 글)인가."""
+def low_reading(ev):
+    """프롬프트 독해력이 1점 이하인가(논제와 어긋났거나, 논제가 묻는 것을 덜 짚었거나)."""
     s = {x["item"]: x for x in rubric.item_scores(ev)}.get("프롬프트 독해력")
     return bool(s and s["measured"] and s["score"] <= 1)
+
+
+def topic_verdict(ev):
+    """평가기의 논제 관련 판정(측정조건.논제관련보정, eval 96a954e). 판정을 했으면 '해당'(논제와 어긋남) bool, 안 했으면 None."""
+    info = ((ev or {}).get("측정조건") or {}).get("논제관련보정") or {}
+    if info.get("판정") == "함" and isinstance(info.get("해당"), bool):
+        return info["해당"]
+    return None
+
+
+def off_topic(ev):
+    """논제와 어긋난 글인가. 12/15 6차 N13: 067은 논제에 답한 글(관련 '예' 확률 1.0, 해당 아님)인데 독해력 1점이라
+    "다른 이야기를 했네"라 했다. 평가기가 관련 판정을 했으면 그 '해당'을 따르고, 판정이 없을 때만 독해력 1점 이하로 본다."""
+    v = topic_verdict(ev)
+    return v if v is not None else low_reading(ev)
 
 
 def topic_keys(topic):

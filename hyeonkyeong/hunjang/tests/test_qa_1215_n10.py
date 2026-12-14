@@ -159,3 +159,25 @@ def test_066_same_start_question_turned_into_change():
     assert apply_rules(st, "hunjang", ok, [])[0].endswith(ok)
     st2, _ = _lesson_state("sub_000065", "설명의 구체성", [])
     assert "더 써" in apply_rules(st2, "hunjang", "같은 꼴로 시작하는 짧은 문장 하나를 더 써 보겠나?", [])[0]   # 다른 수업은 건드리지 않음
+
+
+# ---------- N13(6차, sub_000067): 논제에 답한 글(관련 판정 '해당 아님')에 "다른 이야기를 했네" ----------
+def test_n13_on_topic_low_reading_not_called_off_topic():
+    from qa1214_util import eval_of
+    from hunjang import tools as T
+    ev = eval_of("sub_000067")
+    assert ev["측정조건"]["논제관련보정"]["예확률"] == 1.0 and T.low_reading(ev)
+    assert T.off_topic(ev) is False
+    assert T.off_topic(eval_of("sub_000059")) is True           # 해당(논제와 어긋남)이면 그대로
+    ev2 = json.loads(json.dumps(ev)); ev2["측정조건"].pop("논제관련보정")
+    assert T.off_topic(ev2) is True                              # 판정 정보가 없으면 지금처럼 독해력 1점 이하
+
+
+def test_n13_first_lesson_head():
+    from test_qa_1214_content import open_session, texts
+    rt, sid, r = open_session("sub_000067")
+    first = texts(rt.message(sid, "네, 배우겠습니다"), "hunjang")[0]
+    assert "논제가 묻는 것을 덜 짚었네" in first and "다른 이야기" not in first
+    rt, sid, r = open_session("sub_000059")
+    first = texts(rt.message(sid, "네, 배우겠습니다"), "hunjang")[0]
+    assert "답하지 않고 다른 이야기를 했네" in first
