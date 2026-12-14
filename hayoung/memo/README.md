@@ -82,6 +82,7 @@ flowchart LR
 export KOREAN_TOOLS_DIR=<저장소>/tools          # tools/korean_mcp.py
 # 저장소 루트 .env 에 DICTIONARY_API_KEY=... (커밋 금지, 루트 .gitignore에 있음)
 # 처음 조회할 때 tools/krdict_cache.json(약 10MB, 한국어기초사전 전체)을 내려받는다
+# (선택) 표준국어대사전 Open API 키: 환경 변수나 memo/.env 에 STDICT_API_KEY=... (https://stdict.korean.go.kr/openapi/openApiInfo.do)
 
 # 2) 시험 (hayoung/memo 에서)
 python run_test.py --set testset            # 60문항
@@ -100,6 +101,7 @@ svc.submit("s1")                                      # 답안 제출: 메모·�
 ```
 
 - 키가 없거나 `mcp` 패키지가 없으면 국어사전을 건너뛰고 위키백과만 쓴다.
+- 낱말 질문은 한국어기초사전 → 표준국어대사전(`STDICT_API_KEY`가 있을 때) → 위키백과 순서로 찾는다. 기초사전은 학습자용 5만여 낱말이라 '음서'·'책문' 같은 역사 낱말이 없다(12-14 앱 QA U10). 표준국어대사전에서 찾은 답의 출처는 "표준국어대사전"이다.
 - `kiwipiepy`가 없어도 된다. 메모봇은 `dict_lookup`만 쓰고, 맞춤법 모듈은 빈 모듈로 대신한다.
 - 위키백과 결과는 `wiki_cache.json`에 저장된다(올리지 않음).
 - `run_all.sh`는 우리 서버 경로에 맞춘 실행 스크립트다.

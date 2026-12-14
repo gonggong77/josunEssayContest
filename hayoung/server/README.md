@@ -113,7 +113,7 @@ kill <app.py 프로세스 번호>              # 끄기(OCR 작업 프로세스�
 
 ### POST /memo/sessions
 
-`mode`: `gwageo`(과거시험, 질문 5번까지) 또는 `seodang`(서당, 제한 없음). `problem`은 지금 논제 글(낱말 뜻 고르기에만 씀).
+`mode`: `gwageo`(과거시험, 질문 5번까지. 거절된 질문은 세지 않음) 또는 `seodang`(서당, 제한 없음). `problem`은 지금 논제 글(낱말 뜻 고르기에만 씀).
 
 ```json
 {"session_id": "exam_123", "mode": "gwageo", "problem": "[문제] 저작권 보호 기간을 늘리는 것은 ..."}
@@ -267,6 +267,18 @@ T3 빈 종이 손글씨 5장 채점(`eval_ocr_t3.py`, `ocr/page/results/report.m
 .venv_ocr/bin/python eval_ocr_t3.py --direct                # 서버 없이 KoHandOCR 직접
 .venv/bin/python eval_ocr_t3.py --base http://127.0.0.1:8001  # 켜 둔 서버의 /ocr로
 ```
+
+**사진 크기 회귀 시험**(`ocr_size_check.py`, 12-14 앱 QA B3): T3 5장을 앱처럼 긴 변 2000·3000px로 줄이거나 원본 그대로 보내
+줄 수·글자 수·CER·가장 길게 빠진 구간을 비교합니다. 기대값은 `ocr/page/data/t3_size_expected.json`, 원본에서 줄이 빠지면 종료 코드 1.
+
+```bash
+python ocr_size_check.py --base http://127.0.0.1:8001
+```
+
+12-14 측정: 2000px은 5장 모두 한 줄 안팎이 빠지고(15~60자), 3000px도 T3_3(25자)·T3_5(15자)가 빠집니다. 원본은 5장 모두 빠짐 없음.
+글줄 찾기 모델이 사진 크기에 민감해서(2000px을 4000px로 키우면 4장은 살아나지만 T3_4는 오히려 27자가 빠짐) 크기 하나로는 안전하지 않습니다.
+→ 그래서 `kohand_ocr.py`가 받은 크기 + 긴 변 3000 + 4000(받은 것보다 클 때만 키움)으로 읽고 글자가 가장 많은 결과를 씁니다(12-14). 고른 긴 변은 응답 `ocr.answer.read_side`.
+배포 전에는 `--simulate`로 흉내 냅니다(12-14 시뮬레이션: 2000·3000px·원본 15건 모두 줄 빠짐 없음, 한 장 읽기 최대 0.63초).
 
 **알려진 한계**
 - 애매한 글씨는 바른 글자로 읽을 수 있습니다. T3에서 20개 중 2곳("생각햇다"→"생각했다", "바램"→"바람").

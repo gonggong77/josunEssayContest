@@ -4,7 +4,8 @@
  1) 코드 규칙: 글쓰기 방법·글 구조·맞춤법/단어 확인·대신 써 주기·입장/찬반 근거가 분명하면 바로 거절(모델 안 부름)
  2) 모델 판단(A.X 원본): 배경지식인지 거절인지 + 찾아볼 낱말(terms). 지금 논제는 낱말 뜻을 고르는 데만 쓴다
  3) 근거 찾기
-    - "OO가 뭐야/누구야/무슨 뜻이야" 같은 낱말 질문: 국어사전(팀 저장소 tools/korean_mcp.py의 dict_lookup) → 없으면 위키백과
+    - "OO가 뭐야/누구야/무슨 뜻이야" 같은 낱말 질문: 국어사전(팀 저장소 tools/korean_mcp.py의 dict_lookup, 한국어기초사전)
+      → 표준국어대사전 Open API(STDICT_API_KEY가 있을 때) → 없으면 위키백과
     - 그 밖의 사실 질문("OO는 어떻게 멸망했어?"): 사전을 건너뛰고 바로 한국어 위키백과(인터넷 조회).
       문서의 첫 부분에 더해, 본문에서 질문 핵심어("멸망")가 들어간 문단을 골라 근거로 쓴다
  4) 모델 답(A.X 원본): 찾은 내용 안에서만 2~4문장. 근거로 답할 수 없으면 NOT_FOUND
@@ -12,7 +13,7 @@
  6) 3~5에서 답을 못 냈으면 Claude API에 묻는다(claude_fallback.py, 위키백과에서 찾은 글도 같이 넘김).
     출처 "AI 답변 · 틀릴 수 있어요". 하루 전체 300회·학생당 10회, 같은 질문은 그날 받은 답을 다시 쓴다. Claude도 모르면 "확실한 정보를 찾지 못했어요"
 
-세션(시험 한 번 = session_id): 과거시험은 질문 5회 제한, 서당은 제한 없음. 메모와 질문 기록은 submit()에서 삭제한다.
+세션(시험 한 번 = session_id): 과거시험은 질문 5회 제한(거절된 질문은 세지 않음), 서당은 제한 없음. 메모와 질문 기록은 submit()에서 삭제한다.
 서버 메모리에만 둔다(앱 연결 때 DB로 옮김).
 
 사용 예:
@@ -322,6 +323,99 @@ class DictTool:
         return {"source": "국어사전", "title": word, "text": "\n".join(defs[:5])} if defs else None
 
 
+# 표준국어대사전 Open API(https://stdict.korean.go.kr/openapi/openApiInfo.do, 무료 키, 하루 5만 회).
+# 한국어기초사전(학습자용 5만여 낱말)에 없는 역사·제도 낱말('음서', '책문', '문체반정')을 위키백과보다 먼저 찾는다(U10, 12-14 앱 QA).
+# 키(STDICT_API_KEY)는 환경 변수나 memo/.env에서 읽는다. 없으면 이 단계를 건너뛴다.
+STDICT_URL = "https://stdict.korean.go.kr/api/search.do"
+
+
+def _stdict_query(key, word):
+    """검색 API 한 번(정확히 같은 낱말, 뜻풀이 10개까지). 결과가 없으면 빈 본문이 올 수 있어 {}로 돌려준다."""
+    q = urllib.parse.urlencode({"key": key, "q": word, "req_type": "json", "num": 10, "advanced": "y", "method": "exact"})
+    req = urllib.request.Request(f"{STDICT_URL}?{q}", headers={"User-Agent": WIKI_UA, "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=6) as r:
+        body = r.read().decode("utf8").strip()
+    return json.loads(body) if body.startswith("{") else {}
+
+
+class StdDict:
+    """표준국어대사전. lookup()은 DictTool과 같은 꼴(source·title·text)을 돌려주고, 못 찾으면 None."""
+    SOURCE = "표준국어대사전"
+
+    def __init__(self):
+        self.why, self._memo = "", {}
+
+    @staticmethod
+    def key():
+        from claude_fallback import read_env  # 환경 변수 → memo/.env → 저장소 루트 .env
+        return read_env("STDICT_API_KEY")
+
+    @staticmethod
+    def parse(word, data):
+        items = ((data or {}).get("channel") or {}).get("item") or []
+        defs, found = [], []
+        for it in (items if isinstance(items, list) else [items]):
+            if _norm(re.sub(r"[\^\d]", "", it.get("word") or "")) != _norm(word):
+                continue  # 다른 낱말('음서-가')은 근거로 쓰지 않음
+            senses = it.get("sense") or []
+            for s in (senses if isinstance(senses, list) else [senses]):
+                d = re.sub(r"<[^>]+>", "", (s or {}).get("definition") or "").strip()
+                if d:  # 한자를 붙여 동음이의어(음서 淫書·飮暑·蔭敍)를 근거 확인·답 모델이 고르기 쉽게
+                    defs.append(f"{word}({it['origin']}): {d}" if it.get("origin") else f"{word}: {d}")
+                    found.append({"origin": it.get("origin") or "", "def": d})
+        # '책문'은 뜻이 5개이고 과거 과목 뜻이 5번째라(12-14 실제 응답) 8개까지 쓴다
+        return ({"source": StdDict.SOURCE, "title": word, "text": "\n".join(defs[:8]), "senses": found[:8]}
+                if defs else None)
+
+    def lookup(self, word):
+        key = self.key()
+        if not key:
+            self.why = "STDICT_API_KEY 없음"
+            return None
+        if word not in self._memo:
+            try:
+                self._memo[word] = self.parse(word, _stdict_query(key, word))
+            except Exception as e:  # 시간 초과·키 오류 등: 이 단계만 건너뛴다(오류는 저장하지 않음)
+                self.why = f"오류 {type(e).__name__}"
+                return None
+        return dict(self._memo[word]) if self._memo[word] else None
+
+
+# N1(12-15 QA 재검사): 글 고치기 화면 메모봇이 논제 없이 시작돼 '음서가 뭐야?'에 淫書(음란한 책) 뜻으로 단정했다.
+# 표준국어대사전에서 한자가 다른 뜻이 여럿 나오면 모델에게 고르게 하지 않고 코드가 답을 만든다:
+#  논제와 겹치는 말이 있는 뜻 → 없으면 앱 주제(과거 시험·조선 등 옛 제도) 쪽 뜻을 먼저 한 문장으로,
+#  다른 뜻은 한자와 함께 한 줄로 덧붙인다. 실마리가 하나도 없으면 한 뜻을 단정하지 않고 뜻 2~3개를 보인다.
+APP_TOPIC = re.compile(r"고려|조선|신라|백제|고구려|삼국|시대|과거|벼슬|관리|관직|임금|왕|양반|선비|유학|성균관|향교|제도|나라")
+
+
+def _words2(t):
+    return {w[:2] for w in re.findall(r"[가-힣]{2,}", t or "")}
+
+
+def _quote_josa(t):
+    """'…'(이)라는: 따옴표 안 끝 글자 받침에 따라."""
+    c = t.rstrip(". ")[-1:]
+    return "이라는" if c and "가" <= c <= "힣" and (ord(c) - 0xAC00) % 28 else "라는"
+
+
+def homonym_answer(word, senses, problem):
+    """한자가 다른 뜻이 여럿인 낱말의 답(headline, body)."""
+    pw = _words2(problem) - {"문제", "논술", "논하", "입장", "근거", "자신"}
+    def score(s):
+        return (2 * len(_words2(s["def"]) & pw), len(APP_TOPIC.findall(s["def"])))
+    order = sorted(range(len(senses)), key=lambda i: (score(senses[i]), -i), reverse=True)
+    show = lambda s: f"{s['origin']}: {s['def'].rstrip('.')}" if s["origin"] else s["def"].rstrip(".")
+    if score(senses[order[0]]) == (0, 0):
+        return (f"{_topic(word)} 뜻이 여러 개인 낱말이에요.",
+                " ".join(f"{'①②③'[k]} {show(senses[i])}." for k, i in enumerate(order[:3])))
+    top = senses[order[0]]
+    d = top["def"].rstrip(".")
+    head = f"{word}({top['origin']}){_topic(word)[len(word):]} '{d}'{_quote_josa(d)} 뜻이에요." if top["origin"] else \
+        f"{_topic(word)} '{d}'{_quote_josa(d)} 뜻이에요."
+    rest = [show(senses[i]) for i in order[1:3]]
+    return head, ("다른 뜻으로 " + ", ".join(f"'{r}'" for r in rest) + "도 있어요.") if rest else ""
+
+
 WIKI_STATUS = {"last": ""}  # 마지막 위키백과 조회 상태(ok/ok_search/none/rate_limited/error) — 시험 기록용
 
 
@@ -502,6 +596,7 @@ class MemoService:
         (예: vLLM의 원본 A.X — QGService(mode="vllm").base_chat)."""
         self.chat_fn = chat_fn
         self.dict = DictTool(tools_dir)
+        self.stdict = StdDict()
         self.claude = ClaudeFallback()
         self.sessions = {}
         if chat_fn is not None:
@@ -550,7 +645,6 @@ class MemoService:
         lim = LIMIT[st["mode"]]
         if lim is not None and st["count"] >= lim:
             return {"type": "limit", "message": LIMIT_MSG, "remaining": 0}
-        st["count"] += 1
         # 세션 id는 앱이 "학생ID:source:topic.id"로 만든다 → 앞부분이 학생 ID(Claude 하루 10회 제한에 씀)
         r = self.answer(question, st["problem"], student=session_id.split(":")[0])
         print(f"[메모봇] {question!r} → {r['type']}/{r.get('source') or r.get('kind') or '-'} "
@@ -558,6 +652,10 @@ class MemoService:
         if r["type"] == "answer":
             st["memos"].append({"q": question, "headline": r["headline"], "body": r["body"], "source": r["source"],
                                 "at": time.time()})
+        # 횟수는 답을 낸 뒤에 센다. 거절(대필·채점 요청 등)은 세지 않는다(B6, 12-14 앱 QA: 거절 2번이 5회에서 빠져 답은 3개뿐).
+        # 찾지 못함(not_found)은 실제로 찾아본 질문이라 센다.
+        if r["type"] != "refuse":
+            st["count"] += 1
         st["log"].append({"q": question, "type": r["type"]})
         r["remaining"] = None if lim is None else lim - st["count"]
         return r
@@ -588,18 +686,22 @@ class MemoService:
         """낱말 하나의 근거: 국어사전(낱말 질문일 때만, 정확히 같은 낱말) → 위키백과 후보(wiki_candidates 순서).
         근거 확인은 최대 max_checks번. 사실 질문은 고른 문서의 본문에서 핵심어가 든 문단도 붙인다."""
         checks, steps = 0, meta["steps"]
-        e = self.dict.lookup(t) if use_dict else None
         if not use_dict:
             steps.append(f"사전({t}): 건너뜀(사실 질문)")
-        elif not e:
-            meta["lookup"].append({"term": t, "alt": is_alt, "status": "dict:none"})
-            steps.append(f"사전({t}): 없음")
-        else:
+        # 낱말 질문: 한국어기초사전 → 표준국어대사전(키가 있을 때) → 위키백과
+        for name, tool, status in ((("사전", self.dict, "dict"), ("표준국어대사전", self.stdict, "stdict")) if use_dict else ()):
+            e = tool.lookup(t)
+            if not e:
+                if status == "stdict" and not tool.key():
+                    continue  # 키 없음: 예전과 같이 기록 없이 건너뜀
+                meta["lookup"].append({"term": t, "alt": is_alt, "status": f"{status}:none"})
+                steps.append(f"{name}({t}): 없음" + (f"({tool.why})" if status == "stdict" and tool.why else ""))
+                continue
             checks += 1
             e["relevant"] = self._relevant(e, t, q, problem)
-            meta["lookup"].append({"term": t, "alt": is_alt, "status": "dict", "relevant": e["relevant"]})
+            meta["lookup"].append({"term": t, "alt": is_alt, "status": status, "relevant": e["relevant"]})
             meta["evidence"].append({k: e.get(k) for k in ("source", "title", "relevant")})
-            steps.append(f"사전({t}): {'찾음' if e['relevant'] else '다른 뜻'}")
+            steps.append(f"{name}({t}): {'찾음' if e['relevant'] else '다른 뜻'}")
             if e["relevant"]:
                 return e
         WIKI_STATUS["last"] = ""
@@ -698,6 +800,12 @@ class MemoService:
         meta["lookup_sec"] = round(time.time() - t1, 2)
         if not ev:
             return self._ask_claude(q, problem, ev, student, meta, t0)
+        sv = ev[0].get("senses") or []
+        if word and len(ev) == 1 and ev[0]["source"] == StdDict.SOURCE and len({s["origin"] for s in sv}) >= 2:
+            head, body = homonym_answer(word, sv, problem)
+            meta["steps"].append("표준국어대사전 뜻이 여럿: 코드로 답(논제·앱 주제 쪽 뜻 먼저, 다른 뜻 덧붙임)")
+            return self._out("answer", (head + " " + body).strip(), headline=head, body=body, source=StdDict.SOURCE,
+                             links=[], meta=meta, t0=t0)
         evtxt = "\n\n".join(f"({e['source']}: {e['title']})\n{e['text']}" for e in ev)
         miss = [] if word else [w for w in re.findall(r"점수|감점|채점|만점", q) if w not in evtxt]
         if miss:  # 찾은 글에 점수 이야기가 없으면 A.X가 "감점되지 않았다"처럼 지어낸다(12-14 확인) → 바로 Claude로
@@ -736,7 +844,8 @@ class MemoService:
             # 첫 문장이 빠져 "그는 …"으로 시작하면 주어를 물은 낱말로 바꾼다
             ss[0] = re.sub(r"^(그|그녀|이|이것|이들)(는|은|이) ", _topic(terms[0]) + " ", ss[0])
             text = " ".join(ss)
-        source = "위키백과" if any(e["source"] == "위키백과" for e in ev) else "국어사전"
+        source = ("위키백과" if any(e["source"] == "위키백과" for e in ev)
+                  else StdDict.SOURCE if any(e["source"] == StdDict.SOURCE for e in ev) else "국어사전")
         return self._out("answer", text, headline=ss[0], body=" ".join(ss[1:]), source=source,
                          links=[e.get("url") for e in ev if e.get("url")], meta=meta, t0=t0)
 
