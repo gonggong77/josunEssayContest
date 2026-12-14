@@ -204,3 +204,15 @@ input, textarea { font: inherit; color: inherit; }
 .resume-go { flex: none; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: inherit; font-size: 12px; font-weight: 600; padding: 6px 11px; cursor: pointer; }
 .resume-x { flex: none; border: 0; background: none; color: var(--ink2); font-size: 13px; padding: 4px; cursor: pointer; opacity: .6; }
 .resume-more { border: 0; background: none; padding: 6px 0 0; cursor: pointer; }
+
+/* 도식 수업(구성 스승) — 6유형 칸 */
+.dg-board { padding: 12px; }
+.dg-node { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.dg-kids { margin-left: 12px; padding-left: 12px; border-left: 2px solid #c9bfb3; display: flex; flex-direction: column; position: relative; }
+.dg-kids > .dg-node::before { content: '↗'; position: absolute; left: -9px; margin-top: 10px; font-size: 12px; color: var(--ink2); background: #fffdf8; line-height: 1; }
+.dg-piece { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; text-align: left; padding: 8px 10px; border: 1.5px solid; border-radius: 10px; font-size: 13px; line-height: 1.4; cursor: pointer; font: inherit; }
+.dg-role { font-size: 10.5px; font-weight: 700; color: #fff; padding: 1px 7px; border-radius: 999px; }
+.dg-text { font-size: 13px; word-break: keep-all; overflow-wrap: anywhere; }
+.dg-flag { position: absolute; top: 6px; right: 8px; font-size: 10px; color: #9a3524; }
+/* 원고지: 줄 첫 칸에 못 오는 문장부호를 앞 줄 끝 칸 오른쪽 아래에 붙여 쓴다(U3) */
+.wg-hang { position: absolute; right: 1px; bottom: 1px; font-size: .8em; line-height: 1; }

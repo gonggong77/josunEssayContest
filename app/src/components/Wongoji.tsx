@@ -5,7 +5,12 @@ const COLS = 20;
 // idx: 원문 위치(-1 = 빈 칸). nl: 앞 문단이 줄을 꽉 채워 줄바꿈 칸을 따로 두지 않았을 때, 이 들여쓰기 칸에 그 줄바꿈 문자 위치를 적는다
 interface Cell { ch: string; idx: number; nl?: number }
 
-export function layout(text: string, minRows = 12) {
+// 줄 첫 칸에 오지 않는 문장부호(원고지 규칙: 앞 줄 끝 칸에 앞 글자와 함께 쓴다). 여는 따옴표는 줄 첫 칸에 올 수 있어 뺀다.
+const HANG = /^[,.!?，。、:;)\]}」』’”…·]$/;
+
+// hang: 화면용 배치에서만 문장부호를 앞 줄 끝 칸에 붙인다(QA 12/14 U3).
+// 글자 수(wongojiCount)는 서버 hunjang/wongoji.py·eval_llm 평가JSON.py와 같아야 해서 붙이지 않은 규칙(hang=false)으로 센다.
+export function layout(text: string, minRows = 12, hang = true) {
   const cells: Cell[] = [];
   let i = 0;
   let nl: number | undefined;
@@ -17,6 +22,8 @@ export function layout(text: string, minRows = 12) {
     for (const ch of p) {
       const col = cells.length % COLS;
       if (ch === ' ' && col === 0) { i++; continue; } // 줄 첫 칸에는 띄어쓰기를 두지 않는다
+      const prev = cells[cells.length - 1];
+      if (hang && col === 0 && HANG.test(ch) && prev && prev.idx >= 0 && prev.ch) { prev.ch += ch; i++; continue; }
       cells.push({ ch: ch === ' ' ? '' : ch, idx: i });
       i++;
     }
@@ -36,7 +43,7 @@ export function layout(text: string, minRows = 12) {
 /** 원고지 글자 수: layout() 규칙(문단 첫 칸 들여쓰기, 띄어쓰기 한 칸, 문단 끝 남은 칸 비움, 줄 첫 칸 띄어쓰기 생략)으로
  *  칸에 놓았을 때 마지막 글자가 놓인 칸 번호. 서버 hunjang/wongoji.py·eval_llm/direct545/평가JSON.py와 같은 규칙. */
 export function wongojiCount(text: string) {
-  const cells = layout(text.replace(/\r\n?/g, '\n'), 0);
+  const cells = layout(text.replace(/\r\n?/g, '\n'), 0, false);
   for (let k = cells.length - 1; k >= 0; k--) if (cells[k].ch.trim()) return k + 1;
   return 0;
 }
@@ -112,7 +119,7 @@ export default function Wongoji({ value, onChange, readOnly, uncertain = [], min
         <div className="wg-grid" ref={grid}>
           {cells.map((c, k) => (
             <div key={k} onClick={e => { e.stopPropagation(); tapCell(k); }}
-              className={`wg-cell ${c.idx >= 0 && unc.has(c.idx) ? 'unc' : ''} ${!readOnly && focused && k === caretCell ? 'caret' : ''}`}>{c.ch}</div>
+              className={`wg-cell ${c.idx >= 0 && unc.has(c.idx) ? 'unc' : ''} ${!readOnly && focused && k === caretCell ? 'caret' : ''}`}>{c.ch.length > 1 ? <>{c.ch.slice(0, -1)}<span className="wg-hang">{c.ch.slice(-1)}</span></> : c.ch}</div>
           ))}
         </div>
         {!readOnly && (
