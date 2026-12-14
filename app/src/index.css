@@ -107,6 +107,7 @@ input, textarea { font: inherit; color: inherit; }
 .memosay:focus-within { border-color: var(--red); box-shadow: 0 0 0 3px var(--red-soft); }
 .memosay:focus-within::before { border-color: var(--red); }
 .memosay textarea { position: relative; width: 100%; border: 0; outline: 0; background: none; resize: none; padding: 0; font-size: 14px; line-height: 1.45; }
+@media (max-width: 380px) { .memosay textarea::placeholder { font-size: 13px; } } /* 폭 360 폰에서 예시 문구가 잘리지 않게 */
 /* 메모봇 답을 기다리는 동안: 점 세 개가 하나씩 차례로 깜빡임 */
 .memowait { display: inline-flex; align-items: center; gap: 6px; height: 1.4em; vertical-align: top; }
 .memowait i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink2); opacity: .2; animation: memodot 1.2s infinite; }

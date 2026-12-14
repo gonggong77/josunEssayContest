@@ -630,7 +630,9 @@ class MemoService:
         """사전·위키백과로 답하지 못한 배경지식 질문. 찾은 위키백과 글이 있으면 같이 넘긴다."""
         if not ev and self.maybe:  # 사실 질문인데 확인을 통과한 문서가 없으면, 맨 먼저 찾은 문서라도 참고로 넘긴다
             self._add_paragraphs(self.maybe, q)
-            ev = [self.maybe]
+            # 물은 것이 없는 글은 Claude도 끌려가므로 뺀다(선비의 '운동'을 '한국의 역사' 글과 함께 물으면 8번 모두 정치 운동으로, 글 없이는 8번 모두 활쏘기로 답함 12-14)
+            if not missing_word(q, [f"{self.maybe['title']}\n{self.maybe['text']}"]):
+                ev = [self.maybe]
         wiki = "\n\n".join(f"({e['title']})\n{e['text']}" for e in ev if e["source"] == "위키백과")
         terms = meta["terms"]
         by_topic = not terms or any(_norm(t) in _norm(problem) for t in terms)

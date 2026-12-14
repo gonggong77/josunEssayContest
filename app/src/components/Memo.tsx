@@ -72,7 +72,7 @@ export function MemoBar({ memos, add, sessionId, remaining, setRemaining }: Retu
         <label className="memosay">
           <textarea rows={2} value={q} disabled={used} aria-label="메모봇에게 질문" enterKeyHint="send"
             onChange={e => setQ(e.target.value.replace(/\n/g, ' '))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); ask(); } }}
-            placeholder={used ? '메모봇 질문 5번을 다 썼어요' : '메모봇에게 배경지식 묻기\n(예: 책문이 뭐야?)'} />
+            placeholder={used ? '메모봇 질문 5번을 다 썼어요' : '메모봇에게 배경지식 묻기\n(예: 발해는 어떻게 멸망했어?)'} />
         </label>
         <button className="send" aria-label="보내기" disabled={!q.trim() || busy || used} onClick={ask}><SendIcon /></button>
       </div>
