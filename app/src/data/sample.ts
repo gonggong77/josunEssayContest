@@ -26,20 +26,25 @@ export const SAMPLE_SENTENCES = [
 ];
 export const SAMPLE_ESSAY = SAMPLE_SENTENCES.join(' ');
 
+// 예시 답안의 도식 정답지(6유형 칸 모델, 주장·논증형). 서버의 도식 정답지(diagram_templates)와 같은 모양.
 export const SAMPLE_ANSWER_KEY: AnswerKey = {
+  version: 'six-type-v1',
   topic: '인공지능 시대에 인간이 갖추어야 할 능력',
+  type: 'argument',
+  type_label: '주장·논증형',
+  relation: '해당 없음',
   nodes: [
-    { id: 'q', type: 'start', text: '문제: 인공지능 시대에 필요한 능력은?' },
-    { id: 'c', type: 'claim', text: '주장: 인간에게는 판단력이 필요하다' },
-    { id: 'p', type: 'premise', text: '전제: 인공지능은 감정을 이해하지 못한다' },
-    { id: 'e1', type: 'evidence', text: '근거: 자율주행 사고에서도 사람이 판단했다' },
-    { id: 'k', type: 'counter', text: '반론: 인공지능이 인간의 일을 대신한다' },
-    { id: 'e2', type: 'evidence', text: '근거: 기계의 한계는 인간의 기회가 된다' },
-    { id: 'z', type: 'end', text: '결론: 기계가 대신할 수 없는 판단력을 기르자' },
+    { id: 'n1', role: 'background', text: '인공지능의 발전으로 인간의 역할에 대한 고민이 커진다', missing: false },
+    { id: 'n2', role: 'stance', text: '인간에게 가장 필요한 능력은 판단력이다', missing: false },
+    { id: 'n3', role: 'reason', text: '인공지능은 감정을 이해하지 못한다', missing: false },
+    { id: 'n4', role: 'reason', text: '기계를 어디에 쓸지 정하는 것은 사람의 판단이다', missing: false },
+    { id: 'n5', role: 'support', text: '자율주행 사고에서 누구를 보호할지는 사람이 정했다', missing: false },
+    { id: 'n6', role: 'objection', text: '인공지능이 인간의 일을 대부분 대신할 것이다', missing: false },
+    { id: 'n7', role: 'response', text: '기계의 한계는 오히려 인간의 기회가 된다', missing: false },
+    { id: 'n8', role: 'conclusion', text: '기계가 대신할 수 없는 판단력을 길러야 한다', missing: false },
   ],
   edges: [
-    { from: 'q', to: 'c' }, { from: 'p', to: 'c' }, { from: 'e1', to: 'c' },
-    { from: 'k', to: 'c' }, { from: 'e2', to: 'k' }, { from: 'c', to: 'z' },
+    { from: 'n3', to: 'n2' }, { from: 'n4', to: 'n2' }, { from: 'n5', to: 'n4' }, { from: 'n7', to: 'n6' },
   ],
 };
 

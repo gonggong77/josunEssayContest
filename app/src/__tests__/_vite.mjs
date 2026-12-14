@@ -1,0 +1,25 @@
+// 테스트 도우미: Vite로 .ts/.tsx 모듈을 불러온다(SSR 모드). `node --test src/__tests__/` 로 돌린다.
+import { createServer } from 'vite';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+let server;
+
+export async function load(mod) {
+  if (!server) {
+    // 브라우저 전역(localStorage)을 흉내 낸다
+    if (!globalThis.localStorage) {
+      const m = new Map();
+      globalThis.localStorage = { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), clear: () => m.clear() };
+    }
+    server = await createServer({ root, configFile: path.join(root, 'vite.config.ts'), logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
+  }
+  return server.ssrLoadModule(mod);
+}
+
+export async function close() { if (server) { await server.close(); server = undefined; } }
+
+export function fixture(name) {
+  return import(`./fixtures/${name}.json`, { with: { type: 'json' } }).then(m => m.default);
+}

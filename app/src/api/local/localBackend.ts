@@ -58,19 +58,26 @@ function getSub(id: string) {
 // ---------------- 도식 정답지 (훈장님이 만드는 것의 목업) ----------------
 function answerKeyFor(text: string, topic: string): AnswerKey {
   if (text.trim() === SAMPLE_ESSAY.trim()) return SAMPLE_ANSWER_KEY;
+  // 내 글로 만드는 간단한 주장·논증형 정답지(입장 1 + 근거 2 + 뒷받침 1 + 결론 1). 서버는 Claude가 정답지를 만든다.
   const ss = splitSentences(text).map(s => s.replace(/[.!?]$/, ''));
-  const short = (s: string, n = 22) => (s.length > n ? s.slice(0, n) + '…' : s);
-  const claimI = Math.max(0, ss.findIndex(s => /생각한다|해야 한다|해야한다|필요하다|옳다/.test(s)));
-  const rest = ss.map((s, i) => ({ s, i })).filter(x => x.i !== claimI && x.i !== ss.length - 1);
-  const ev = rest.slice(0, 2);
-  const nodes: AnswerKey['nodes'] = [
-    { id: 'q', type: 'start', text: '문제: ' + short(topic.replace(/\(.*?\)/g, '').trim(), 20) },
-    { id: 'c', type: 'claim', text: '주장: ' + short(ss[claimI] ?? '나의 주장') },
-    ...ev.map((x, k) => ({ id: `e${k + 1}`, type: 'evidence' as const, text: `근거${k + 1}: ` + short(x.s) })),
-  ];
-  const edges = [{ from: 'q', to: 'c' }, ...ev.map((_, k) => ({ from: `e${k + 1}`, to: 'c' }))];
-  if (ss.length > 2 && claimI !== ss.length - 1) { nodes.push({ id: 'z', type: 'end', text: '결론: ' + short(ss[ss.length - 1]) }); edges.push({ from: 'c', to: 'z' }); }
-  return { topic, nodes, edges };
+  const used = new Set<string>();
+  const short = (s: string, n = 24) => {
+    let t = s.length > n ? s.slice(0, n) + '…' : s;
+    while (used.has(t)) t += ' ';   // 글귀는 서로 달라야 한다
+    used.add(t);
+    return t;
+  };
+  const stanceI = Math.max(0, ss.findIndex(s => /생각한다|해야 한다|해야한다|필요하다|옳다/.test(s)));
+  const lastI = ss.length - 1;
+  const rest = ss.map((s, i) => ({ s, i })).filter(x => x.i !== stanceI && x.i !== lastI);
+  const nodes: AnswerKey['nodes'] = [{ id: 'n1', role: 'stance', text: short(ss[stanceI] || topic.replace(/\(.*?\)/g, '').trim() || '나의 입장'), missing: false }];
+  const edges: AnswerKey['edges'] = [];
+  rest.slice(0, 2).forEach((x, k) => { nodes.push({ id: `r${k + 1}`, role: 'reason', text: short(x.s), missing: false }); edges.push({ from: `r${k + 1}`, to: 'n1' }); });
+  if (rest[2] && nodes.length > 1) { nodes.push({ id: 's1', role: 'support', text: short(rest[2].s), missing: false }); edges.push({ from: 's1', to: 'r1' }); }
+  if (lastI > 0 && lastI !== stanceI) nodes.push({ id: 'z', role: 'conclusion', text: short(ss[lastI]), missing: false });
+  else nodes.push({ id: 'z', role: 'conclusion', text: '', missing: true });
+  if (nodes.filter(n => !n.missing).length < 2) nodes.push({ id: 'r1', role: 'reason', text: short('근거가 될 문장'), missing: false });
+  return { version: 'six-type-v1', topic, type: 'argument', type_label: '주장·논증형', relation: '해당 없음', nodes, edges };
 }
 
 // ---------------- 훈장님 대본 ----------------
@@ -112,7 +119,7 @@ function startLesson(s: LocalSession, ev: EvalJson, essay: string, topic: string
     s.persona = 'expression';
   } else if (L.teacher === 'structure') {
     out.push(msg('hunjang', '이번에는 글의 짜임을 보세. 구성을 가르치는 이이 선생을 모셨네.'));
-    out.push(msg('structure', '처음 뵙겠소, 이이라 하오. 그대의 논증을 도형으로 옮겨 함께 살펴봅시다. 버튼을 눌러 도식 수업을 시작하시오.'));
+    out.push(msg('structure', '처음 뵙겠소, 이이라 하오. 그대 글의 짜임을 칸과 화살표로 옮겨 함께 살펴봅시다. 버튼을 눌러 도식 수업을 시작하시오.'));
     const lid = `g_${Math.random().toString(36).slice(2, 6)}`;
     lessons.set(lid, { session_id: s.session_id, ls: new LessonSession(answerKeyFor(essay, topic)) });
     s.phase = 'structure_lesson';
@@ -297,7 +304,7 @@ export const localBackend: Backend = {
   async getLesson(id) {
     const L = lessons.get(id);
     if (!L) throw new Error('도식 수업이 없습니다.');
-    return { lesson_id: id, session_id: L.session_id, teacher_name: '이이 선생', ended: !!L.ls.result, view: L.ls.view() };
+    return { lesson_id: id, session_id: L.session_id, teacher_name: '이이 선생', ended: !!L.ls.result, view: L.ls.view(), result: L.ls.result };
   },
 
   async lessonAction(id, op) {
@@ -307,14 +314,14 @@ export const localBackend: Backend = {
     let result: ActionResponse['result'] = null;
     try {
       switch (op.op) {
-        case 'place_shape': result = { pid: ls.placeShape(op.args.shape) }; break;
+        case 'place_slot': result = { pid: ls.placeSlot(op.args.role) }; break;
         case 'remove_piece': ls.removePiece(op.args.pid); break;
         case 'put_text': ls.putText(op.args.pid, op.args.text); break;
         case 'clear_text': ls.clearText(op.args.pid); break;
         case 'connect': ls.connect(op.args.a, op.args.b); break;
         case 'disconnect': ls.disconnect(op.args.a, op.args.b); break;
-        case 'submit': result = { correct: ls.submit().correct }; break;
-        case 'give_up': ls.giveUp(); break;
+        case 'submit': result = ls.submit(); break;
+        case 'give_up': result = ls.giveUp(); break;
       }
     } catch (e) {
       if (e instanceof LessonError) return { ok: false, result: null, view: ls.view(), ended: false, error: e.message, turn: null };
@@ -322,7 +329,6 @@ export const localBackend: Backend = {
     }
     let t: TurnResponse | null = null;
     if (ls.result) {
-      result = { ...result, ...ls.result };
       const s = sessions()[L.session_id];
       const sub = getSub(s.submission_id);
       const closing = [msg('structure', ls.result.message)];

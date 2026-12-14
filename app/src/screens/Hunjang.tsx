@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/backend';
 import type { ActionResponse, ChatMessage, Score, Speaker, TurnResponse } from '../api/types';
 import DiagramBoard from '../components/DiagramBoard';
+import ErrorBoundary from '../components/ErrorBoundary';
 import Face from '../components/Face';
 import { Mapae } from '../components/Mapae';
 import SeodangSteps from '../components/SeodangSteps';
@@ -13,7 +14,7 @@ import { handoff } from '../store';
 export const PERSONA: Record<Exclude<Speaker, 'student'>, { name: string; ch: string; sub: string; quote: string; items: string[] }> = {
   hunjang: { name: '훈장님', ch: '訓', sub: '서당 훈장', quote: '', items: [] },
   expression: { name: '표현 스승', ch: '表', sub: '표현 스승 · 낱말과 맞춤법', quote: '바른 말과 알맞은 낱말이 글의 옷이오.', items: ['문법', '단어'] },
-  structure: { name: '이이 선생', ch: '珥', sub: '구성 스승 · 율곡 이이', quote: '처음 뵙겠소. 글은 뼈대가 서야 바로 서는 법이오. 그대의 논증을 도형으로 옮겨 함께 살펴봅시다.', items: ['문단 내 구조', '글 구조'] },
+  structure: { name: '이이 선생', ch: '珥', sub: '구성 스승 · 율곡 이이', quote: '처음 뵙겠소. 글은 뼈대가 서야 바로 서는 법이오. 그대 글의 짜임을 칸과 화살표로 옮겨 함께 살펴봅시다.', items: ['문단 내 구조', '글 구조'] },
   manuscript: { name: '원고지 스승', ch: '稿', sub: '원고지 스승 · 원고지 쓰는 법', quote: '칸에 맞춰 바르게 쓰는 것이 시작이오.', items: ['원고지'] },
 };
 
@@ -242,7 +243,7 @@ export default function Hunjang() {
         {mode === 'structure_lesson' && (
           <div className="card" style={{ textAlign: 'center' }}>
             {!msgs.some(m => m.speaker === 'structure') && <div style={{ margin: '-16px -16px 12px' }}><TeacherCard sp="structure" /></div>}
-            <div className="small muted" style={{ marginBottom: 8 }}>내 글의 짜임을 도형과 화살표로 그려 보는 수업이에요</div>
+            <div className="small muted" style={{ marginBottom: 8 }}>내 글의 짜임을 칸과 화살표로 그려 보는 수업이에요</div>
             <button className="btn dark" onClick={() => setDiagram(true)}>이이 선생과 도식 수업 시작하기</button>
           </div>
         )}
@@ -286,7 +287,22 @@ export default function Hunjang() {
         )}
         <div ref={end} />
       </div>
-      {diagram && turn?.ui.lesson_id && <Portal><DiagramBoard lessonId={turn.ui.lesson_id} initial={turn.ui.view} onClose={() => setDiagram(false)} onEnded={onDiagramEnd} /></Portal>}
+      {diagram && turn?.ui.lesson_id && <Portal>
+        <ErrorBoundary fallback={(e, reset) => (
+          <div className="phone" style={{ position: 'absolute', inset: 0, zIndex: 40, maxWidth: 'none' }}>
+            <div className="header"><div><button className="iconbtn" onClick={() => { reset(); setDiagram(false); }} aria-label="닫기">✕</button></div><h1>도식 수업</h1><div className="right" /></div>
+            <div className="content">
+              <div className="err" role="alert">도식을 그리다 문제가 생겼어요. 수업 내용은 서버에 그대로 남아 있으니 다시 열어 보세요.<div className="small" style={{ marginTop: 6, opacity: .7 }}>{e.message}</div></div>
+              <div className="row" style={{ marginTop: 12 }}>
+                <button className="btn light sm" onClick={() => { reset(); setDiagram(false); }}>대화로 돌아가기</button>
+                <button className="btn dark sm" onClick={reset}>다시 열기</button>
+              </div>
+            </div>
+          </div>
+        )}>
+          <DiagramBoard lessonId={turn.ui.lesson_id} initial={turn.ui.view} onClose={() => setDiagram(false)} onEnded={onDiagramEnd} />
+        </ErrorBoundary>
+      </Portal>}
       {leaveAsk && <Dialog title="서당을 나갈까요?" body="오늘 수업을 마치고 나가요. 이 답안은 글 제출 이력에서 다시 서당으로 가져올 수 있어요." ok="나가기" cancel="더 배우기" onCancel={() => setLeaveAsk(false)} onOk={leave} />}
     </Screen>
   );

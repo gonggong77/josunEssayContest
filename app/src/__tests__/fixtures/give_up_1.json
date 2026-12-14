@@ -1,0 +1,207 @@
+{
+ "ok": true,
+ "result": {
+  "ended": false,
+  "correct": null,
+  "stage": 1,
+  "instruction": "칸의 절반을 보여 주었소. 남은 칸과 글귀를 채워 보시오.",
+  "result": null
+ },
+ "view": {
+  "stage": 1,
+  "type": "argument",
+  "type_label": "주장·논증형",
+  "relation": "해당 없음",
+  "instruction": "칸의 절반을 보여 주었소. 남은 칸과 글귀를 채워 보시오.",
+  "slots": [
+   {
+    "role": "background",
+    "label": "배경·문제 제기",
+    "anchor": false,
+    "links_to": []
+   },
+   {
+    "role": "stance",
+    "label": "필자 입장",
+    "anchor": true,
+    "links_to": []
+   },
+   {
+    "role": "reason",
+    "label": "근거",
+    "anchor": false,
+    "links_to": [
+     "stance"
+    ]
+   },
+   {
+    "role": "support",
+    "label": "뒷받침(사례·자료·설명)",
+    "anchor": false,
+    "links_to": [
+     "reason"
+    ]
+   },
+   {
+    "role": "objection",
+    "label": "예상 반론·한계",
+    "anchor": false,
+    "links_to": []
+   },
+   {
+    "role": "response",
+    "label": "대응",
+    "anchor": false,
+    "links_to": [
+     "objection"
+    ]
+   },
+   {
+    "role": "conclusion",
+    "label": "결론",
+    "anchor": false,
+    "links_to": []
+   },
+   {
+    "role": "proposal",
+    "label": "제안·바람",
+    "anchor": false,
+    "links_to": []
+   }
+  ],
+  "pieces": [
+   {
+    "pid": "n1",
+    "role": "stance",
+    "text": "동물원은 유지해야 한다",
+    "role_locked": true,
+    "text_locked": true,
+    "role_label": "필자 입장",
+    "tag": null
+   },
+   {
+    "pid": "n8",
+    "role": "support",
+    "text": null,
+    "role_locked": true,
+    "text_locked": false,
+    "role_label": "뒷받침(사례·자료·설명)",
+    "tag": null
+   },
+   {
+    "pid": "n14",
+    "role": "response",
+    "text": null,
+    "role_locked": true,
+    "text_locked": false,
+    "role_label": "대응",
+    "tag": null
+   },
+   {
+    "pid": "n13",
+    "role": "objection",
+    "text": null,
+    "role_locked": true,
+    "text_locked": false,
+    "role_label": "예상 반론·한계",
+    "tag": null
+   },
+   {
+    "pid": "n9",
+    "role": "support",
+    "text": null,
+    "role_locked": true,
+    "text_locked": false,
+    "role_label": "뒷받침(사례·자료·설명)",
+    "tag": null
+   },
+   {
+    "pid": "n3",
+    "role": "reason",
+    "text": null,
+    "role_locked": true,
+    "text_locked": false,
+    "role_label": "근거",
+    "tag": null
+   },
+   {
+    "pid": "n15",
+    "role": "objection",
+    "text": null,
+    "role_locked": true,
+    "text_locked": false,
+    "role_label": "예상 반론·한계",
+    "tag": null
+   },
+   {
+    "pid": "n6",
+    "role": "support",
+    "text": null,
+    "role_locked": true,
+    "text_locked": false,
+    "role_label": "뒷받침(사례·자료·설명)",
+    "tag": null
+   },
+   {
+    "pid": "n4",
+    "role": "reason",
+    "text": null,
+    "role_locked": true,
+    "text_locked": false,
+    "role_label": "근거",
+    "tag": null
+   },
+   {
+    "pid": "n10",
+    "role": "support",
+    "text": null,
+    "role_locked": true,
+    "text_locked": false,
+    "role_label": "뒷받침(사례·자료·설명)",
+    "tag": null
+   }
+  ],
+  "edges": [
+   {
+    "from": "n3",
+    "to": "n1",
+    "locked": true
+   },
+   {
+    "from": "n4",
+    "to": "n1",
+    "locked": true
+   },
+   {
+    "from": "n14",
+    "to": "n13",
+    "locked": true
+   }
+  ],
+  "options": [
+   "동물원을 없애자는 사람들의 말도 일리가 있고 보호구역은 넓다",
+   "유전자를 보관하기도 한다",
+   "동물원의 우리는 좁다",
+   "동물원이 없어지면 동물들은 갈 곳이 없다",
+   "동물원은 동물과 사람을 이어 주고 좋은 점이 더 많다",
+   "시설을 고치면 된다",
+   "그러나 보호구역은 돈이 많이 든다",
+   "야생에는 밀렵꾼이 있다",
+   "동물원은 멸종 위기 동물을 지키고 종을 보존한다",
+   "판다가 동물원에서 새끼를 낳았다",
+   "아이들이 동물을 직접 보며 배우는 교육 장소이다",
+   "동물원은 앞으로도 필요하며 유지하는 것이 맞다",
+   "먹이를 주고 수의사가 치료해 준다",
+   "동물원은 연구에 도움이 된다",
+   "동물원은 도시에 있어 가기 쉽고 입장료가 싸서 가족끼리 가기 좋다",
+   "어떤 동물은 스트레스를 받는다",
+   "북극곰에게 냉방을, 코끼리에게 무리를 만들어 준다",
+   "그래도 동물원은 필요하다"
+  ],
+  "missing": [],
+  "can_build": true
+ },
+ "ended": false,
+ "error": null,
+ "turn": null
+}

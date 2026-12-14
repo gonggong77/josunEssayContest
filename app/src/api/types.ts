@@ -135,24 +135,49 @@ export interface TurnResponse {
   submission_id?: string;
 }
 
-// ---- 구성 스승 도식 수업 (구성스승_도식수업.ipynb LessonSession.view) ----
-export type Shape = 'terminal' | 'rect' | 'parallelogram' | 'hexagon' | 'diamond';
+// ---- 구성 스승 도식 수업: 6유형 칸 모델 (hyeonkyeong/hunjang/hunjang/structure_teacher.py LessonSession.view, 12/10 d1ba502부터) ----
+export type DiagramType = 'summary' | 'compare' | 'cause_effect' | 'rebuttal' | 'problem_solving' | 'argument';
+
+// 이 유형에 놓을 수 있는 칸(순서 = 템플릿 순서). links_to: 이 칸에서 화살표로 이을 수 있는 칸
+export interface Slot {
+  role: string;
+  label: string;
+  anchor: boolean;
+  links_to: string[];
+}
 
 export interface Piece {
   pid: string;
-  shape: Shape;
+  role: string;
+  role_label: string;
   text: string | null;
-  shape_locked: boolean;
-  text_locked: boolean;
+  role_locked: boolean;   // 처음부터 또는 힌트로 주어진 칸(지울 수 없음)
+  text_locked: boolean;   // 주어진 글귀(바꿀 수 없음)
+  tag?: string | null;
 }
 
 export interface DiagramView {
-  stage: number;
+  stage: number;                 // 힌트 단계 0~4
+  type: DiagramType | string;
+  type_label: string;
+  relation?: string | null;
   instruction: string | null;
+  slots: Slot[];
   pieces: Piece[];
   edges: { from: string; to: string; locked: boolean }[];
   options: string[];
-  can_build?: boolean;
+  missing: { role: string; role_label: string }[];  // 자네 글에 없는 자리(퍼즐에서 뺌)
+  can_build?: boolean;           // 칸 놓기·잇기를 할 수 있는 단계(0, 1)
+}
+
+export interface LessonResult {
+  ending: 'perfect' | 'normal' | string;
+  hints_used: number;
+  solved_by_student: boolean;
+  attempts: number;
+  message: string;
+  type?: string;
+  missing_roles?: string[];
 }
 
 export interface LessonInfo {
@@ -161,19 +186,30 @@ export interface LessonInfo {
   teacher_name: string;
   ended: boolean;
   view: DiagramView;
+  result?: LessonResult | null;
 }
 
 export type DiagramOp =
-  | { op: 'place_shape'; args: { shape: Shape } }
+  | { op: 'place_slot'; args: { role: string } }
   | { op: 'remove_piece'; args: { pid: string } }
   | { op: 'put_text'; args: { pid: string; text: string } }
   | { op: 'clear_text'; args: { pid: string } }
   | { op: 'connect' | 'disconnect'; args: { a: string; b: string } }
   | { op: 'submit' | 'give_up'; args?: Record<string, never> };
 
+// place_slot → {pid}, submit/give_up → {ended, correct, stage, instruction, result}
+export interface ActionResult {
+  pid?: string;
+  ended?: boolean;
+  correct?: boolean | null;
+  stage?: number;
+  instruction?: string | null;
+  result?: LessonResult | null;
+}
+
 export interface ActionResponse {
   ok: boolean;
-  result: { pid?: string; ending?: string; hints_used?: number; attempts?: number; message?: string; correct?: boolean | null } | null;
+  result: ActionResult | null;
   view: DiagramView;
   ended: boolean;
   error: string | null;
