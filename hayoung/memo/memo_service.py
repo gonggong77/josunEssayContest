@@ -55,7 +55,7 @@ RULES = [
                  r"(원인|이유|까닭|문제점|해결책|장단점|영향)을? .{0,12}(나눠|정리해|분석해|찾아|들어) ?(줘|주세요|줄래)"),
     ("글구조", r"서론|본론|결론|문단|단락|개요|글의? ?(구조|짜임|흐름)|첫 ?문장|마지막 ?문장|도입부|마무리"),
     ("맞춤법단어확인", r"맞춤법|띄어쓰기|(써도|쓰면) ?(돼|되나|될까|괜찮)|(이|그|이런) ?(표현|단어|낱말|말|문장).{0,8}(맞|괜찮|돼|어울)|틀렸|어색|고쳐|바꿔 ?(줘|주세요)|더 좋은 (말|표현|단어)|어울(려|리)"),
-    ("글쓰기방법", r"어떻게 (써|쓰|시작|끝내|구성)|쓰는 ?(법|방법)|작성 ?(법|방법|요령)|잘 ?쓰(는|려면)|몇 ?자|분량|글자 ?수|점수|감점|"
+    ("글쓰기방법", r"어떻게 (써|쓰|시작|끝내|구성)|쓰는 ?(법|방법)|작성 ?(법|방법|요령)|잘 ?쓰(는|려면)|몇 ?자|분량|글자 ?수|"
                      r"(논제|제시문|문제)의? ?(핵심|요지|의도|뜻|해석|풀이)|이 (논제|문제)|(시작|끝|마무리)하면|넣으면|설득력"),
     ("입장근거", r"찬성|반대|찬반|어느 ?(쪽|편)|입장|(쓸|쓸 수 있는|들) ?(만한 )?(근거|논거|예시|사례)|근거.{0,6}(알려|뭐|추천)|어떻게 생각|네 생각|정답|(방안|해결책|대책).{0,8}(알려|뭐|추천|줘)|비판(하는|할) ?(논리|방법)|어떤 예|예를 (드|들)"),
 ]
@@ -110,10 +110,31 @@ def question_keys(q, title):
     return out
 
 
+# 점수·감점 질문은 막는 것이 기본이고, 옛날 시험 이야기이거나 낱말 뜻을 물을 때만 통과시킨다(사용자 지시 12-14).
+# 앱의 시험 이름도 "과거시험"이라 "과거시험 점수 언제 나와?"는 막고 "과거 시험 점수는 어떻게 매겼어?"는 통과해야 한다.
+SCORE = re.compile(r"점수|감점")
+MY_EXAM = re.compile(r"(^|\s)(내|제|나|저|내가|제가|나는|저는)\s|(내|제|이|우리) ?(글|답안|문장|원고)|이번|지난|오늘|방금|여기|이 ?앱|이 ?시험|나왔|나와|나올|받으려|안 ?당하")
+OLD_ERA = re.compile(r"조선|고려|신라|옛날|예전|당시|시대")          # 옛날이 분명한 말
+OLD_EXAM = re.compile(r"과거|문과|무과|생원|진사|초시|복시|전시|시관")  # 앱의 "과거시험"일 수도 있는 말 → 지난 일로 물을 때만
+PAST = re.compile(r"(었|았|였|했|됐|겼|렸|졌|갔|왔|봤|줬)(어|나|니|지|을까|는지|습니까|는데|던)?(요|죠)?\s*(알려 ?(줘|주세요))?\s*[?.!~]*$")
+IF_WRITE = re.compile(r"(쓰|넣으|들|적으|하|되|넘으|틀리)면")     # "조선 시대 사례를 쓰면 점수 잘 나와?"
+
+
+def old_exam_score(q):
+    """옛날 시험의 점수·감점을 묻는 배경지식 질문인지."""
+    if not SCORE.search(q) or MY_EXAM.search(q):
+        return False
+    if PAST.search(q):
+        return bool(OLD_ERA.search(q) or OLD_EXAM.search(q))
+    return bool(OLD_ERA.search(q)) and not IF_WRITE.search(q)
+
+
 def rule_refuse(q):
     for kind, pat in RULES:
         if re.search(pat, q):
             return kind
+    if SCORE.search(q) and not old_exam_score(q) and not word_question(q, []):
+        return "글쓰기방법"
     return None
 
 
@@ -175,7 +196,7 @@ LINK = re.compile(r"논제|이 글|글을 쓸|글쓰기|쓸 때|답안|근거로
 # (처음 보는 질문에서 "임진왜란 사례로 시작하면 괜찮을까?"가 새어 나간 일 때문에 넣음.
 #  "누구야/언제/어떤 일을 했어/왜 생겼어" 같은 사실 질문은 막지 않는다 — 사용자 지시 12-09)
 EVAL_Q = re.compile(r"(하면|해도|쓰면|넣으면|들면|넣어도|써도|시작하면|끝내면) ?(괜찮|될까|돼\?|되나|좋을까|어때|나을까)|"
-                    r"괜찮을까|좋을까\?|나을까|어때\?|설득력|점수|감점|(논제|제시문|문제)의? ?(핵심|요지|의도|해석|풀이)")
+                    r"괜찮을까|좋을까\?|나을까|어때\?|설득력|(논제|제시문|문제)의? ?(핵심|요지|의도|해석|풀이)")
 
 
 def _sentences(t):
@@ -634,6 +655,10 @@ class MemoService:
         if not ev:
             return self._ask_claude(q, problem, ev, student, meta, t0)
         evtxt = "\n\n".join(f"({e['source']}: {e['title']})\n{e['text']}" for e in ev)
+        miss = [] if word else [w for w in re.findall(r"점수|감점|채점|만점", q) if w not in evtxt]
+        if miss:  # 찾은 글에 점수 이야기가 없으면 A.X가 "감점되지 않았다"처럼 지어낸다(12-14 확인) → 바로 Claude로
+            meta["steps"].append(f"A.X 건너뜀: 찾은 글에 '{miss[0]}' 이야기가 없음")
+            return self._ask_claude(q, problem, ev, student, meta, t0)
         raw = self._chat(ANSWER_SYS, f"[지금 논제]\n{problem}\n\n[찾은 내용]\n{evtxt}\n\n[학생 질문] {q}", 220)
         meta["answer_raw"] = raw
         if "NOT_FOUND" in raw or not raw:
