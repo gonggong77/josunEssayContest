@@ -8,7 +8,8 @@ import Wongoji from '../components/Wongoji';
 import EvaluatingView from '../components/EvaluatingView';
 import { Mapae } from '../components/Mapae';
 import SeodangSteps from '../components/SeodangSteps';
-import { MemoBar, MemoTab, useMemos, ago } from '../components/Memo';
+import { MemoBar, MemoTab, useMemos, ago, type MemoSession } from '../components/Memo';
+import { reviseMemoSession } from './reviseMemo';
 import { Dialog, ErrorBox, Loading, Screen, Seal, Sheet } from '../components/ui';
 import { weekOf } from '../data/gwageoWeek';
 import { clearMemos, handoff, reviseMemoKey } from '../store';
@@ -23,11 +24,20 @@ export function Revise() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [ask, setAsk] = useState(false);
-  const memo = useMemos(reviseMemoKey(sid ?? ''));
+  const [memoSession, setMemoSession] = useState<MemoSession | null>(null);
+  const memo = useMemos(reviseMemoKey(sid ?? ''), memoSession);
+  // 고칠 글(넘겨받지 않았으면)과 메모봇 세션(그 글의 source·논제)을 위해 처음 답안을 불러온다
   useEffect(() => {
-    if (text || !sid) return;
-    api().getSession(sid).then(t => (t.submission_id ? api().getSubmission(t.submission_id) : null)).then(d => { if (d) setText(d.text); }).catch(() => {});
-  }, [sid]); // eslint-disable-line
+    if (!sid) return;
+    api().getSession(sid).then(t => (t.submission_id ? api().getSubmission(t.submission_id) : null)).then(d => {
+      if (!d) return;
+      setText(cur => cur || d.text);
+      setMemoSession(reviseMemoSession(d));
+    }).catch(() => {
+      // 답안을 못 불러와도(예: 서버가 다시 켜져 세션이 없어짐) 메모봇이 '준비 중'에 멈추지 않게, 이 수업만의 세션으로 시작한다
+      setMemoSession(reviseMemoSession({ submission_id: `revise_${sid}`, source: 'seodang', topic: null }));
+    });
+  }, [sid]);
   const submit = async () => {
     if (!sid) return;
     setAsk(false); setBusy(true); setErr(null);

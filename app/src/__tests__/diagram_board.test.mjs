@@ -33,3 +33,17 @@ test('B2: 힌트 1단계 화면을 그린다', async () => {
   const html = await render(view);
   assert.match(html, /힌트 1\/4/);
 });
+
+test('N6: 끝난 수업(stage 4)에서는 "잘 모르겠어요 · 힌트 4" 버튼을 보이지 않는다', async () => {
+  const { view } = await fixture('lesson_g_00000001_ended');
+  const html = await render(view);
+  assert.doesNotMatch(html, /잘 모르겠어요 · 힌트 4/);
+  assert.match(html, /도식 수업을 마쳤어요/);
+});
+
+test('N6: 마지막 힌트(stage 3) 버튼은 답을 모두 보여 준다고 알린다', async () => {
+  const { view } = await fixture('give_up_1');
+  const html = await render({ ...view, stage: 3, can_build: false });
+  assert.match(html, /답 보기/);
+  assert.doesNotMatch(html, /잘 모르겠어요 · 힌트 4/);
+});

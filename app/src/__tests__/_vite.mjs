@@ -9,7 +9,9 @@ let server;
 
 export async function load(mod) {
   if (!server) {
-    // 브라우저 전역(localStorage)을 흉내 낸다
+    // 브라우저 전역(window·localStorage)을 흉내 낸다
+    if (!globalThis.window) globalThis.window = globalThis;
+    if (!globalThis.location) globalThis.location = new URL('http://localhost/');
     if (!globalThis.localStorage) {
       const m = new Map();
       globalThis.localStorage = { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), clear: () => m.clear() };

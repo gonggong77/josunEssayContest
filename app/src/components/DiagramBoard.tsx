@@ -70,6 +70,7 @@ export default function DiagramBoard({ lessonId, initial, onEnded, onClose }: {
   const targets = linkFrom ? new Set(linkTargets(view, linkFrom).map(p => p.pid)) : null;
   const placeable = view.slots.filter(s => !s.anchor);
   const filled = view.pieces.filter(p => p.text).length;
+  const finished = !!ending || view.stage >= 4;
 
   const tap = (pid: string) => {
     if (linkFrom) {
@@ -152,14 +153,23 @@ export default function DiagramBoard({ lessonId, initial, onEnded, onClose }: {
           </div>
         )}
         <div className="small muted" style={{ marginTop: 12 }}>
-          칸을 놓고 보기에서 글귀를 넣은 뒤, 칸을 눌러 화살표로 이으세요. 막히면 ‘잘 모르겠어요’로 힌트를 받을 수 있어요(4번째 힌트에서 답이 모두 공개돼요).{attempts > 0 && ` (제출 ${attempts}번)`}
+          칸을 놓고 보기에서 글귀를 넣은 뒤, 칸을 눌러 화살표로 이으세요. 막히면 ‘잘 모르겠어요’로 힌트를 받을 수 있어요(힌트 3 다음에는 답이 모두 공개되고 수업이 끝나요).{attempts > 0 && ` (제출 ${attempts}번)`}
         </div>
       </div>
       <div className="bottom">
-        <div className="row">
-          <button className="btn light" disabled={busy} onClick={() => act({ op: 'give_up' })}>잘 모르겠어요 · 힌트 {Math.min(4, view.stage + 1)}</button>
-          <button className="btn dark" disabled={busy} onClick={() => act({ op: 'submit' })}>제출</button>
-        </div>
+        {finished ? (
+          // 힌트 4(답 공개)나 정답으로 끝난 뒤에는 힌트·제출 버튼을 없앤다(QA 12/15 N6)
+          <div className="row" style={{ alignItems: 'center' }}>
+            <span className="small muted">도식 수업을 마쳤어요</span>
+            <button className="btn dark" style={{ flex: 'none' }} onClick={() => (ending ? onEnded(ending) : onClose())}>{ending ? '훈장님께 돌아가기' : '닫기'}</button>
+          </div>
+        ) : (
+          <div className="row">
+            {/* 힌트 3까지 받은 뒤의 '잘 모르겠어요'는 답을 모두 보여 주고 수업을 마친다 */}
+            <button className="btn light" disabled={busy} onClick={() => act({ op: 'give_up' })}>{view.stage >= 3 ? '잘 모르겠어요 · 답 보기' : `잘 모르겠어요 · 힌트 ${view.stage + 1}`}</button>
+            <button className="btn dark" disabled={busy} onClick={() => act({ op: 'submit' })}>제출</button>
+          </div>
+        )}
       </div>
 
       {opts && cur && (

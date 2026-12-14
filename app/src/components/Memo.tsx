@@ -1,17 +1,17 @@
 // 메모봇: 답안 화면 아래 질문창 + 옆 '메모' 탭. 싱글턴(1문 1답). 메모는 논제마다 따로 저장되고(key), 답안을 내면 그 논제의 메모만 지워진다.
-// 답안 화면이 열리면 메모봇 세션을 시작한다(과거시험 5회 제한, 서당 제한 없음). session을 안 주면 기본 세션(서당 규칙).
+// 답안 화면이 열리면 메모봇 세션을 시작한다(과거시험 5회 제한, 서당 제한 없음). session이 아직 없으면(불러오는 중) 질문을 막는다.
+// 학생 공통 기본 세션('<학생ID>:memo')은 쓰지 않는다: 논제 없이 묻게 되고 글마다 메모·횟수가 섞인다(QA 12/15 N1).
 import { useEffect, useRef, useState } from 'react';
 import { askMemo, startMemo, type MemoMode } from '../api/services';
-import { getConfig } from '../api/config';
 import { getMemos, setMemos, type MemoItem } from '../store';
 import { Portal, Sheet } from './ui';
 
 export interface MemoSession { id: string; mode: MemoMode; problem: string }
 
-export function useMemos(key: string, session?: MemoSession | null) {
+export function useMemos(key: string, session: MemoSession | null) {
   const [memos, set] = useState<MemoItem[]>(() => getMemos(key));
   const [remaining, setRemaining] = useState<number | null>(null);
-  const sessionId = session?.id ?? `${getConfig().studentId}:memo`;
+  const sessionId = session?.id ?? null;
   useEffect(() => {
     if (!session) return;
     startMemo(session.id, session.mode, session.problem).then(r => setRemaining(r.remaining)).catch(() => {});
@@ -50,7 +50,7 @@ export function MemoBar({ memos, add, sessionId, remaining, setRemaining }: Retu
   const used = remaining === 0; // 과거시험 5번을 다 씀
   const ask = async () => {
     const text = q.trim();
-    if (!text || sending.current || used) return;
+    if (!text || sending.current || used || !sessionId) return;
     sending.current = true;
     setBusy(true);
     setSheet({ q: text });
@@ -70,11 +70,11 @@ export function MemoBar({ memos, add, sessionId, remaining, setRemaining }: Retu
     <div className="memobar" style={inSheet ? { marginTop: 4 } : undefined}>
       <span className="memopic"><MemoIcon /></span>
       <label className="memosay">
-        <textarea rows={2} value={q} disabled={used} aria-label={inSheet ? '메모봇에게 다음 질문' : '메모봇에게 질문'} enterKeyHint="send"
+        <textarea rows={2} value={q} disabled={used || !sessionId} aria-label={inSheet ? '메모봇에게 다음 질문' : '메모봇에게 질문'} enterKeyHint="send"
           onChange={e => setQ(e.target.value.replace(/\n/g, ' '))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); ask(); } }}
-          placeholder={used ? '메모봇 질문 5번을 다 썼어요' : inSheet ? '이어서 물어보기' : '메모봇에게 배경지식 묻기\n(예: 발해는 어떻게 멸망했어?)'} />
+          placeholder={used ? '메모봇 질문 5번을 다 썼어요' : !sessionId ? '메모봇을 준비하고 있어요' : inSheet ? '이어서 물어보기' : '메모봇에게 배경지식 묻기\n(예: 발해는 어떻게 멸망했어?)'} />
       </label>
-      <button className="send" aria-label={inSheet ? '다음 질문 보내기' : '보내기'} disabled={!q.trim() || busy || used} onClick={ask}><SendIcon /></button>
+      <button className="send" aria-label={inSheet ? '다음 질문 보내기' : '보내기'} disabled={!q.trim() || busy || used || !sessionId} onClick={ask}><SendIcon /></button>
     </div>
   );
   return (
