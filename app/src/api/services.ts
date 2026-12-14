@@ -167,7 +167,6 @@ export async function askMemo(sessionId: string, q: string): Promise<Memo> {
 // ---------- OCR (손글씨 답안 사진 → 글) ----------
 export interface OcrResult { text: string; uncertain: number[] } // uncertain = 자신 없는 글자 위치(공백 포함 인덱스)
 
-// 사진을 긴 변 2000px 이하 JPEG(data URL)로 줄인다. 휴대폰 사진의 회전 정보는 브라우저가 반영한다.
 // ---- OCR로 보낼 사진 (QA 12/14 B3) ----
 // 사진을 줄이면 글자 상자를 못 찾아 줄이 통째로 빠진다(T3 5장: 2000px는 모두, 3000px도 2장 빠짐, 원본은 빠짐 없음).
 // 그래서 픽셀 크기는 줄이지 않고 원본 바이트를 그대로 보낸다. 회전 정보(EXIF)는 서버가 exif_transpose로 반영한다.

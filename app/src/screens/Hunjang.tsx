@@ -10,6 +10,7 @@ import { Mapae } from '../components/Mapae';
 import SeodangSteps from '../components/SeodangSteps';
 import { AREA_COLOR, Dialog, ErrorBox, Loading, Portal, Screen, Sheet, scrollToEnd } from '../components/ui';
 import { handoff } from '../store';
+import { panelScores, revealDelay } from './hunjangModel';
 
 export const PERSONA: Record<Exclude<Speaker, 'student'>, { name: string; ch: string; sub: string; quote: string; items: string[] }> = {
   hunjang: { name: '훈장님', ch: '訓', sub: '서당 훈장', quote: '', items: [] },
@@ -19,7 +20,7 @@ export const PERSONA: Record<Exclude<Speaker, 'student'>, { name: string; ch: st
 };
 
 // 평가 결과를 대화창 위에 고정해 두고 접었다 펼 수 있게 한다. 처음 만날 땐 펼친 채(화면의 1/4~1/3), 이후엔 학생이 고른 상태를 기억한다.
-function EvalPanel({ scores, open, onToggle, onMore }: { scores: Score[]; open: boolean; onToggle: () => void; onMore: () => void }) {
+function EvalPanel({ scores, open, onToggle, onMore, revised }: { scores: Score[]; open: boolean; onToggle: () => void; onMore: () => void; revised?: boolean }) {
   const areas = (['표현', '구성', '내용'] as const).map(a => {
     const xs = scores.filter(s => s.area === a).map(s => s.score);
     return { a, avg: xs.reduce((s, x) => s + x, 0) / Math.max(1, xs.length) };
@@ -29,7 +30,7 @@ function EvalPanel({ scores, open, onToggle, onMore }: { scores: Score[]; open: 
   return (
     <div className={`evalpanel ${open ? 'open' : ''}`}>
       <button className="evalhead" onClick={onToggle} aria-expanded={open}>
-        <b>내 평가 결과</b>
+        <b>{revised ? '고친 글 평가 결과' : '내 평가 결과'}</b>
         {!open && <span className="mini">{areas.map(x => <span key={x.a}>{x.a}<Mapae score={x.avg} size={16} /></span>)}</span>}
         <span className="caret">{open ? '접기 ▴' : '펼치기 ▾'}</span>
       </button>
@@ -133,6 +134,8 @@ export default function Hunjang() {
   const [diagram, setDiagram] = useState(false);
   const [leaveAsk, setLeaveAsk] = useState(false);
   const [shown, setShown] = useState(0); // 화면에 띄운 말풍선 수. 나머지는 하나씩 차례로 띄운다
+  const batchStart = useRef(0); // 서버에서 새로 받은 말 묶음의 첫 위치(U6: 첫 말은 바로 띄운다)
+  const [reeval, setReeval] = useState<{ after: Score[]; subId?: string } | null>(null); // U5: 재평가 결과를 기억
   const end = useRef<HTMLDivElement>(null);
 
   const load = async () => {
@@ -147,6 +150,7 @@ export default function Hunjang() {
       if (!fresh) setShown(t.messages.length);
       setSubId(t.submission_id);
       setFirstScores(t.scores);
+      if (t.ui.after?.length) setReeval({ after: t.ui.after, subId: t.ui.new_submission_id });
     } catch (e) {
       // 서버가 GET을 아직 못 줄 때를 대비해 방금 받은 첫 턴으로 시작
       if (handoff.turn?.session_id === sid) { setTurn(handoff.turn); setMsgs(handoff.turn.messages); setFirstScores(handoff.turn.scores); }
@@ -158,7 +162,7 @@ export default function Hunjang() {
   useEffect(() => {
     if (shown >= msgs.length) return;
     const m = msgs[shown];
-    const ms = m.speaker === 'student' ? 0 : Math.min(2200, 600 + m.text.length * 18) ;
+    const ms = revealDelay(m, shown === batchStart.current);
     const t = setTimeout(() => setShown(n => n + 1), ms);
     return () => clearTimeout(t);
   }, [shown, msgs]);
@@ -166,9 +170,17 @@ export default function Hunjang() {
 
   const apply = (t: TurnResponse) => {
     setTurn(t);
+    if (t.ui.after?.length) setReeval({ after: t.ui.after, subId: t.ui.new_submission_id });
     // 서버가 학생 말도 돌려주면 화면에 먼저 붙여 둔 임시 말풍선을 서버 것으로 바꾼다
     const echoes = t.messages.some(x => x.speaker === 'student');
-    setMsgs(m => [...(echoes ? m.filter(y => !y.id.startsWith('local_')) : m), ...t.messages.filter(x => !m.some(y => y.id === x.id))]);
+    setMsgs(m => {
+      const kept = echoes ? m.filter(y => !y.id.startsWith('local_')) : m;
+      const added = t.messages.filter(x => !m.some(y => y.id === x.id));
+      // 새 묶음의 첫 스승 말 위치(학생 말은 원래 바로 뜬다)
+      const k = added.findIndex(x => x.speaker !== 'student');
+      if (k >= 0) batchStart.current = kept.length + k;
+      return [...kept, ...added];
+    });
   };
   const send = async (text: string, selected?: string[]) => {
     if (!sid || busy) return;
@@ -195,12 +207,13 @@ export default function Hunjang() {
   const seen = new Set<Speaker>();
   const plan = turn?.lesson_plan?.lessons ?? [];
   const canType = mode === 'chat' && !busy;
+  const panel = panelScores(firstScores, turn, reeval);
 
   return (
     <Screen back onBack={() => (mode === 'ended' || mode === 'reevaluated' ? nav('/history') : setLeaveAsk(true))} sun={false}
       sub={<>
         <SeodangSteps step={mode === 'revision_offer' || mode === 'reevaluated' || mode === 'ended' ? 4 : 3} />
-        {firstScores.length > 0 && <EvalPanel scores={firstScores} open={evalOpen} onToggle={toggleEval} onMore={() => subId && nav(`/result/${subId}`)} />}
+        {panel.scores.length > 0 && <EvalPanel scores={panel.scores} revised={panel.revised} open={evalOpen} onToggle={toggleEval} onMore={() => { const id = panel.submissionId ?? subId; if (id) nav(`/result/${id}`); }} />}
       </>}
       title="서당"
       bottom={mode === 'confirm_start' ? (
