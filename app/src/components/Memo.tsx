@@ -1,6 +1,6 @@
 // 메모봇: 답안 화면 아래 질문창 + 옆 '메모' 탭. 싱글턴(1문 1답). 메모는 논제마다 따로 저장되고(key), 답안을 내면 그 논제의 메모만 지워진다.
 // 답안 화면이 열리면 메모봇 세션을 시작한다(과거시험 5회 제한, 서당 제한 없음). session을 안 주면 기본 세션(서당 규칙).
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { askMemo, startMemo, type MemoMode } from '../api/services';
 import { getConfig } from '../api/config';
 import { getMemos, setMemos, type MemoItem } from '../store';
@@ -31,24 +31,39 @@ function MemoIcon() {
   );
 }
 
+// 종이비행기 모양 보내기 아이콘
+function SendIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" style={{ marginLeft: 1 }} aria-hidden="true">
+      <path d="M3.5 4 21 12 3.5 20l1.8-6.6L14 12 5.3 10.6z" fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function MemoBar({ memos, add, sessionId, remaining, setRemaining }: ReturnType<typeof useMemos>) {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
-  const [answer, setAnswer] = useState<(MemoItem & { keep: boolean }) | null>(null);
+  const sending = useRef(false); // 버튼이 잠긴 모습으로 바뀌기 전에 또 눌러도 한 번만 보낸다
+  // 답변 창. answer가 없으면 답을 기다리는 중
+  const [sheet, setSheet] = useState<{ q: string; answer?: MemoItem & { keep: boolean } } | null>(null);
+  const answer = sheet?.answer;
   const used = remaining === 0; // 과거시험 5번을 다 씀
   const ask = async () => {
-    if (!q.trim() || busy || used) return;
+    const text = q.trim();
+    if (!text || sending.current || used) return;
+    sending.current = true;
     setBusy(true);
+    setSheet({ q: text });
     try {
-      const r = await askMemo(sessionId, q.trim());
+      const r = await askMemo(sessionId, text);
       const m: MemoItem = { id: r.id, q: r.q, a: r.a, refused: r.refused, at: new Date().toISOString(), source: r.source };
       if (r.keep) add(m);
       setRemaining(r.remaining);
-      setAnswer({ ...m, keep: r.keep });
-      setQ('');
+      setSheet({ q: m.q, answer: { ...m, keep: r.keep } });
+      setQ(cur => cur.trim() === text ? '' : cur); // 기다리는 동안 새로 쓴 질문은 남긴다
     } catch (e) {
-      setAnswer({ id: `err_${Date.now()}`, q: q.trim(), a: (e as Error).message, refused: true, keep: false, at: new Date().toISOString() });
-    } finally { setBusy(false); }
+      setSheet({ q: text, answer: { id: `err_${Date.now()}`, q: text, a: (e as Error).message, refused: true, keep: false, at: new Date().toISOString() } });
+    } finally { sending.current = false; setBusy(false); }
   };
   return (
     <>
@@ -59,20 +74,20 @@ export function MemoBar({ memos, add, sessionId, remaining, setRemaining }: Retu
             onChange={e => setQ(e.target.value.replace(/\n/g, ' '))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); ask(); } }}
             placeholder={used ? '메모봇 질문 5번을 다 썼어요' : '메모봇에게 배경지식 묻기\n(예: 책문이 뭐야?)'} />
         </label>
-        <button className="send" disabled={!q.trim() || busy || used} onClick={ask}>{busy ? '…' : '↑'}</button>
+        <button className="send" aria-label="보내기" disabled={!q.trim() || busy || used} onClick={ask}><SendIcon /></button>
       </div>
       <div className="small muted" style={{ marginTop: -4, paddingLeft: 8 }}>낱말 뜻과 배경지식만 답해요. 글쓰기는 도와드리지 않아요. ({memos.length}개 저장됨{remaining !== null ? ` · 남은 질문 ${remaining}번` : ''})</div>
-      {answer && (
-        <Sheet drag onClose={() => setAnswer(null)}>
+      {sheet && (
+        <Sheet drag onClose={() => setSheet(null)}>
           <div className="row" style={{ alignItems: 'center', marginBottom: 10 }}>
             <MemoIcon />
             <div><b>메모봇</b><div className="small muted">낱말 뜻과 배경지식을 알려드려요 · 한 번에 하나씩 묻고 답해요</div></div>
           </div>
-          <div className="bubble me" style={{ marginLeft: 'auto', marginBottom: 10 }}>{answer.q}</div>
-          <div className="card" style={{ fontSize: 14 }}>{answer.a}</div>
-          {answer.source && <div className="small muted" style={{ marginTop: 6 }}>출처: {answer.source}</div>}
-          <div className="small" style={{ color: answer.refused ? 'var(--ink2)' : 'var(--red)', margin: '10px 0' }}>
-            {!answer.keep ? '이 질문은 메모로 남기지 않았어요.' : `✓ 답변이 메모로 저장됐어요 (메모 ${memos.length})`}
+          <div className="bubble me" style={{ marginLeft: 'auto', marginBottom: 10 }}>{sheet.q}</div>
+          <div className="card" style={{ fontSize: 14 }}>{answer ? answer.a : <span className="memowait" role="status" aria-label="답을 찾고 있어요"><i /><i /><i /></span>}</div>
+          {answer?.source && <div className="small muted" style={{ marginTop: 6 }}>출처: {answer.source}</div>}
+          <div className="small" style={{ color: !answer || answer.refused ? 'var(--ink2)' : 'var(--red)', margin: '10px 0' }}>
+            {!answer ? '답을 찾고 있어요' : !answer.keep ? '이 질문은 메모로 남기지 않았어요.' : `✓ 답변이 메모로 저장됐어요 (메모 ${memos.length})`}
           </div>
           <div className="notice" style={{ background: '#efe7da', color: 'var(--ink2)', marginBottom: 12 }}>이런 질문은 답하지 않아요 · 첨삭, 맞춤법 고치기, 대신 써 주기, 글 구조나 글 쓰는 방법, 찬반 근거 만들기</div>
         </Sheet>

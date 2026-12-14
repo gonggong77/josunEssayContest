@@ -107,6 +107,11 @@ input, textarea { font: inherit; color: inherit; }
 .memosay:focus-within { border-color: var(--red); box-shadow: 0 0 0 3px var(--red-soft); }
 .memosay:focus-within::before { border-color: var(--red); }
 .memosay textarea { position: relative; width: 100%; border: 0; outline: 0; background: none; resize: none; padding: 0; font-size: 14px; line-height: 1.45; }
+/* 메모봇 답을 기다리는 동안: 점 세 개가 하나씩 차례로 깜빡임 */
+.memowait { display: inline-flex; align-items: center; gap: 6px; height: 1.4em; vertical-align: top; }
+.memowait i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink2); opacity: .2; animation: memodot 1.2s infinite; }
+.memowait i:nth-child(2) { animation-delay: .4s; } .memowait i:nth-child(3) { animation-delay: .8s; }
+@keyframes memodot { 0%, 45%, 100% { opacity: .2 } 20% { opacity: 1 } }
 .send { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(180deg, #d9573f, #b83a26); color: #fff; display: grid; place-items: center; font-size: 18px; flex: none; }
 .send:disabled { opacity: .4; }
 .camera { width: 42px; height: 42px; border-radius: 50%; background: #fffdf8; box-shadow: var(--shadow); display: grid; place-items: center; flex: none; font-size: 18px; }
