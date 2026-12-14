@@ -1,0 +1,102 @@
+"""U10: 낱말 뜻 질문('음서가 뭐야?')은 위키백과보다 사전을 먼저 쓴다.
+'음서'는 한국어기초사전(학습자용 5만여 낱말)에 없어서 사전 단계가 '없음'으로 끝나고 위키백과로 답했다(12-14 서버 로그).
+표준국어대사전 Open API(키 STDICT_API_KEY)를 두 번째 사전으로 찾는다. 키가 없으면 예전처럼 위키백과로 간다."""
+import json
+
+import pytest
+
+import memo_service as ms
+
+# 표준국어대사전 Open API(search.do, req_type=json) 응답 꼴
+STDICT_EUMSEO = {"channel": {"total": 1, "num": 10, "start": 1, "item": [
+    {"target_code": "1", "word": "음서", "sup_no": "5", "pos": "명사",
+     "sense": {"definition": "고려ㆍ조선 시대에, 공신이나 전ㆍ현직 고관의 자제를 과거에 의하지 아니하고 관리로 채용하던 일.",
+               "link": "https://stdict.korean.go.kr/search/searchView.do?word_no=1", "type": "일반어"}},
+    {"target_code": "2", "word": "음서", "sup_no": "2", "pos": "명사",
+     "sense": [{"definition": "음악에 관한 책.", "link": "", "type": "일반어"}]},
+]}}
+
+
+def _chat(msgs, max_new_tokens, temperature, top_p):
+    sys_ = msgs[0]["content"]
+    if sys_ == ms.CLASSIFY_SYS:
+        return json.dumps({"type": "배경지식", "terms": ["음서"], "alt": []}, ensure_ascii=False)
+    if sys_.startswith(ms.ANSWER_SYS[:30]):
+        return "음서는 고려와 조선 시대에 공신이나 고관의 자제를 과거에 의하지 아니하고 관리로 채용하던 일이에요."
+    return "예"  # 근거 확인
+
+
+class NoDict:
+    fn, why = None, ""
+
+    def lookup(self, word):
+        return None
+
+
+@pytest.fixture
+def svc(monkeypatch):
+    s = ms.MemoService(chat_fn=_chat)
+    s.dict = NoDict()  # 한국어기초사전에는 '음서'가 없다
+
+    def no_wiki(term):
+        raise AssertionError("낱말 질문인데 사전보다 위키백과를 먼저 찾음")
+        yield  # noqa
+
+    monkeypatch.setattr(ms, "wiki_candidates", no_wiki)
+    return s
+
+
+def test_word_question_uses_standard_dictionary(svc, monkeypatch):
+    monkeypatch.setenv("STDICT_API_KEY", "test-key")
+    calls = []
+    monkeypatch.setattr(ms, "_stdict_query", lambda key, word: calls.append(word) or STDICT_EUMSEO)
+    r = svc.answer("음서가 뭐야?", "과거 시험의 공정성")
+    assert r["type"] == "answer", r["meta"]["steps"]
+    assert r["source"] == "표준국어대사전"
+    assert calls == ["음서"]
+    assert any("표준국어대사전(음서): 찾음" in s for s in r["meta"]["steps"])
+    assert "관리로 채용" in r["text"]
+
+
+def test_stdict_entry_parsing():
+    e = ms.StdDict.parse("음서", STDICT_EUMSEO)
+    assert e["source"] == "표준국어대사전" and e["title"] == "음서"
+    assert e["text"].splitlines()[0].startswith("음서: 고려ㆍ조선 시대에")
+    assert "음악에 관한 책" in e["text"]          # 동형이의어도 같이(뜻은 근거 확인과 답 모델이 고름)
+    # 다른 낱말(띄어쓰기·^·- 표기는 같게 봄)만 나오면 근거로 쓰지 않는다
+    other = {"channel": {"item": [{"word": "음서-가", "sense": {"definition": "다른 말."}}]}}
+    assert ms.StdDict.parse("음서", other) is None
+    multi = {"channel": {"item": [{"word": "베른^협약", "sense": {"definition": "저작권 보호 조약."}}]}}
+    assert ms.StdDict.parse("베른 협약", multi)["text"] == "베른 협약: 저작권 보호 조약."
+    assert ms.StdDict.parse("음서", {}) is None
+
+
+def test_no_key_falls_back_to_wiki(monkeypatch):
+    """키가 없으면 표준국어대사전을 부르지 않고 예전처럼 위키백과로 간다."""
+    monkeypatch.delenv("STDICT_API_KEY", raising=False)
+    monkeypatch.setattr(ms, "_stdict_query", lambda *a: (_ for _ in ()).throw(AssertionError("키 없이 호출")))
+    assert ms.StdDict().lookup("음서") is None
+
+
+def test_stdict_error_is_skipped(monkeypatch):
+    monkeypatch.setenv("STDICT_API_KEY", "test-key")
+
+    def boom(key, word):
+        raise OSError("timeout")
+
+    monkeypatch.setattr(ms, "_stdict_query", boom)
+    d = ms.StdDict()
+    assert d.lookup("음서") is None and "OSError" in d.why
+
+
+def test_no_key_word_question_still_answers_from_wiki(monkeypatch):
+    """키가 없을 때는 예전 흐름 그대로: 사전 없음 → 위키백과."""
+    monkeypatch.delenv("STDICT_API_KEY", raising=False)
+    s = ms.MemoService(chat_fn=_chat)
+    s.dict = NoDict()
+    page = {"source": "위키백과", "title": "음서", "text": "음서는 고려ㆍ조선 시대에 공신이나 고관의 자제를 과거에 의하지 아니하고 관리로 채용하던 일.",
+            "url": "https://ko.wikipedia.org/wiki/음서", "how": "title"}
+    monkeypatch.setattr(ms, "wiki_candidates", lambda t: iter([dict(page)]))
+    r = s.answer("음서가 뭐야?", "")
+    assert r["type"] == "answer" and r["source"] == "위키백과"
+    assert r["meta"]["steps"][1:3] == ["사전(음서): 없음", "위키(음서): '음서' 첫 부분"]

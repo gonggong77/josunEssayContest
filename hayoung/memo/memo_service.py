@@ -4,7 +4,8 @@
  1) 코드 규칙: 글쓰기 방법·글 구조·맞춤법/단어 확인·대신 써 주기·입장/찬반 근거가 분명하면 바로 거절(모델 안 부름)
  2) 모델 판단(A.X 원본): 배경지식인지 거절인지 + 찾아볼 낱말(terms). 지금 논제는 낱말 뜻을 고르는 데만 쓴다
  3) 근거 찾기
-    - "OO가 뭐야/누구야/무슨 뜻이야" 같은 낱말 질문: 국어사전(팀 저장소 tools/korean_mcp.py의 dict_lookup) → 없으면 위키백과
+    - "OO가 뭐야/누구야/무슨 뜻이야" 같은 낱말 질문: 국어사전(팀 저장소 tools/korean_mcp.py의 dict_lookup, 한국어기초사전)
+      → 표준국어대사전 Open API(STDICT_API_KEY가 있을 때) → 없으면 위키백과
     - 그 밖의 사실 질문("OO는 어떻게 멸망했어?"): 사전을 건너뛰고 바로 한국어 위키백과(인터넷 조회).
       문서의 첫 부분에 더해, 본문에서 질문 핵심어("멸망")가 들어간 문단을 골라 근거로 쓴다
  4) 모델 답(A.X 원본): 찾은 내용 안에서만 2~4문장. 근거로 답할 수 없으면 NOT_FOUND
@@ -322,6 +323,61 @@ class DictTool:
         return {"source": "국어사전", "title": word, "text": "\n".join(defs[:5])} if defs else None
 
 
+# 표준국어대사전 Open API(https://stdict.korean.go.kr/openapi/openApiInfo.do, 무료 키, 하루 5만 회).
+# 한국어기초사전(학습자용 5만여 낱말)에 없는 역사·제도 낱말('음서', '책문', '문체반정')을 위키백과보다 먼저 찾는다(U10, 12-14 앱 QA).
+# 키(STDICT_API_KEY)는 환경 변수나 memo/.env에서 읽는다. 없으면 이 단계를 건너뛴다.
+STDICT_URL = "https://stdict.korean.go.kr/api/search.do"
+
+
+def _stdict_query(key, word):
+    """검색 API 한 번(정확히 같은 낱말, 뜻풀이 10개까지). 결과가 없으면 빈 본문이 올 수 있어 {}로 돌려준다."""
+    q = urllib.parse.urlencode({"key": key, "q": word, "req_type": "json", "num": 10, "advanced": "y", "method": "exact"})
+    req = urllib.request.Request(f"{STDICT_URL}?{q}", headers={"User-Agent": WIKI_UA, "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=6) as r:
+        body = r.read().decode("utf8").strip()
+    return json.loads(body) if body.startswith("{") else {}
+
+
+class StdDict:
+    """표준국어대사전. lookup()은 DictTool과 같은 꼴(source·title·text)을 돌려주고, 못 찾으면 None."""
+    SOURCE = "표준국어대사전"
+
+    def __init__(self):
+        self.why, self._memo = "", {}
+
+    @staticmethod
+    def key():
+        from claude_fallback import read_env  # 환경 변수 → memo/.env → 저장소 루트 .env
+        return read_env("STDICT_API_KEY")
+
+    @staticmethod
+    def parse(word, data):
+        items = ((data or {}).get("channel") or {}).get("item") or []
+        defs = []
+        for it in (items if isinstance(items, list) else [items]):
+            if _norm(re.sub(r"[\^\d]", "", it.get("word") or "")) != _norm(word):
+                continue  # 다른 낱말('음서-가')은 근거로 쓰지 않음
+            senses = it.get("sense") or []
+            for s in (senses if isinstance(senses, list) else [senses]):
+                d = re.sub(r"<[^>]+>", "", (s or {}).get("definition") or "").strip()
+                if d:
+                    defs.append(f"{word}: {d}")
+        return {"source": StdDict.SOURCE, "title": word, "text": "\n".join(defs[:5])} if defs else None
+
+    def lookup(self, word):
+        key = self.key()
+        if not key:
+            self.why = "STDICT_API_KEY 없음"
+            return None
+        if word not in self._memo:
+            try:
+                self._memo[word] = self.parse(word, _stdict_query(key, word))
+            except Exception as e:  # 시간 초과·키 오류 등: 이 단계만 건너뛴다(오류는 저장하지 않음)
+                self.why = f"오류 {type(e).__name__}"
+                return None
+        return dict(self._memo[word]) if self._memo[word] else None
+
+
 WIKI_STATUS = {"last": ""}  # 마지막 위키백과 조회 상태(ok/ok_search/none/rate_limited/error) — 시험 기록용
 
 
@@ -502,6 +558,7 @@ class MemoService:
         (예: vLLM의 원본 A.X — QGService(mode="vllm").base_chat)."""
         self.chat_fn = chat_fn
         self.dict = DictTool(tools_dir)
+        self.stdict = StdDict()
         self.claude = ClaudeFallback()
         self.sessions = {}
         if chat_fn is not None:
@@ -591,18 +648,22 @@ class MemoService:
         """낱말 하나의 근거: 국어사전(낱말 질문일 때만, 정확히 같은 낱말) → 위키백과 후보(wiki_candidates 순서).
         근거 확인은 최대 max_checks번. 사실 질문은 고른 문서의 본문에서 핵심어가 든 문단도 붙인다."""
         checks, steps = 0, meta["steps"]
-        e = self.dict.lookup(t) if use_dict else None
         if not use_dict:
             steps.append(f"사전({t}): 건너뜀(사실 질문)")
-        elif not e:
-            meta["lookup"].append({"term": t, "alt": is_alt, "status": "dict:none"})
-            steps.append(f"사전({t}): 없음")
-        else:
+        # 낱말 질문: 한국어기초사전 → 표준국어대사전(키가 있을 때) → 위키백과
+        for name, tool, status in ((("사전", self.dict, "dict"), ("표준국어대사전", self.stdict, "stdict")) if use_dict else ()):
+            e = tool.lookup(t)
+            if not e:
+                if status == "stdict" and not tool.key():
+                    continue  # 키 없음: 예전과 같이 기록 없이 건너뜀
+                meta["lookup"].append({"term": t, "alt": is_alt, "status": f"{status}:none"})
+                steps.append(f"{name}({t}): 없음" + (f"({tool.why})" if status == "stdict" and tool.why else ""))
+                continue
             checks += 1
             e["relevant"] = self._relevant(e, t, q, problem)
-            meta["lookup"].append({"term": t, "alt": is_alt, "status": "dict", "relevant": e["relevant"]})
+            meta["lookup"].append({"term": t, "alt": is_alt, "status": status, "relevant": e["relevant"]})
             meta["evidence"].append({k: e.get(k) for k in ("source", "title", "relevant")})
-            steps.append(f"사전({t}): {'찾음' if e['relevant'] else '다른 뜻'}")
+            steps.append(f"{name}({t}): {'찾음' if e['relevant'] else '다른 뜻'}")
             if e["relevant"]:
                 return e
         WIKI_STATUS["last"] = ""
@@ -739,7 +800,8 @@ class MemoService:
             # 첫 문장이 빠져 "그는 …"으로 시작하면 주어를 물은 낱말로 바꾼다
             ss[0] = re.sub(r"^(그|그녀|이|이것|이들)(는|은|이) ", _topic(terms[0]) + " ", ss[0])
             text = " ".join(ss)
-        source = "위키백과" if any(e["source"] == "위키백과" for e in ev) else "국어사전"
+        source = ("위키백과" if any(e["source"] == "위키백과" for e in ev)
+                  else StdDict.SOURCE if any(e["source"] == StdDict.SOURCE for e in ev) else "국어사전")
         return self._out("answer", text, headline=ss[0], body=" ".join(ss[1:]), source=source,
                          links=[e.get("url") for e in ev if e.get("url")], meta=meta, t0=t0)
 
