@@ -168,7 +168,41 @@ export async function askMemo(sessionId: string, q: string): Promise<Memo> {
 export interface OcrResult { text: string; uncertain: number[] } // uncertain = 자신 없는 글자 위치(공백 포함 인덱스)
 
 // 사진을 긴 변 2000px 이하 JPEG(data URL)로 줄인다. 휴대폰 사진의 회전 정보는 브라우저가 반영한다.
-async function shrinkToJpeg(file: File, maxSide = 2000): Promise<string> {
+// ---- OCR로 보낼 사진 (QA 12/14 B3) ----
+// 사진을 줄이면 글자 상자를 못 찾아 줄이 통째로 빠진다(T3 5장: 2000px는 모두, 3000px도 2장 빠짐, 원본은 빠짐 없음).
+// 그래서 픽셀 크기는 줄이지 않고 원본 바이트를 그대로 보낸다. 회전 정보(EXIF)는 서버가 exif_transpose로 반영한다.
+// 서버(hayoung/server/app.py) /ocr 요청 한도는 20MB(MAX_BODY)이고 base64는 4/3배로 커지므로, 원본이 RAW_MAX를 넘을 때만
+// 같은 픽셀 크기로 JPEG 품질을 낮춰 다시 담는다. 서버가 못 여는 형식(HEIC 등)도 같은 크기의 JPEG로 바꾼다.
+const OCR_BODY_MAX = 20 * 1024 * 1024;
+const RAW_MAX = 12 * 1024 * 1024;                   // base64 ≈ 16MB < 20MB
+const RAW_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+// 다시 담을 때만 쓰는 캔버스 한계. 휴대폰 웹뷰 캔버스가 너무 큰 그림에서 빈 그림을 내므로 긴 변 8192(50MP 휴대폰 사진 8160도 그대로)까지만.
+// 2000·3000px에서 줄이 빠졌으므로 이보다 훨씬 큰 값으로 둔다(관리자 기준: 긴 변 6000 이상).
+const CANVAS_MAX_SIDE = 8192;
+
+export type OcrPlan = { kind: 'raw' } | { kind: 'reencode'; qualities: number[] };
+export function ocrUploadPlan(f: { type: string; size: number }): OcrPlan {
+  if (RAW_TYPES.includes(f.type.toLowerCase()) && f.size <= RAW_MAX) return { kind: 'raw' };
+  return { kind: 'reencode', qualities: [0.92, 0.85, 0.75, 0.65, 0.5] };
+}
+export function ocrCanvasSize(w: number, h: number) {
+  const s = Math.min(1, CANVAS_MAX_SIDE / Math.max(w, h));
+  return { w: Math.round(w * s), h: Math.round(h * s) };
+}
+
+function bytesToB64(buf: ArrayBuffer) {
+  const u = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+export async function encodeForOcr(file: File): Promise<string> {
+  const plan = ocrUploadPlan(file);
+  if (plan.kind === 'raw') {
+    const type = file.type.toLowerCase() === 'image/jpg' ? 'image/jpeg' : file.type.toLowerCase();
+    return `data:${type};base64,${bytesToB64(await file.arrayBuffer())}`;
+  }
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((ok, bad) => {
@@ -177,22 +211,37 @@ async function shrinkToJpeg(file: File, maxSide = 2000): Promise<string> {
       el.onerror = () => bad(new Error('사진 파일을 열 수 없어요. 다른 사진을 올려 주세요.'));
       el.src = url;
     });
-    const s = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    const { w, h } = ocrCanvasSize(img.naturalWidth, img.naturalHeight);
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(img.naturalWidth * s);
-    canvas.height = Math.round(img.naturalHeight * s);
-    canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', 0.9);
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext('2d')!.drawImage(img, 0, 0, w, h);
+    for (const q of plan.qualities) {
+      const out = canvas.toDataURL('image/jpeg', q);
+      if (out.length + 4096 < OCR_BODY_MAX) return out;
+    }
+    throw new Error('사진 용량이 너무 커요(20MB까지). 다른 사진을 올려 주세요.');
   } finally { URL.revokeObjectURL(url); }
+}
+
+// 서버 /ocr 응답의 uncertain(자신 없는 글자 위치: text 안의 0부터 세는 인덱스, 공백·줄바꿈 포함)을 받는다.
+// 지금 서버(12/14)는 이 필드를 주지 않으므로 빈 배열 → 화면의 '빨간 글자' 안내도 숨긴다(QA U7). AI 파트에 필드를 요청함.
+export function uncertainFrom(v: unknown, text: string): number[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((i): i is number => Number.isInteger(i) && i >= 0 && i < text.length);
+}
+export const OCR_NOTICE_UNCERTAIN = '빨갛게 표시된 글자는 읽기가 자신 없는 곳이에요. ';
+export function ocrNotice(uncertain: number[]) {
+  return (uncertain.length ? OCR_NOTICE_UNCERTAIN : '') + '사진에서 잘못 읽은 글자만 고치세요. 평가는 원래 답안 그대로 해요.';
 }
 
 export async function runOcr(file: File, topicText?: string): Promise<OcrResult> {
   if (useServer()) {
-    const image_b64 = await shrinkToJpeg(file);
-    const r = await ai<{ status: string; text: string; errors: { message: string }[] }>(
+    const image_b64 = await encodeForOcr(file);
+    const r = await ai<{ status: string; text: string; errors: { message: string }[]; uncertain?: unknown }>(
       'POST', '/ocr', topicText ? { image_b64, topic_text: topicText } : { image_b64 }, 180000);
     if (r.status === 'error') throw new Error(r.errors[0]?.message ?? '글자를 읽지 못했어요. 다시 찍어 주세요.');
-    return { text: r.text, uncertain: [] };
+    return { text: r.text, uncertain: uncertainFrom(r.uncertain, r.text) };
   }
   await wait(1500);
   const text = SAMPLE_ESSAY;

@@ -1,7 +1,7 @@
 // 내 글 가져오기(OCR): 촬영/앨범 → 글자 읽기 → 인식 결과 확인(자신 없는 글자 표시·논제) → 바로 평가(글쓰기 화면은 건너뜀)
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { runOcr } from '../api/services';
+import { ocrNotice, runOcr } from '../api/services';
 import { getConfig } from '../api/config';
 import type { Topic } from '../api/types';
 import Wongoji, { wongojiCount } from '../components/Wongoji';
@@ -56,7 +56,7 @@ export default function Ocr() {
           <div><b className="small">원고지 1장 · {wongojiCount(text)}자 인식</b>{getConfig().mode !== 'server' && <div className="small muted">OCR 목업 결과 · 실제 OCR 모델 연결 시 사진 내용으로 바뀜</div>}</div>
           <button className="chip" style={{ flex: 'none' }} onClick={() => setStage('shoot')}>다시 찍기</button>
         </div>
-        <div className="notice" style={{ margin: '10px 0' }}>빨갛게 표시된 글자는 읽기가 자신 없는 곳이에요. 읽기가 틀린 글자만 고치세요. 평가는 원래 답안 그대로 해요.</div>
+        <div className="notice" style={{ margin: '10px 0' }}>{ocrNotice(unc)}</div>
         <div className="card" style={{ marginBottom: 10 }}>
           <div style={{ fontSize: 15, fontWeight: 700 }}>이 글의 논제</div>
           {st.topic
