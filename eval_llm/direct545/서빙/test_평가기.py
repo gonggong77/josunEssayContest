@@ -105,6 +105,88 @@ def test_설명_검사_기록():
     assert u["호출"][1]["검사"] == "통과" and "문제" not in u["호출"][1], u
 
 
+# ---------- E2(2026-12-15 재검사): 논제와 어긋난 글. sub_000048(동물원 글 × 역사 교과서 논제) vs sub_000050(같은 글 × 동물원 논제) ----------
+ZOO = " ".join(SHORT[i % 4] for i in range(12))
+T48 = "역사 교과서를 국정에서 검정으로 바꿔야 하는가?"
+T50 = "동물원을 폐원하고 멸종 위기 동물을 자연 서식지에 돌려보내는 것이 옳은가?"
+
+
+class 고정판정기:
+    """논제별 '예'(논제에 답하는 글) 확률. 실제 값은 ws6 기본 모델이 048에 0.087, 050에 0.999를 냈다(검증_E2/결과.md)."""
+    def __init__(self, p): self.p, self.seen = p, []
+    def __call__(self, topic, text):
+        self.seen.append(topic)
+        if isinstance(self.p, Exception):
+            raise self.p
+        return self.p[topic]
+
+
+def test_논제_어긋남_048_050():
+    P, p = load_params(), {T48: 0.087, T50: 0.999}
+    sc = {c: 3 for c in CODES}
+    e48 = m.평가(T48, ZOO, 점수기=고정점수기(sc), 설명="mock", P=P, 맞춤법="mock", 관련판정기=고정판정기(p))
+    e50 = m.평가(T50, ZOO, 점수기=고정점수기(sc), 설명="mock", P=P, 맞춤법="mock", 관련판정기=고정판정기(p))
+    s48, s50, b = 점수(e48), 점수(e50), e48["측정조건"]["논제관련보정"]
+    상한 = P["논제관련보정"]["상한"]
+    assert s48["프롬프트 독해력"] == 상한["con_prompt"] == 1 and s48["주제의 명료성"] == 상한["con_clearance"], s48
+    assert s50["프롬프트 독해력"] == 3 and s50["주제의 명료성"] == 3, s50
+    assert {k: v for k, v in s48.items() if k not in ("프롬프트 독해력", "주제의 명료성")} == \
+           {k: v for k, v in s50.items() if k not in ("프롬프트 독해력", "주제의 명료성")}
+    assert b["적용"] is True and b["예확률"] == 0.087 and b["모델점수"] == {"프롬프트 독해력": 3, "주제의 명료성": 3}, b
+    assert e50["측정조건"]["논제관련보정"]["적용"] is False and e50["측정조건"]["논제관련보정"]["예확률"] == 0.999
+
+
+def test_논제_어긋남_사유를_설명에_준다():
+    class 받기:
+        def __init__(self): self.seen = []
+        def ask(self, system, messages, schema):
+            self.seen.append(messages[-1]["content"]); raise RuntimeError("멈춤")
+    f = 받기()
+    try:
+        m.평가(T48, ZOO, 점수기=고정점수기({c: 3 for c in CODES}), 설명="claude", P=load_params(), 맞춤법="mock",
+              explainer=f, 관련판정기=고정판정기({T48: 0.05}))
+    except RuntimeError:
+        pass
+    note = f.seen[0].split("[채점 참고]")[1].split("[참고 점수]")[0]
+    assert "프롬프트 독해력" in note and "논제" in note, note
+
+
+def test_논제_판정_실패나_목업이면_그대로():
+    sc = {c: 3 for c in CODES}
+    ev = m.평가(T48, ZOO, 점수기=고정점수기(sc), 설명="mock", P=load_params(), 맞춤법="mock",
+               관련판정기=고정판정기(m.평가기오류("vLLM 꺼짐")))
+    b = ev["측정조건"]["논제관련보정"]
+    assert 점수(ev)["프롬프트 독해력"] == 3 and b["적용"] is False and "실패" in b["판정"], b
+    ev = m.평가(T48, ZOO, 점수기=고정점수기(sc), 설명="mock", P=load_params(), 맞춤법="mock")   # 점수기를 준(목업·시험) 경우 판정기 없음
+    assert ev["측정조건"]["논제관련보정"]["판정"].startswith("안 함"), ev["측정조건"]["논제관련보정"]
+
+
+def test_낱말겹침_048_050():
+    P = load_params()["논제관련보정"]
+    흔한 = m.흔한바이그램(P)
+    assert m.낱말겹침(T48, ZOO, 흔한, P["최소바이그램"]) == 0
+    assert m.낱말겹침(T50, ZOO, 흔한, P["최소바이그램"]) > 0.2
+    assert m.낱말겹침("옳은가?", ZOO, 흔한, P["최소바이그램"]) is None   # 논제에 내용 낱말이 거의 없으면 판정하지 않음
+
+
+def test_판정이_기준에_붙어도_겹침이_없으면_잡는다():
+    """048의 '예' 확률은 실행마다 0.087~0.096으로 0.1에 붙어 있다. 낱말 겹침이 0이면 0.3 이하까지 잡는다."""
+    sc = {c: 3 for c in CODES}
+    for p, topic, want in ((0.2, T48, 1), (0.2, T50, 3), (0.5, T48, 3)):
+        ev = m.평가(topic, ZOO, 점수기=고정점수기(sc), 설명="mock", P=load_params(), 맞춤법="mock", 관련판정기=고정판정기({topic: p}))
+        assert 점수(ev)["프롬프트 독해력"] == want, (p, topic, ev["측정조건"]["논제관련보정"])
+    b = ev["측정조건"]["논제관련보정"]
+    assert b["낱말겹침"] == 0 and b["해당"] is False, b
+
+
+def test_관련판정_확률_읽기():
+    """vLLM top_logprobs에서 '예'·'아니' 토큰 확률로 '예' 비율을 낸다."""
+    import math
+    p = m.예확률({"예": math.log(0.6), "아니": math.log(0.2), "주": math.log(0.1)})
+    assert abs(p - 0.75) < 1e-9
+    assert m.예확률({"주": -1.0}) is None
+
+
 def main():
     for k, f in list(globals().items()):
         if k.startswith("test_") and callable(f):

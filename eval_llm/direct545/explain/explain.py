@@ -294,7 +294,7 @@ def explain_scores(topic, sentences, scores, text=None, spell=None, backend="cla
     """extra: Claude가 설명하지 않는 다른 항목 점수 {이름: (영역, 점수)}. 한줄평을 쓸 때만 참고로 준다.
     volume: 분량 항목(평가JSON.volume_item). 넘침/모자람을 알려 주고 한줄평이 거꾸로 말하면 다시 쓰게 한다(U8).
     notes: 채점 참고(점수 보정 사유) 목록. 설명 메시지에 넣는다(E1).
-    meta["calls"]마다 "검사": 통과 | 실패(+"문제": 사유) | 사전 확인 을 남긴다(설명 2회 시도 원인 추적, 12/14 QA)."""
+    meta["calls"]마다 "검사": 통과 | 실패(+"문제": 사유) | 통과·단어 뜻풀이 확인 요청 을 남긴다(설명 2회 시도 원인 추적, 12/14 QA)."""
     sentences = [(int(i), t) for i, t in sentences if isinstance(t, str) and t.strip()]
     scores = {c: int(s) for c, s in scores.items() if c in NAME}
     for c, s in scores.items():
@@ -353,7 +353,7 @@ def explain_scores(topic, sentences, scores, text=None, spell=None, backend="cla
                 m["검사"], m["문제"] = "실패", probs[:10]
                 print(f"[설명] 시도 {attempt} 검사 실패 {len(probs)}건: " + " / ".join(probs[:3]), file=sys.stderr)
             if not probs and not grounded:   # 사전 뜻풀이를 주고 단어 설명을 다시 확인하게 한다
-                m["검사"] = "사전 확인"
+                m["검사"] = "통과·단어 뜻풀이 확인 요청"   # 검사는 통과, 단어 지적을 사전 뜻풀이와 맞춰 보라고 한 번 더 부른다
                 grounded = True
                 messages += [{"role": "assistant", "content": content},
                              {"role": "user", "content": vocab.grounding_message(lookups)}]

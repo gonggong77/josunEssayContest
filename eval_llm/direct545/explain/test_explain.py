@@ -127,7 +127,7 @@ def main():
     assert c1["검사"] == "통과" and "문제" not in c1, c1
     fake = FakeExplainer([v1, v2, v2])
     _, meta = explain_scores("논제", S2, {"exp_vocab": 1}, text=t2, explainer=fake)
-    assert [c["검사"] for c in meta["calls"]] == ["실패", "사전 확인", "통과"], meta["calls"]
+    assert [c["검사"] for c in meta["calls"]] == ["실패", "통과·단어 뜻풀이 확인 요청", "통과"], meta["calls"]
     try:
         explain_scores("논제", S, {c: SC[c] for c in codes}, explainer=FakeExplainer([bad] * 4)); raise AssertionError
     except ExplainError as e:
