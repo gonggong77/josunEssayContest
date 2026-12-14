@@ -199,6 +199,15 @@ def clean_answer(text, evidence=None):
     return " ".join(keep[:4]), dropped + keep[4:]
 
 
+def made_up(text, question, evidence):
+    """답에서 질문에 없던 낱말(앞 2글자로 비교)이 근거 글에 하나도 없으면 True: 모델이 근거 없이 지어낸 답.
+    ("과거 시험 채점관은 누가 했어?"에 채점관 이야기가 없는 위키백과 글로 "고위 관료와 학자들이 맡았다"고 답함.
+     12-14 답 49개로 재 보니 하나도 없는 답은 2개, 나머지는 새 낱말의 25% 이상이 근거에 있었음)"""
+    q, ev = _norm(question), _norm(evidence)
+    new = [w for w in (t[:2] for t in re.findall(r"[가-힣A-Za-z0-9]{2,}", text)) if w not in q]
+    return bool(new) and not any(w in ev for w in new)
+
+
 def _topic(word):
     """낱말 + 은/는(받침에 따라)."""
     c = word[-1]
@@ -643,6 +652,9 @@ class MemoService:
         meta["dropped"] = dropped
         if not text:
             meta["steps"].append("A.X 답: 출력 검사에서 모두 지워짐")
+            return self._ask_claude(q, problem, ev, student, meta, t0)
+        if made_up(text, q, evtxt):
+            meta["steps"].append("A.X 답: 근거 글에 없는 내용이라 버림")
             return self._ask_claude(q, problem, ev, student, meta, t0)
         meta["steps"].append("A.X 답: 근거 안에서 답함")
         ss = _sentences(text)
