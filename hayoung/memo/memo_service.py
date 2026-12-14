@@ -353,7 +353,7 @@ class StdDict:
     @staticmethod
     def parse(word, data):
         items = ((data or {}).get("channel") or {}).get("item") or []
-        defs = []
+        defs, found = [], []
         for it in (items if isinstance(items, list) else [items]):
             if _norm(re.sub(r"[\^\d]", "", it.get("word") or "")) != _norm(word):
                 continue  # 다른 낱말('음서-가')은 근거로 쓰지 않음
@@ -362,8 +362,10 @@ class StdDict:
                 d = re.sub(r"<[^>]+>", "", (s or {}).get("definition") or "").strip()
                 if d:  # 한자를 붙여 동음이의어(음서 淫書·飮暑·蔭敍)를 근거 확인·답 모델이 고르기 쉽게
                     defs.append(f"{word}({it['origin']}): {d}" if it.get("origin") else f"{word}: {d}")
+                    found.append({"origin": it.get("origin") or "", "def": d})
         # '책문'은 뜻이 5개이고 과거 과목 뜻이 5번째라(12-14 실제 응답) 8개까지 쓴다
-        return {"source": StdDict.SOURCE, "title": word, "text": "\n".join(defs[:8])} if defs else None
+        return ({"source": StdDict.SOURCE, "title": word, "text": "\n".join(defs[:8]), "senses": found[:8]}
+                if defs else None)
 
     def lookup(self, word):
         key = self.key()
@@ -377,6 +379,41 @@ class StdDict:
                 self.why = f"오류 {type(e).__name__}"
                 return None
         return dict(self._memo[word]) if self._memo[word] else None
+
+
+# N1(12-15 QA 재검사): 글 고치기 화면 메모봇이 논제 없이 시작돼 '음서가 뭐야?'에 淫書(음란한 책) 뜻으로 단정했다.
+# 표준국어대사전에서 한자가 다른 뜻이 여럿 나오면 모델에게 고르게 하지 않고 코드가 답을 만든다:
+#  논제와 겹치는 말이 있는 뜻 → 없으면 앱 주제(과거 시험·조선 등 옛 제도) 쪽 뜻을 먼저 한 문장으로,
+#  다른 뜻은 한자와 함께 한 줄로 덧붙인다. 실마리가 하나도 없으면 한 뜻을 단정하지 않고 뜻 2~3개를 보인다.
+APP_TOPIC = re.compile(r"고려|조선|신라|백제|고구려|삼국|시대|과거|벼슬|관리|관직|임금|왕|양반|선비|유학|성균관|향교|제도|나라")
+
+
+def _words2(t):
+    return {w[:2] for w in re.findall(r"[가-힣]{2,}", t or "")}
+
+
+def _quote_josa(t):
+    """'…'(이)라는: 따옴표 안 끝 글자 받침에 따라."""
+    c = t.rstrip(". ")[-1:]
+    return "이라는" if c and "가" <= c <= "힣" and (ord(c) - 0xAC00) % 28 else "라는"
+
+
+def homonym_answer(word, senses, problem):
+    """한자가 다른 뜻이 여럿인 낱말의 답(headline, body)."""
+    pw = _words2(problem) - {"문제", "논술", "논하", "입장", "근거", "자신"}
+    def score(s):
+        return (2 * len(_words2(s["def"]) & pw), len(APP_TOPIC.findall(s["def"])))
+    order = sorted(range(len(senses)), key=lambda i: (score(senses[i]), -i), reverse=True)
+    show = lambda s: f"{s['origin']}: {s['def'].rstrip('.')}" if s["origin"] else s["def"].rstrip(".")
+    if score(senses[order[0]]) == (0, 0):
+        return (f"{_topic(word)} 뜻이 여러 개인 낱말이에요.",
+                " ".join(f"{'①②③'[k]} {show(senses[i])}." for k, i in enumerate(order[:3])))
+    top = senses[order[0]]
+    d = top["def"].rstrip(".")
+    head = f"{word}({top['origin']}){_topic(word)[len(word):]} '{d}'{_quote_josa(d)} 뜻이에요." if top["origin"] else \
+        f"{_topic(word)} '{d}'{_quote_josa(d)} 뜻이에요."
+    rest = [show(senses[i]) for i in order[1:3]]
+    return head, ("다른 뜻으로 " + ", ".join(f"'{r}'" for r in rest) + "도 있어요.") if rest else ""
 
 
 WIKI_STATUS = {"last": ""}  # 마지막 위키백과 조회 상태(ok/ok_search/none/rate_limited/error) — 시험 기록용
@@ -763,6 +800,12 @@ class MemoService:
         meta["lookup_sec"] = round(time.time() - t1, 2)
         if not ev:
             return self._ask_claude(q, problem, ev, student, meta, t0)
+        sv = ev[0].get("senses") or []
+        if word and len(ev) == 1 and ev[0]["source"] == StdDict.SOURCE and len({s["origin"] for s in sv}) >= 2:
+            head, body = homonym_answer(word, sv, problem)
+            meta["steps"].append("표준국어대사전 뜻이 여럿: 코드로 답(논제·앱 주제 쪽 뜻 먼저, 다른 뜻 덧붙임)")
+            return self._out("answer", (head + " " + body).strip(), headline=head, body=body, source=StdDict.SOURCE,
+                             links=[], meta=meta, t0=t0)
         evtxt = "\n\n".join(f"({e['source']}: {e['title']})\n{e['text']}" for e in ev)
         miss = [] if word else [w for w in re.findall(r"점수|감점|채점|만점", q) if w not in evtxt]
         if miss:  # 찾은 글에 점수 이야기가 없으면 A.X가 "감점되지 않았다"처럼 지어낸다(12-14 확인) → 바로 Claude로

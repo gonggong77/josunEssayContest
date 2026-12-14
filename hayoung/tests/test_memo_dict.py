@@ -104,3 +104,50 @@ def test_no_key_word_question_still_answers_from_wiki(monkeypatch):
     r = s.answer("음서가 뭐야?", "")
     assert r["type"] == "answer" and r["source"] == "위키백과"
     assert r["meta"]["steps"][1:3] == ["사전(음서): 없음", "위키(음서): '음서' 첫 부분"]
+
+
+# ---- N1(12-15 QA 재검사): 글 고치기 화면 메모봇이 problem 없이 시작돼 '음서'를 淫書(음란한 책) 뜻으로 단정함 ----
+def _chat_picks_wrong(msgs, max_new_tokens, temperature, top_p):
+    """모델이 첫 뜻(淫書)을 골라 답하는 경우를 흉내."""
+    if msgs[0]["content"] == ms.CLASSIFY_SYS:
+        return json.dumps({"type": "배경지식", "terms": ["음서"], "alt": []}, ensure_ascii=False)
+    if msgs[0]["content"].startswith(ms.ANSWER_SYS[:30]):
+        return "음서는 음란하고 방탕한 내용을 적은 책을 말해요."
+    return "예"
+
+
+def test_homonyms_without_problem_prefer_app_topic(svc, monkeypatch):
+    monkeypatch.setenv("STDICT_API_KEY", "test-key")
+    monkeypatch.setattr(ms, "_stdict_query", lambda key, word: STDICT_EUMSEO)
+    svc.chat_fn = _chat_picks_wrong
+    r = svc.answer("음서가 뭐야?", "")                    # problem 없음(글 고치기 화면)
+    assert r["type"] == "answer" and r["source"] == "표준국어대사전"
+    assert "蔭敍" in r["headline"] and "관리로 채용" in r["headline"]   # 과거·조선 제도 뜻을 먼저
+    assert "음란" not in r["headline"]                                  # 다른 뜻을 단정하지 않음
+    assert "淫書" in r["body"] and "飮暑" in r["body"]                    # 다른 뜻은 한 줄로 덧붙임
+    assert r["text"] == r["headline"] + " " + r["body"]
+
+
+def test_homonyms_follow_problem_when_it_matches(svc, monkeypatch):
+    """논제에 그 뜻의 말이 나오면 그 뜻을 먼저(여기서는 더위)."""
+    monkeypatch.setenv("STDICT_API_KEY", "test-key")
+    monkeypatch.setattr(ms, "_stdict_query", lambda key, word: STDICT_EUMSEO)
+    r = svc.answer("음서가 뭐야?", "[문제] 여름철 더위를 먹는 학생을 위해 학교가 할 일은?")
+    assert "飮暑" in r["headline"]
+
+
+def test_homonyms_no_clue_lists_without_asserting():
+    senses = [{"origin": "論述", "def": "어떤 것에 관하여 의견을 논리적으로 서술함."},
+              {"origin": "論術", "def": "논하는 기술이나 술법."}]
+    head, body = ms.homonym_answer("논술", senses, "")
+    assert head == "논술은 뜻이 여러 개인 낱말이에요."
+    assert "論述" in body and "論術" in body
+
+
+def test_single_sense_still_uses_model(svc, monkeypatch):
+    """뜻이 하나면 예전처럼 A.X가 답한다."""
+    monkeypatch.setenv("STDICT_API_KEY", "test-key")
+    one = {"channel": {"item": [STDICT_EUMSEO["channel"]["item"][2]]}}
+    monkeypatch.setattr(ms, "_stdict_query", lambda key, word: one)
+    r = svc.answer("음서가 뭐야?", "")
+    assert r["text"].startswith("음서는 고려와 조선 시대에")
