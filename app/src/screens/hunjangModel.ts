@@ -15,3 +15,32 @@ export function revealDelay(m: ChatMessage, firstOfBatch: boolean) {
   if (m.speaker === 'student' || firstOfBatch) return 0;
   return Math.min(1200, 400 + m.text.length * 6);
 }
+
+// U6(2차, QA 12/15): 맞춤법 검사·도식 변환이 끼는 차례는 POST가 10~14초 걸리는데, 앞 말(훈장님 넘김 말)은 2초쯤에 이미 서버에 있다.
+// 서버 GET /seodang/sessions/{id}는 세션 잠금 없이 LangGraph 체크포인트를 읽으므로 도는 중에도 끝난 단계의 말을 준다.
+// 그래서 POST가 도는 동안 GET을 짧은 간격으로 불러 이미 들어온 말을 먼저 보이고, POST 응답은 id로 중복 없이 합친다.
+export const POLL_MS = 1500;
+
+// 화면 목록에 서버 말을 합친다. 같은 id는 한 번만. 서버가 학생 말을 돌려주면 화면에 먼저 붙여 둔 임시 말풍선(local_)을 그것으로 바꾼다.
+export function mergeMessages(cur: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+  const have = new Set(cur.map(m => m.id));
+  const added = incoming.filter(m => !have.has(m.id));
+  if (!added.length) return cur;
+  const echoed = new Set(added.filter(m => m.speaker === 'student').map(m => m.text.trim()));
+  const kept = cur.filter(m => !(m.id.startsWith('local_') && echoed.has(m.text.trim())));
+  return [...kept, ...added];
+}
+
+// post()가 끝날 때까지 ms마다 poll()을 불러 onPoll(그때까지의 말 전체)을 부른다. post가 끝나면 더 부르지 않는다.
+export async function sendWithPolling<T>(post: () => Promise<T>, poll: () => Promise<{ messages: ChatMessage[] }>, onPoll: (msgs: ChatMessage[]) => void, ms = POLL_MS): Promise<T> {
+  let done = false;
+  const p = post().finally(() => { done = true; });
+  (async () => {
+    while (!done) {
+      await new Promise(r => setTimeout(r, ms));
+      if (done) break;
+      try { const t = await poll(); if (!done) onPoll(t.messages); } catch { /* 중간 GET 실패는 무시(POST 응답이 오면 다 보인다) */ }
+    }
+  })();
+  return p;
+}

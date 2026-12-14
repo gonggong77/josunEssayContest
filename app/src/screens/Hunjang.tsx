@@ -10,7 +10,7 @@ import { Mapae } from '../components/Mapae';
 import SeodangSteps from '../components/SeodangSteps';
 import { AREA_COLOR, Dialog, ErrorBox, Loading, Portal, Screen, Sheet, scrollToEnd } from '../components/ui';
 import { handoff } from '../store';
-import { panelScores, revealDelay } from './hunjangModel';
+import { mergeMessages, panelScores, revealDelay, sendWithPolling } from './hunjangModel';
 
 export const PERSONA: Record<Exclude<Speaker, 'student'>, { name: string; ch: string; sub: string; quote: string; items: string[] }> = {
   hunjang: { name: '훈장님', ch: '訓', sub: '서당 훈장', quote: '', items: [] },
@@ -168,19 +168,20 @@ export default function Hunjang() {
   }, [shown, msgs]);
   useEffect(() => { scrollToEnd(end.current); }, [shown, busy, turn?.ui.mode]);
 
+  // 서버 말을 화면 목록에 id로 중복 없이 합친다(POST 응답이든, 도는 중에 GET으로 받은 것이든)
+  const mergeIn = (incoming: ChatMessage[]) => setMsgs(m => {
+    const next = mergeMessages(m, incoming);
+    if (next === m) return m;
+    // 새로 붙은 첫 스승 말 위치: 이 말은 바로 띄운다(학생 말은 원래 바로 뜬다)
+    const have = new Set(m.map(x => x.id));
+    const k = next.findIndex(x => !have.has(x.id) && x.speaker !== 'student');
+    if (k >= 0) batchStart.current = k;
+    return next;
+  });
   const apply = (t: TurnResponse) => {
     setTurn(t);
     if (t.ui.after?.length) setReeval({ after: t.ui.after, subId: t.ui.new_submission_id });
-    // 서버가 학생 말도 돌려주면 화면에 먼저 붙여 둔 임시 말풍선을 서버 것으로 바꾼다
-    const echoes = t.messages.some(x => x.speaker === 'student');
-    setMsgs(m => {
-      const kept = echoes ? m.filter(y => !y.id.startsWith('local_')) : m;
-      const added = t.messages.filter(x => !m.some(y => y.id === x.id));
-      // 새 묶음의 첫 스승 말 위치(학생 말은 원래 바로 뜬다)
-      const k = added.findIndex(x => x.speaker !== 'student');
-      if (k >= 0) batchStart.current = kept.length + k;
-      return [...kept, ...added];
-    });
+    mergeIn(t.messages);
   };
   const send = async (text: string, selected?: string[]) => {
     if (!sid || busy) return;
@@ -188,7 +189,8 @@ export default function Hunjang() {
     setQ('');
     setBusy(true);
     setErr(null);
-    try { apply(await api().sendMessage(sid, text, selected)); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+    // 맞춤법 검사·도식 변환이 끼면 POST가 10초 넘게 걸리므로, 그동안 GET으로 이미 들어온 말을 먼저 보인다(U6)
+    try { apply(await sendWithPolling(() => api().sendMessage(sid, text, selected), () => api().getSession(sid), mergeIn)); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const leave = async () => {
     if (!sid) return;
