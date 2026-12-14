@@ -137,6 +137,27 @@ def arrange(items):
     return lines, {"dropped_boxes": dropped, "dedup_chars": removed}
 
 
+# ---------------- 여러 크기로 읽기(B3 보강, 12-14) ----------------
+# 글줄 찾기 모델이 사진 크기에 민감하다. 앱이 긴 변 2000px로 줄여 보낸 T3 5장은 모두 한 줄 안팎이 통째로 빠졌고,
+# 3000px도 T3_3·T3_5에서 빠졌다. 4000px로 키우면 대부분 살아나지만 T3_4는 오히려 빠졌다(크기 하나로는 안전하지 않음).
+# 그래서 받은 크기 + 긴 변 3000 + 4000(받은 것보다 클 때만 키움, 줄이지 않음)으로 읽고 글자(공백 제외)가 가장 많은 결과를 쓴다.
+# 같으면 작은 크기를 쓴다. 측정은 server/ocr_size_check.py.
+READ_SIDES = (3000, 4000)
+
+
+def read_sides(long_side):
+    """읽을 긴 변 목록: 받은 크기 먼저, 그다음 그보다 큰 READ_SIDES."""
+    return [long_side] + [s for s in READ_SIDES if s > long_side]
+
+
+def _scaled(img, side):
+    L = max(img.size)
+    if side == L:
+        return img
+    s = side / L
+    return img.resize((round(img.width * s), round(img.height * s)), Image.BICUBIC)
+
+
 class KoHandOCR:
     def __init__(self, device: str = "gpu"):
         t = time.time()
@@ -168,10 +189,20 @@ class KoHandOCR:
         except Exception as e:
             res.update(status="error", error={"code": "BAD_IMAGE", "message": ERRORS["BAD_IMAGE"], "detail": str(e)})
             return res
-        items = self._boxes(img)
-        lines, info = arrange(items)
+        tries = []
+        for side in read_sides(max(img.size)):
+            t1 = time.time()
+            items = self._boxes(_scaled(img, side))
+            ls, info = arrange(items)
+            chars = sum(len(_nows(x)) for x in ls)
+            tries.append((ls, {"engine": "kohand", "side": side, "boxes": len(items), **info, "chars": chars,
+                               "sec": round(time.time() - t1, 2)}))
+        best = max(range(len(tries)), key=lambda i: (tries[i][1]["chars"], -i))   # 같으면 앞(작은 크기)
+        lines = tries[best][0]
+        # 고른 것을 attempts[0]에 둔다(eval_ocr_t3.py 등 예전 도구가 attempts[0]을 읽음). 나머지는 읽은 순서대로
+        res["attempts"] = [{**a, "picked": i == best} for i, (_, a) in sorted(enumerate(tries), key=lambda x: x[0] != best)]
+        res["read_side"] = tries[best][1]["side"]
         res["sec"] = round(time.time() - t0, 2)
-        res["attempts"].append({"engine": "kohand", "boxes": len(items), **info, "sec": res["sec"]})
         if not lines:
             res.update(status="error", error={"code": "EMPTY", "message": ERRORS["EMPTY"]})
             return res
@@ -209,7 +240,7 @@ def build_result(answer: dict, topic: dict | None = None, topic_text: str | None
         "ocr": {
             "engine": ENGINE,
             "topic": {k: topic[k] for k in ("image", "lines", "attempts")} if topic else None,
-            "answer": {k: answer[k] for k in ("image", "lines", "attempts")},
+            "answer": {k: answer[k] for k in ("image", "lines", "attempts", "read_side") if k in answer},  # read_side: 고른 긴 변(12-14 추가)
             "note": "확인·수정 화면에서 학생이 고친 뒤 평가 LLM에 넘긴다. 맞춤법은 고치지 않지만, "
                     "애매한 글씨는 바른 글자로 읽는 경우가 있음(T3 시험에서 틀린 곳 20개 중 2개).",
         },

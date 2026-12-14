@@ -1,8 +1,11 @@
 {
  "made": "2026-12-14",
- "base": "ws6 서버 8001 (KoHandOCR)",
+ "base": "http://210.94.172.166:8001",
+ "simulate": true,
  "gap_limit": 12,
  "must_pass": [
+  2000,
+  3000,
   0
  ],
  "results": {
@@ -14,13 +17,14 @@
     2000
    ],
    "status": "ok",
-   "boxes": 9,
-   "lines": 6,
-   "chars": 162,
-   "sec": 0.25,
-   "cer": 0.1623,
-   "max_gap": 28,
-   "gap_text": "주면사람이쓴글의가치가떨어질것이다.둘째,책임을질사람이"
+   "boxes": 34,
+   "lines": 8,
+   "chars": 194,
+   "sec": 0.61,
+   "read_side": 4000,
+   "cer": 0.0366,
+   "max_gap": 1,
+   "gap_text": ","
   },
   "T3_1@3000px": {
    "id": "T3_1",
@@ -33,7 +37,8 @@
    "boxes": 20,
    "lines": 7,
    "chars": 193,
-   "sec": 0.39,
+   "sec": 0.51,
+   "read_side": 3000,
    "cer": 0.0209,
    "max_gap": 2,
    "gap_text": "을질"
@@ -49,7 +54,8 @@
    "boxes": 34,
    "lines": 8,
    "chars": 192,
-   "sec": 0.42,
+   "sec": 0.31,
+   "read_side": 4000,
    "cer": 0.0262,
    "max_gap": 1,
    "gap_text": "만"
@@ -62,13 +68,14 @@
     2000
    ],
    "status": "ok",
-   "boxes": 11,
-   "lines": 8,
-   "chars": 201,
-   "sec": 0.21,
-   "cer": 0.1031,
-   "max_gap": 22,
-   "gap_text": "다.어쨌든서로의생각을듣는것이중요하다고느꼈"
+   "boxes": 49,
+   "lines": 9,
+   "chars": 222,
+   "sec": 0.63,
+   "read_side": 4000,
+   "cer": 0.0269,
+   "max_gap": 3,
+   "gap_text": "어쨌든"
   },
   "T3_2@3000px": {
    "id": "T3_2",
@@ -78,13 +85,14 @@
     3000
    ],
    "status": "ok",
-   "boxes": 23,
+   "boxes": 50,
    "lines": 9,
-   "chars": 220,
-   "sec": 0.44,
-   "cer": 0.0179,
-   "max_gap": 3,
-   "gap_text": "어쨌든"
+   "chars": 229,
+   "sec": 0.53,
+   "read_side": 4000,
+   "cer": 0.0359,
+   "max_gap": 1,
+   "gap_text": "자"
   },
   "T3_2@원본": {
    "id": "T3_2",
@@ -97,7 +105,8 @@
    "boxes": 51,
    "lines": 9,
    "chars": 225,
-   "sec": 0.45,
+   "sec": 0.34,
+   "read_side": 4000,
    "cer": 0.0179,
    "max_gap": 1,
    "gap_text": "내"
@@ -110,13 +119,14 @@
     2000
    ],
    "status": "ok",
-   "boxes": 7,
-   "lines": 6,
-   "chars": 170,
-   "sec": 0.24,
-   "cer": 0.2609,
-   "max_gap": 60,
-   "gap_text": "청소년의SNS사용시간을법으로제한해야할까?나는반대한다.첫째,SNS는친구들과소통하고정보를얻는중요한공간이다.법으로"
+   "boxes": 34,
+   "lines": 8,
+   "chars": 231,
+   "sec": 0.59,
+   "read_side": 4000,
+   "cer": 0.0043,
+   "max_gap": 1,
+   "gap_text": "지"
   },
   "T3_3@3000px": {
    "id": "T3_3",
@@ -126,13 +136,14 @@
     3000
    ],
    "status": "ok",
-   "boxes": 14,
+   "boxes": 30,
    "lines": 8,
-   "chars": 202,
-   "sec": 0.4,
-   "cer": 0.1217,
-   "max_gap": 25,
-   "gap_text": "한다.첫째,SNS는친구들과소통하고정보를얻는중요"
+   "chars": 231,
+   "sec": 0.5,
+   "read_side": 4000,
+   "cer": 0.0043,
+   "max_gap": 1,
+   "gap_text": "S"
   },
   "T3_3@원본": {
    "id": "T3_3",
@@ -145,7 +156,8 @@
    "boxes": 35,
    "lines": 8,
    "chars": 229,
-   "sec": 0.44,
+   "sec": 0.32,
+   "read_side": 4000,
    "cer": 0.013,
    "max_gap": 2,
    "gap_text": "나는"
@@ -158,13 +170,14 @@
     2000
    ],
    "status": "ok",
-   "boxes": 8,
-   "lines": 8,
-   "chars": 203,
-   "sec": 0.52,
-   "cer": 0.1441,
-   "max_gap": 24,
-   "gap_text": "한다.첫째,동물원은멸종위기동물을보호하는역활을"
+   "boxes": 10,
+   "lines": 9,
+   "chars": 236,
+   "sec": 0.56,
+   "read_side": 3000,
+   "cer": 0.0042,
+   "max_gap": 1,
+   "gap_text": "은"
   },
   "T3_4@3000px": {
    "id": "T3_4",
@@ -178,6 +191,7 @@
    "lines": 9,
    "chars": 237,
    "sec": 0.49,
+   "read_side": 3000,
    "cer": 0.0127,
    "max_gap": 1,
    "gap_text": "동"
@@ -193,7 +207,8 @@
    "boxes": 22,
    "lines": 9,
    "chars": 237,
-   "sec": 0.83,
+   "sec": 0.4,
+   "read_side": 5712,
    "cer": 0.0085,
    "max_gap": 1,
    "gap_text": "을"
@@ -206,13 +221,14 @@
     2000
    ],
    "status": "ok",
-   "boxes": 10,
-   "lines": 7,
-   "chars": 210,
-   "sec": 0.22,
-   "cer": 0.1239,
-   "max_gap": 26,
-   "gap_text": "다.곰곰히생각해보면결국중요한것은학생스스로의태도이"
+   "boxes": 53,
+   "lines": 8,
+   "chars": 235,
+   "sec": 0.63,
+   "read_side": 4000,
+   "cer": 0.0085,
+   "max_gap": 1,
+   "gap_text": "곰"
   },
   "T3_5@3000px": {
    "id": "T3_5",
@@ -222,13 +238,14 @@
     3000
    ],
    "status": "ok",
-   "boxes": 32,
+   "boxes": 50,
    "lines": 8,
-   "chars": 219,
-   "sec": 0.47,
-   "cer": 0.0726,
-   "max_gap": 15,
-   "gap_text": "곰곰히생각해보면결국중요한것은"
+   "chars": 235,
+   "sec": 0.53,
+   "read_side": 4000,
+   "cer": 0.0085,
+   "max_gap": 1,
+   "gap_text": "곰"
   },
   "T3_5@원본": {
    "id": "T3_5",
@@ -241,7 +258,8 @@
    "boxes": 50,
    "lines": 8,
    "chars": 234,
-   "sec": 0.43,
+   "sec": 0.33,
+   "read_side": 4000,
    "cer": 0.0085,
    "max_gap": 1,
    "gap_text": "곰"
