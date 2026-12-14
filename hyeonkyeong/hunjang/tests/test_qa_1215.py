@@ -202,3 +202,17 @@ def test_n9_answer_key_failure_is_logged(caplog):
         res, upd, _ = T.t_make_diagram_answer_key({}, st, rt)
     assert res["ok"] is False and upd["answer_key_failed"]
     assert "판정 불가" in caplog.text and "s_test" in caplog.text and "주제와 무관" in caplog.text
+
+
+def test_n9_serving_uses_diagram_prompt_v2(monkeypatch):
+    """12/15 N9: v1은 '주제와 무관하면 판정 불가'라 논제와 어긋난 글(049·056)의 도식 수업이 빠졌다(056 v1 실제 호출로 확인).
+    서비스(serving_4090.yaml)는 v2를 쓰고, v2는 논제와 무관해도 답안 짜임으로 판정한다. 판(champion) params는 그대로."""
+    from hunjang import config, diagram_key
+    monkeypatch.setenv("HUNJANG_OVERRIDES", str(config.ROOT / "serving_4090.yaml"))
+    p = config.load_params()
+    assert diagram_key.settings(p)["프롬프트"] == "v2"
+    v2 = config.load_prompt("diagram_key", "v2")
+    assert "논제와 무관한 답안이어도 답안 자체의 짜임으로 판정한다" in v2 and "주제와 무관하거나" not in v2
+    assert "{TEMPLATES}" in v2
+    monkeypatch.delenv("HUNJANG_OVERRIDES")
+    assert diagram_key.settings(config.load_params())["프롬프트"] == "v1"   # 저장소 기본(판)은 그대로
