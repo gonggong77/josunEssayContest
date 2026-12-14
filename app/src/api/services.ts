@@ -94,6 +94,7 @@ export interface Memo {
   id: string; q: string; a: string; refused: boolean;
   keep: boolean;               // 메모로 저장할 답인지(거절·못 찾음은 저장 안 함)
   remaining: number | null;    // 남은 질문 횟수(서당은 null = 제한 없음)
+  source?: string;             // 답의 출처(국어사전 · 위키백과 · AI 답변)
 }
 export const MEMO_LIMIT = 5;
 export const MEMO_LIMIT_MSG = '이번 과거시험에서는 메모봇에게 5번까지 물어볼 수 있어요. 질문을 다 썼어요.';
@@ -141,17 +142,15 @@ function mockAnswer(q: string): { a: string; refused: boolean } {
     return { a: '글쓰기 방법이나 답안 품질에 관한 질문은 도와드릴 수 없어요. 그 부분은 스스로 고민해 보세요!', refused: true };
   const hit = Object.keys(FACTS).find(k => q.includes(k));
   if (hit) return { a: FACTS[hit], refused: false };
-  if (/(뜻|의미|무슨 말)/.test(q))
-    return { a: '고유명사가 아닌 낱말의 뜻은 알려 드릴 수 없어요. 사전을 찾아보며 익혀 보세요.', refused: true };
   return { a: '(목업) 메모봇 서버가 연결되면 이 배경지식 질문에 답합니다. 지금은 세종·집현전·책문·알파고·튜링·챗지피티만 답할 수 있어요.', refused: false };
 }
 
 export async function askMemo(sessionId: string, q: string): Promise<Memo> {
   const id = `memo_${Date.now()}`;
   if (useServer()) {
-    const r = await ai<{ type: string; text: string; remaining: number | null; message?: string }>(
+    const r = await ai<{ type: string; text: string; source?: string; remaining: number | null; message?: string }>(
       'POST', `/memo/sessions/${encodeURIComponent(sessionId)}/ask`, { question: q });
-    if (r.type === 'answer') return { id, q, a: r.text, refused: false, keep: true, remaining: r.remaining };
+    if (r.type === 'answer') return { id, q, a: r.text, refused: false, keep: true, remaining: r.remaining, source: r.source };
     if (r.type === 'not_found') return { id, q, a: NOT_FOUND, refused: false, keep: false, remaining: r.remaining };
     return { id, q, a: r.text ?? r.message ?? '', refused: true, keep: false, remaining: r.remaining }; // refuse · limit
   }

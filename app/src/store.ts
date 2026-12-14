@@ -56,7 +56,7 @@ export function purgeClosedDrafts() {
 // 메모봇 메모: 논제마다 따로 저장하고, 그 논제의 답안을 내면 지운다
 const MKEY = 'josun.memos.v2';
 localStorage.removeItem('josun.memos.v1'); // 모든 논제의 메모가 섞여 있던 예전 칸
-export interface MemoItem { id: string; q: string; a: string; refused: boolean; at: string }
+export interface MemoItem { id: string; q: string; a: string; refused: boolean; at: string; source?: string }
 /** 메모를 나누는 이름표. 서당은 다른 논제가 같은 id를 다시 쓰기도 해서 논제 글까지 넣는다. */
 export const memoKey = (d: Draft) => `${d.source}|${d.topic.id}|${d.topic.text}`;
 export const reviseMemoKey = (sessionId: string) => `revise|${sessionId}`;
