@@ -7,6 +7,7 @@
 1. 문장 분리: 저장소 `tools/split_sentences.py`(앱과 같은 분리기)
 2. 점수: 4090 vLLM의 LoRA `josun-eval`에 학습 때와 같은 프롬프트(`make_samples.py` v2)를 보내 탐욕 생성 → 점수 자리마다 0~3 토큰 확률의 기댓값 → `판/champion/cutpoints.json` 절단점으로 0~3점
 3. 문법 점수: 바른 API 오류 문장 비율 규칙(`params.yaml` 문법규칙). API가 실패하면 모델 점수로 대신하고 `측정조건.문법점수`에 적는다
+3b. 구조 보정(2026-12-14, E1): 문단 1개·문장 40개 이상이면 `글 구조의 완결성`·`문단 내 구조의 적절성` 2점 이하(`params.yaml` 구조보정, 근거 `검증_E1/결과.md`). 보정하면 `측정조건.구조보정`에 모델 점수를 남기고 설명에 사유를 준다
 4. 설명: `explain/` (Claude Sonnet 또는 목업, 단어는 한국어기초사전 캐시 `tools/krdict_cache.json`)
 5. 조립: `평가JSON.py` → 훈장님 `hunjang/evaljson.validate`를 통과하는 꼴
 
@@ -16,6 +17,10 @@
 - `평가.맞춤법`: `api` | `mock`
 - `평가.점수`: `vllm` | `mock`(GPU 없이 흐름 시험, 가짜 점수)
 - vLLM 주소: 환경 변수 `EVAL_LLM_URL`(없으면 `params.yaml` 서빙.vllm_url)
+
+검사(GPU·인터넷 없이): `python -X utf8 eval_llm/direct545/explain/test_explain.py`, `python -X utf8 eval_llm/direct545/서빙/test_평가기.py`
+
+측정조건 `설명.호출[]`마다 `검사`(통과 / 실패 + `문제` / 사전 확인)가 남는다. 설명을 두 번 이상 불렀으면 여기서 까닭을 본다.
 
 혼자 돌려 보기(저장소 루트에서):
 ```

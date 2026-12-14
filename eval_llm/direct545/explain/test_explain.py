@@ -118,6 +118,46 @@ def main():
     assert "한줄평" in json.dumps(response_schema(list(sc4)), ensure_ascii=False)
     out, _ = explain_scores("논제", S, {"exp_grammar": 2}, text=text, spell=spell, explainer=FakeExplainer([]))
     assert out["한줄평"] == {}   # Claude를 부르지 않으면 한줄평도 없다
+
+    # 설명 2회 시도(12/14 QA): 호출마다 검사 결과를 meta.calls에 남긴다 — 실패면 사유, 사전 확인이면 그렇다고
+    fake = FakeExplainer([bad, good])
+    _, meta = explain_scores("논제", S, SC, text=text, spell=spell, explainer=fake)
+    c0, c1 = meta["calls"]
+    assert c0["검사"] == "실패" and any("글자 그대로" in x for x in c0["문제"]), c0
+    assert c1["검사"] == "통과" and "문제" not in c1, c1
+    fake = FakeExplainer([v1, v2, v2])
+    _, meta = explain_scores("논제", S2, {"exp_vocab": 1}, text=t2, explainer=fake)
+    assert [c["검사"] for c in meta["calls"]] == ["실패", "사전 확인", "통과"], meta["calls"]
+    try:
+        explain_scores("논제", S, {c: SC[c] for c in codes}, explainer=FakeExplainer([bad] * 4)); raise AssertionError
+    except ExplainError as e:
+        assert all(c["검사"] == "실패" and c["문제"] for c in e.meta["calls"]), e.meta
+    fake = FakeExplainer([["배열"], good])   # JSON이지만 객체가 아니어도 사유를 남긴다
+    _, meta = explain_scores("논제", S, SC, text=text, spell=spell, explainer=fake)
+    assert meta["calls"][0]["검사"] == "실패" and meta["calls"][0]["문제"], meta["calls"]
+
+    # U8(12/14 QA): 분량이 넘쳤는데 한줄평이 "분량 면에서는 조금 더 보완하면" → 넘침/모자람을 알려 주고 어긋나면 다시 쓰게 한다
+    over = {"score": 2, "글자수": 899, "제시분량": 800, "차이": 0.12}
+    under = {"score": 0, "글자수": 249, "제시분량": 800, "차이": -0.69}
+    msg = user_message("논제", S, {c: SC[c] for c in codes}, volume=over)
+    ref = msg.split("[참고 점수]")[1]
+    assert "분량의 적절성 (구성): 2점" in ref and "899자" in ref and "넘침" in ref, ref
+    assert "모자람" in user_message("논제", S, {c: SC[c] for c in codes}, volume=under)
+    assert "분량" in system_prompt(codes) and "넘" in system_prompt(codes)
+    bad_vol = {**good4, "한줄평": {**ONE["한줄평"], "구성": "짜임은 탄탄하지만, 분량 면에서는 조금 더 보완하면 좋겠습니다."}}
+    _, p = validate(bad_vol, S, sc4, volume=over)
+    assert any("분량" in x and "넘" in x for x in p), p
+    _, p = validate(bad_vol, S, sc4, volume=under); assert p == [], p           # 모자란 글이면 '보완'은 맞다
+    ok_vol = {**good4, "한줄평": {**ONE["한줄평"], "구성": "짜임은 탄탄하지만, 분량이 넘쳐 조금 줄이면 좋겠습니다."}}
+    _, p = validate(ok_vol, S, sc4, volume=over); assert p == [], p
+    _, p = validate(ok_vol, S, sc4, volume=under); assert any("모자" in x for x in p), p
+    _, p = validate(bad_vol, S, sc4); assert p == [], p                         # 분량 정보가 없으면 보지 않는다
+    fake = FakeExplainer([bad_vol, ok_vol])
+    out, meta = explain_scores("논제", S, sc4, explainer=fake, volume=over)
+    assert meta["tries"] == 2 and "분량" in fake.seen[1] and "줄이" in out["한줄평"]["구성"]
+    # 채점 참고(점수 보정 사유)는 메시지에 들어간다
+    msg = user_message("논제", S, {c: SC[c] for c in codes}, notes=["글 구조의 완결성: 문단이 1개, 문장이 44개라 2점 이하로 보정"])
+    assert "[채점 참고]" in msg and "44개" in msg.split("[채점 참고]")[1]
     print("모든 검사 통과")
 
 

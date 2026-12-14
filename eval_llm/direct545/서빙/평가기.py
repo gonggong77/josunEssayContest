@@ -6,6 +6,8 @@
      탐욕 생성하고, 점수 자리마다 top_logprobs에서 0~3 네 토큰 확률을 읽어 기댓값 E = Σ k·p(k)를 낸 뒤
      레지스트리 판의 절단점(cutpoints.json)으로 0~3점을 정한다(학습설정 5장, predict_direct.py·score_direct.py와 같은 방식).
   3. 문법 점수: 바른 API 오류 문장 비율로 규칙 채점(params 문법규칙, 2026-12-11). API 실패 시 모델 점수로 대신하고 표시한다
+  3b. 구조 보정(params 구조보정, 2026-12-14 앱 QA E1): 문단이 하나이고 문장이 아주 많은 글은 글 구조의 완결성·문단 내 구조의
+     적절성에 상한을 둔다. 보정 여부·모델 점수를 측정조건.구조보정에 남기고, 보정 사유를 설명(Claude)에 [채점 참고]로 준다
   4. 설명: explain.explain_scores (Sonnet 설명·잘한 점·한줄평, 문법은 바른 API, 단어는 사전)
   5. 조립: 평가JSON.make_eval_json
 
@@ -27,7 +29,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent           # direct545
 sys.path.insert(0, str(HERE)); sys.path.insert(0, str(HERE / "explain"))
-from common import CODES, load_params                     # noqa: E402
+from common import CODES, NAME, load_params               # noqa: E402
 from make_samples import PROMPT_VERSION, chat, prompt_from   # noqa: E402
 from 평가JSON import make_eval_json, volume_item          # noqa: E402
 
@@ -97,13 +99,38 @@ USAGE_KEYS = ("input", "output", "cache_read", "cache_write")
 
 
 def 설명_사용량(meta):
-    """Claude 설명 호출마다 토큰 수(다시 쓰기 포함)와 합계. 목업이면 빈 dict(측정조건에 넣지 않는다)."""
+    """Claude 설명 호출마다 토큰 수(다시 쓰기 포함)와 합계, 그 호출의 검사 결과(통과/실패+문제/사전 확인). 목업이면 빈 dict."""
     calls = [c for c in meta.get("calls") or [] if c.get("usage")]
     if not calls:
         return {}
-    return {"호출": [{"model": c.get("model"), "stop_reason": c.get("stop_reason"), **{k: c["usage"].get(k, 0) for k in USAGE_KEYS}}
+    return {"호출": [{"model": c.get("model"), "stop_reason": c.get("stop_reason"), **{k: c["usage"].get(k, 0) for k in USAGE_KEYS},
+                    **{k: c[k] for k in ("검사", "문제") if k in c}}
                    for c in calls],
             "토큰": {k: sum(c["usage"].get(k, 0) or 0 for c in calls) for k in USAGE_KEYS}}
+
+
+def 문단수(text):
+    """앱 답안의 문단 = 줄바꿈으로 나뉜 빈 줄 아닌 덩어리(원고지 문단과 같다)."""
+    return sum(1 for p in (text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n") if p.strip())
+
+
+def 구조보정(text, 문장, scores, rule):
+    """E1: 문단 rule[문단수_이하]개 이하이고 문장 rule[문장수_이상]개 이상이면 rule[항목] 점수를 rule[상한]으로 낮춘다.
+    scores를 고친다. 반환 (측정조건.구조보정, 설명에 줄 채점 참고 목록). 기준값 근거는 params.yaml 구조보정 주석."""
+    nd, ns, cap = 문단수(text), len(문장), rule["상한"]
+    names = "·".join(NAME[c] for c in rule["항목"])
+    info = {"규칙": f"문단 {rule['문단수_이하']}개 이하·문장 {rule['문장수_이상']}개 이상이면 {names} {cap}점 이하",
+            "문단수": nd, "문장수": ns, "해당": nd <= rule["문단수_이하"] and ns >= rule["문장수_이상"], "적용": False}
+    notes = []
+    if info["해당"]:
+        바뀐 = {c: scores[c] for c in rule["항목"] if scores.get(c) is not None and scores[c] > cap}
+        for c in 바뀐:
+            scores[c] = cap
+            notes.append(f"{NAME[c]}: 글 전체가 문단 {nd}개에 문장 {ns}개를 이어 쓴 꼴이라 {cap}점 이하로 정했다"
+                         "(문단을 나누지 않아 처음·가운데·끝이 드러나지 않음)")
+        if 바뀐:
+            info.update(적용=True, 모델점수={NAME[c]: s for c, s in 바뀐.items()})
+    return info, notes
 
 
 def 판_절단점(P):
@@ -113,7 +140,7 @@ def 판_절단점(P):
     return json.loads(p.read_text(encoding="utf-8"))
 
 
-def 평가(topic, text, topic_id="T-app", 점수기=None, 설명="claude", P=None, 맞춤법=None):
+def 평가(topic, text, topic_id="T-app", 점수기=None, 설명="claude", P=None, 맞춤법=None, explainer=None):
     P = P or load_params()
     S = P["서빙"]
     맞춤법 = 맞춤법 or S.get("맞춤법") or ("mock" if 설명 == "mock" else "api")
@@ -141,12 +168,13 @@ def 평가(topic, text, topic_id="T-app", 점수기=None, 설명="claude", P=Non
             if P["문법규칙"]["API실패시"] != "모델점수":
                 raise 평가기오류("맞춤법 검사 실패, 문법 점수를 낼 수 없다")
             문법 = {"방식": "모델(맞춤법 검사 실패로 대신 씀)"}
+    보정, notes = 구조보정(text, [(i, t) for i, t in sents if isinstance(t, str) and t.strip()], scores, P["구조보정"])
     vol = volume_item(text, topic)
     설명결과, meta = explain_scores(topic, sents, {c: v for c, v in scores.items() if v is not None}, text=text, spell=spell,
-                                 backend=설명, extra={"분량의 적절성": ("구성", vol["score"])})
+                                 backend=설명, explainer=explainer, volume=vol, notes=notes)
     측정 = {"모델": f"{P['학습']['원본모델']} + {S['어댑터이름']}", "점수방식": "기댓값+절단점", "판이름": S.get("판이름", P["판이름"]),
           "점수프롬프트": PROMPT_VERSION, "판정실패": 빠진 or None,
-          "문법점수": 문법,
+          "문법점수": 문법, "구조보정": 보정,
           "설명": {"모델": meta.get("model"), "프롬프트": meta.get("prompt_version"), "시도": meta.get("tries"),
                  "맞춤법": meta.get("spell_ok"), **설명_사용량(meta)},
           "점수초": round(t1 - t0, 1), "설명초": round(time.time() - t1, 1)}
