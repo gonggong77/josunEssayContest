@@ -145,24 +145,31 @@ def said_pool(said):
 
 
 def fill_quotes(text, sents, said=None):
-    """반환 (학생에게 보일 말, 바꾼 것 [(원래, 바꾼)]). sents: [(번호, 문장)] 학생 글, said: [학생이 한 말] (글에서 못 찾으면 여기서 찾는다)"""
+    """반환 (학생에게 보일 말, 바꾼 것 [(원래, 바꾼)]). sents: [(번호, 문장)] 학생 글, said: [학생이 한 말] (대화 차례대로)
+    찾는 차례(12/15 N11): 바로 앞 학생 말 → 학생 글 → 그 앞 학생 말. 학생 답을 받아 '옳거니, …'라 할 때 따온 말은 그 답이다.
+    앞부분이 같은(startswith) 문장을 모든 곳에서 먼저 찾고, 없을 때만 그 조각이 든 문장을 찾는다.
+    한 곳에서 서로 다른 문장이 둘 넘게 걸리면 애매하니 채우지 않는다."""
     if not text or not (sents or said) or not CLIP_RE.search(text):
         return text, []
-    pools = [[_norm(t) for _, t in sents or [] if isinstance(t, str) and t.strip()], *said_pool(said)]
+    said = [x for x in said or [] if x and x.strip()]
+    last_s, last_w = said_pool(said[-1:])
+    old_s, old_w = said_pool(said[:-1])
+    essay = [_norm(t) for _, t in sents or [] if isinstance(t, str) and t.strip()]
+    pools = [last_s, last_w, essay, old_s, old_w]
     changed = []
 
     def put(m):
         head = _norm(m.group(2))
-        hits = []
-        for pool in pools:
-            hits = [s for s in pool if s.startswith(head)] or [s for s in pool if head in s]
-            if hits:
-                break
-        if len(set(hits)) != 1:
-            return m.group(0)
-        full = hits[0].rstrip(".!?。 ")
-        changed.append((m.group(0), full))
-        return f"{m.group(1)}{full}{m.group(3)}"
+        for how in (lambda s_: s_.startswith(head), lambda s_: head in s_):
+            for pool in pools:
+                hits = {s_ for s_ in pool if how(s_)}
+                if len(hits) > 1:
+                    return m.group(0)
+                if hits:
+                    full = hits.pop().rstrip(".!?。 ")
+                    changed.append((m.group(0), full))
+                    return f"{m.group(1)}{full}{m.group(3)}"
+        return m.group(0)
 
     return CLIP_RE.sub(put, text), changed
 

@@ -90,3 +90,22 @@ def test_undecidable_with_enough_sentences_is_asked_once_more():
     mk2 = _Maker(second)
     key2, _ = diagram_key.make_answer_key("논제", sents[:4], P, maker=mk2)
     assert key2["type"] == dt.UNDECIDABLE and len(mk2.asked) == 1
+
+
+# ---------- N11(4차, sub_000062 s_2fdf58c7 #9): 줄여 따온 학생 답을 글 문장으로 채움 ----------
+def test_n11_clipped_quote_prefers_last_student_answer():
+    from qa1214_util import eval_of
+    from hunjang import evaljson
+    from hunjang.fill import fill_quotes
+    ev = eval_of("sub_000062")
+    sents = evaljson.sentences(ev)
+    assert any(t.startswith("식당에서 로봇이 음식을 가져다주는 것을 본 적이 있다") for _, t in sents)   # 앞부분이 같은 글 문장
+    said = ["네, 배우겠습니다", "신기했다 로봇이 식판을 나르는 모습이", "식당에서 로봇이 음식을 가져다주는 모습을 보고 무척 신기했다."]
+    out, ch = fill_quotes("옳거니, '식당에서 로봇이 음식을 가져다주…'라면 충분하네.", sents, said)
+    assert out == "옳거니, '식당에서 로봇이 음식을 가져다주는 모습을 보고 무척 신기했다'라면 충분하네." and len(ch) == 1
+    # 408ca1c 본디 목적: 학생 답과 무관한 글 문장 조각은 글에서 채운다
+    out2, _ = fill_quotes("자네 글의 11번째 문장 '식당에서 로봇이 음식을…'를 다시 보게.", sents, said[:2])
+    assert "식당에서 로봇이 음식을 가져다주는 것을 본 적이 있다" in out2
+    # 한 곳에서 서로 다른 문장이 둘 걸리면 채우지 않는다
+    two = ["로봇이 좋다. 로봇이 무섭다."]
+    assert fill_quotes("'로봇이…'라 했구먼.", [], two)[1] == []
