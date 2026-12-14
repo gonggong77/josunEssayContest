@@ -9,6 +9,7 @@ krdict_cache.json
 
 # 위키백과 저장 파일과 근거 확인 비교용 캐시(위키백과 본문 발췌가 들어 있음)
 wiki_cache.json
+wiki_pages/
 *.tmp
 relevance_cases.json
 
@@ -23,3 +24,6 @@ __pycache__/
 # 큰 원시 결과·중간 실행 기록(최종 결과만 올림)
 old_runs/
 run_all.done
+
+# Claude API 하루 호출 횟수(학생 ID가 들어 있음)
+claude_usage.json

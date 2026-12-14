@@ -41,7 +41,7 @@ export function MemoBar({ memos, add, sessionId, remaining, setRemaining }: Retu
     setBusy(true);
     try {
       const r = await askMemo(sessionId, q.trim());
-      const m: MemoItem = { id: r.id, q: r.q, a: r.a, refused: r.refused, at: new Date().toISOString() };
+      const m: MemoItem = { id: r.id, q: r.q, a: r.a, refused: r.refused, at: new Date().toISOString(), source: r.source };
       if (r.keep) add(m);
       setRemaining(r.remaining);
       setAnswer({ ...m, keep: r.keep });
@@ -61,19 +61,20 @@ export function MemoBar({ memos, add, sessionId, remaining, setRemaining }: Retu
         </label>
         <button className="send" disabled={!q.trim() || busy || used} onClick={ask}>{busy ? '…' : '↑'}</button>
       </div>
-      <div className="small muted" style={{ marginTop: -4, paddingLeft: 8 }}>고유명사·사실 정보만 답해요. 글쓰기 방법은 알려드리지 않아요. ({memos.length}개 저장됨{remaining !== null ? ` · 남은 질문 ${remaining}번` : ''})</div>
+      <div className="small muted" style={{ marginTop: -4, paddingLeft: 8 }}>낱말 뜻과 배경지식만 답해요. 글쓰기는 도와드리지 않아요. ({memos.length}개 저장됨{remaining !== null ? ` · 남은 질문 ${remaining}번` : ''})</div>
       {answer && (
         <Sheet drag onClose={() => setAnswer(null)}>
           <div className="row" style={{ alignItems: 'center', marginBottom: 10 }}>
             <MemoIcon />
-            <div><b>메모봇</b><div className="small muted">배경지식만 알려드려요 · 한 번에 하나씩 묻고 답해요</div></div>
+            <div><b>메모봇</b><div className="small muted">낱말 뜻과 배경지식을 알려드려요 · 한 번에 하나씩 묻고 답해요</div></div>
           </div>
           <div className="bubble me" style={{ marginLeft: 'auto', marginBottom: 10 }}>{answer.q}</div>
           <div className="card" style={{ fontSize: 14 }}>{answer.a}</div>
+          {answer.source && <div className="small muted" style={{ marginTop: 6 }}>출처: {answer.source}</div>}
           <div className="small" style={{ color: answer.refused ? 'var(--ink2)' : 'var(--red)', margin: '10px 0' }}>
             {!answer.keep ? '이 질문은 메모로 남기지 않았어요.' : `✓ 답변이 메모로 저장됐어요 (메모 ${memos.length})`}
           </div>
-          <div className="notice" style={{ background: '#efe7da', color: 'var(--ink2)', marginBottom: 12 }}>이런 질문은 답하지 않아요 · 일반 단어의 뜻, 글 구조, 글을 잘 쓰는 방법 등 답안의 품질에 관여하는 질문</div>
+          <div className="notice" style={{ background: '#efe7da', color: 'var(--ink2)', marginBottom: 12 }}>이런 질문은 답하지 않아요 · 첨삭, 맞춤법 고치기, 대신 써 주기, 글 구조나 글 쓰는 방법, 찬반 근거 만들기</div>
         </Sheet>
       )}
     </>
@@ -106,6 +107,7 @@ export function MemoTab({ memos }: { memos: MemoItem[] }) {
                 <div key={m.id} className="card">
                   <div className="row" style={{ alignItems: 'baseline' }}><b><span style={{ color: 'var(--red)' }} className="serif">Q</span> {m.q}</b><span style={{ flex: 'none' }} className="small muted">{ago(m.at)}</span></div>
                   <div style={{ fontSize: 13, marginTop: 6, borderTop: '1px solid var(--line)', paddingTop: 6 }}>{m.a}</div>
+                  {m.source && <div className="small muted" style={{ marginTop: 4 }}>출처: {m.source}</div>}
                 </div>
               ))}
             </div>

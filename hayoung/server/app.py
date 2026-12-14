@@ -19,6 +19,8 @@ GPU를 쓰는 호출은 asyncio.Lock 하나로 한 번에 하나씩 처리한다
  - NEWS_OFFLINE : "1"이면 뉴스 API 대신 news_cache.json만(기본 "0", 키는 question_gen/.env)
  - OCR_ENGINE   : "kohand"(기본) 또는 "axvl"(예전 A.X VL)
  - OCR_PYTHON   : OCR 작업 프로세스를 돌릴 파이썬(기본 kohand → .venv_ocr/bin/python, axvl → ../ocr/page/.venv_tf4/bin/python)
+ - CLAUDE_API_KEY / MEMO_CLAUDE_MODEL : 메모봇이 사전·위키백과로 답하지 못할 때 쓰는 Claude API 키와 모델(기본 claude-haiku-5-5).
+                  환경 변수나 memo/.env·저장소 루트 .env에서 읽는다. 키가 없으면 "찾지 못했어요"로 답한다. .venv에 anthropic 설치 필요
  - LOAD_QG / LOAD_MEMO / LOAD_OCR : "0"이면 그 기능을 올리지 않음(기본 모두 "1")
  - QG_MODE      : "adapter"(기본, 이 프로세스에 A.X NF4 + 어댑터를 올림) 또는 "vllm"(모델을 올리지 않고 vLLM을 HTTP로 부름.
                   문제생성 = 어댑터 qg-lora, 판단·검수·메모봇 = 원본. VLLM_URL·QG_LORA_NAME·VLLM_BASE_NAME은 qg_service.py 참고)
@@ -213,6 +215,13 @@ async def health():
     if S.ocr is not None and models.get("ocr", {}).get("loaded") and not S.ocr.alive:
         models["ocr"] = {**models["ocr"], "loaded": False, "error": "OCR 작업 프로세스가 종료됨"}
     return {"ok": True, "models": models, "gpu_busy": S.gpu.locked() if S.gpu else False}
+
+
+@app.get("/status")
+async def status():
+    """/health에 claude_fallback(메모봇의 Claude API 키가 실제로 연결되는지)을 더한 것."""
+    ok = S.memo is not None and await asyncio.to_thread(S.memo.claude.connected)
+    return {**await health(), "claude_fallback": ok}
 
 
 # ---------------- 문제생성 ----------------
