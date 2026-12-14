@@ -6,6 +6,8 @@ handler(args, state, rt) -> (결과 dict, 상태 갱신 dict, 앱으로 넘길�
   '앱으로 넘김'이 참이면 이번 턴을 끝내고 앱 화면(구성 스승 도식 수업)으로 넘어간다.
 """
 import json
+import re
+from difflib import SequenceMatcher
 
 from . import diagram_key, evaljson, korean_tools, rubric
 from . import diagram_templates as dt
@@ -345,6 +347,17 @@ def t_end_class(args, state, rt):
     return {"ended": True}, {"phase": "ended", "ui": {"mode": "ended"}, "persona": "hunjang"}, True
 
 
+def rewritten(answer, state):
+    """학생 말이 글 한 문장을 고쳐 쓴 것인가. '글쿤요'·'네' 같은 짧은 맞장구는 아니다(12자 넘는 말은 학습 때처럼 그대로 검사).
+    짧아도 글의 어느 문장과 절반 넘게 겹치거나 고친 말을 품으면 고쳐 쓴 것으로 본다."""
+    if len(answer.strip()) >= 12:
+        return True
+    essay = evaljson.essay_text(state["eval_json"])
+    fixes = [e.get("revised", "") for e in (state.get("spell_last") or {}).get("errors") or []]
+    return any(f and f in answer for f in fixes) or any(
+        SequenceMatcher(None, answer, s).ratio() >= 0.5 for s in re.split(r"(?<=[.?!])\s+", essay))
+
+
 def t_spellcheck(args, state, rt):
     # 모델이 글을 옮겨 적으면 OCR 원문이 바뀌므로(예: '본적이'→'본이') 저장된 원문을 서버가 직접 넣는다
     if args.get("target") == "answer":
@@ -352,7 +365,7 @@ def t_spellcheck(args, state, rt):
                      if m["role"] == "user" and not m["content"].startswith("[")), "")
     else:
         text = evaljson.essay_text(state["eval_json"])
-    if not text.strip():
+    if not text.strip() or (args.get("target") == "answer" and not rewritten(text, state)):
         return _err("검사할 글이 없다(학생이 아직 고쳐 쓰지 않았다)")
     r = korean_tools.spellcheck(text, rt.params["도구"].get("맞춤법", "auto"))
     errs = [dict(e, 번호=i) for i, e in enumerate(r.get("errors", [])[:12], 1)]   # 표현 스승은 [오류N]으로 번호만 쓴다(fill.py)

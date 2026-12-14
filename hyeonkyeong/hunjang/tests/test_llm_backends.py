@@ -58,7 +58,7 @@ def server():
 @pytest.mark.parametrize("backend,mode", [("ollama", "native"), ("ollama", "prompted"), ("openai", "native"), ("openai", "prompted")])
 def test_backend_roundtrip(server, backend, mode):
     SEEN.clear()
-    p = config.load_params(overrides={"모델.backend": backend, "모델.tool_mode": mode, "모델.ollama.url": server,
+    p = config.load_params(overrides={"모델.backend": backend, "모델.tool_mode": mode, "모델.ollama.url": server, "모델.ollama.template": "ollama",
                                       "모델.openai.url": server + "/v1"})
     rt = Runtime(p, db_path=":memory:")
     ev = json.load(open(config.EXAMPLE_EVAL, encoding="utf-8"))

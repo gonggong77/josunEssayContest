@@ -15,9 +15,12 @@ def test_spellcheck_reads_stored_essay_not_model_copy():
     st = _state("나는 그 책을 본적이 있다.")
     res, _, _ = tools.run_tool("spellcheck", {"target": "essay", "text": "할수 있다."}, st, rt)   # 모델이 옮겨 적은 글은 무시
     assert "error" not in res and not any("할수" in e["origin"] for e in res["errors"])
-    st["messages"] = [{"role": "user", "content": "할수 있다."}, {"role": "user", "content": "[알림] x"}]
+    st["messages"] = [{"role": "user", "content": "나는 그 책을 볼수 있다."}, {"role": "user", "content": "[알림] x"}]
     res, _, _ = tools.run_tool("spellcheck", {"target": "answer"}, st, rt)
-    assert any(e["origin"].startswith("할수") for e in res["errors"])
+    assert any(e["origin"].startswith("볼수") for e in res["errors"])
+    st["messages"] = [{"role": "user", "content": "글쿤요"}]   # 고쳐 쓴 글이 아닌 맞장구는 검사하지 않는다(12/14 앱 시험)
+    res, _, _ = tools.run_tool("spellcheck", {"target": "answer"}, st, rt)
+    assert "고쳐 쓰지 않았다" in res["error"]
 
 
 def test_waiting_tools_end_the_turn():

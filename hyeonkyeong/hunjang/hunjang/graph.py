@@ -6,6 +6,7 @@
 """
 import json
 import operator
+import re
 from difflib import SequenceMatcher
 from datetime import datetime, timezone, timedelta
 from typing import Annotated, Any, Optional, TypedDict
@@ -95,14 +96,54 @@ def repeats(text, msgs):
         None, text[:200], said(m)[:200]).ratio() > 0.85)) for m in msgs)
 
 
-def chat_fresh(llm, messages, tools, history, persona):
-    """모델이 앞선 말을 거의 그대로 되풀이하면 같은 입력으로 두 번까지 다시 뽑는다(씨앗만 바꿈, 학습 때 없던 안내는 넣지 않는다)."""
-    out, k = llm.chat(messages, tools, persona=persona, history=history), 0
-    while k < 2 and repeats((out.get("content") or "").strip(), history):
+def spell_pairs(msgs):
+    """이 대화에서 맞춤법 도구가 찾은 (틀린 말, 고친 말) 쌍."""
+    out = []
+    for m in msgs:
+        if m["role"] == "tool" and m.get("name") == "spellcheck":
+            try:
+                out += [(e["origin"], e["revised"]) for e in json.loads(m["content"]).get("errors") or []]
+            except (ValueError, KeyError, TypeError):
+                pass
+    return out
+
+
+def seen_text(state):
+    return (evaljson.essay_text(state["eval_json"]) if state.get("eval_json") else "") + " ".join(
+        m["content"] for m in state["messages"] if m["role"] == "user")
+
+
+def foreign(text, seen):
+    return [w for w in re.findall(r"[A-Za-z]{2,}", text) if w not in seen]
+
+
+def flaw(text, state):
+    """다시 뽑아야 할 말이면 까닭을, 아니면 None."""
+    msgs = state["messages"]
+    if repeats(text, msgs):
+        return "반복"
+    seen = seen_text(state)
+    if foreign(text, seen):   # 학생 글·말에 없는 영어(작은 모델이 섞어 냄)
+        return "영어"
+    if any(f"'{o}'" in text and r not in text for o, r in spell_pairs(msgs) if o != r):   # 틀린 꼴을 바른 말인 양 알려 줌
+        return "틀린꼴"
+    return None
+
+
+def chat_fresh(llm, messages, tools, state, persona):
+    """모델 말이 앞선 말의 되풀이거나, 영어가 섞였거나, 틀린 꼴을 정답처럼 알려 주면 같은 입력으로 두 번까지 다시 뽑는다
+    (씨앗만 바꿈, 학습 때 없던 안내는 넣지 않는다)."""
+    out, k = llm.chat(messages, tools, persona=persona, history=state["messages"]), 0
+    why = flaw((out.get("content") or "").strip(), state)
+    while k < 2 and why:
         k += 1
-        out = llm.chat(messages, tools, persona=persona, history=history,
+        out = llm.chat(messages, tools, persona=persona, history=state["messages"],
                        gen={"seed": llm.seed + k, "temperature": max(llm.temperature, 0.7)})
-    return dict(out, resampled=k)
+        why = flaw((out.get("content") or "").strip(), state)
+    if why == "영어":   # 끝내 섞이면 그 낱말만 지운다(학생에게 영어를 보이지 않는다)
+        bad = foreign(out["content"], seen_text(state))
+        out = dict(out, content=re.sub(r" {2,}", " ", re.sub("|".join(map(re.escape, bad)), "", out["content"])))
+    return dict(out, resampled=k, flaw=why)
 
 
 def build_graph(rt, checkpointer=None):
@@ -114,7 +155,7 @@ def build_graph(rt, checkpointer=None):
         speak_as = persona if persona in ("hunjang", "expression") else "hunjang"
         st = dict(state, persona=speak_as)
         tools = tool_specs(speak_as)
-        out = chat_fresh(rt.llm, model_messages(st, params), tools, state["messages"], speak_as)
+        out = chat_fresh(rt.llm, model_messages(st, params), tools, state, speak_as)
         n = len(state["messages"])
         text = (out.get("content") or "").strip()
         if any(m["role"] == "assistant" and said(m) == text for m in state["messages"]):
@@ -129,7 +170,7 @@ def build_graph(rt, checkpointer=None):
         if dropped:
             msg["fill_dropped"] = dropped
         tr = {"kind": "llm", "persona": speak_as, "latency_ms": rt.llm.last_latency_ms,
-              "tool_calls": [c["name"] for c in msg["tool_calls"]], "fill_dropped": len(dropped), "resampled": out["resampled"]}
+              "tool_calls": [c["name"] for c in msg["tool_calls"]], "fill_dropped": len(dropped), "resampled": out["resampled"], "flaw": out["flaw"]}
         return {"messages": [msg], "steps": state.get("steps", 0) + 1, "persona": speak_as, "trace": [tr]}
 
     def tools(state: State):
