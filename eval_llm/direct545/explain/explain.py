@@ -37,7 +37,9 @@ MODEL = "claude-sonnet-5-5"
 EFFORT = "medium"
 MAX_TOKENS = 16000
 MAX_TRIES = 3
-PROMPT_VERSION = "v2"   # v2(2026-12-10): 3점 항목에 잘한 근거(strengths), 영역별 한줄평
+PROMPT_VERSION = "v4"   # v2(2026-12-10): 3점 항목에 잘한 근거(strengths), 영역별 한줄평
+                        # v3(2026-12-14 앱 QA U8·E1): 분량 넘침/모자람을 따라 쓰기, [채점 참고](점수 보정 사유)
+                        # v4(2026-12-15 QA 2차 E2 후속): 논제 어긋남 참고는 그 항목 summary와 '내용' 한줄평에 꼭 쓰기
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 API_ITEMS = ("exp_grammar",)   # Claude 대신 바른 API로 설명하는 항목
 AREA = {"org": "구성", "cont": "내용", "exp": "표현"}
@@ -74,14 +76,43 @@ def system_prompt(codes):
     return text.replace("{RUBRIC}", "\n\n".join(blocks))
 
 
-def user_message(topic, sentences, scores, ref=None):
+VOLUME = "분량의 적절성"
+
+
+def volume_state(volume):
+    """volume(평가JSON.volume_item 결과) → "넘침" | "모자람" | "알맞음" | None(정보 없음). 3점(±10% 안)이면 알맞음."""
+    if not volume or volume.get("차이") is None:
+        return None
+    if volume.get("score") == 3:
+        return "알맞음"
+    return "넘침" if volume["차이"] > 0 else "모자람"
+
+
+def volume_line(volume):
+    st = volume_state(volume)
+    s = f"{VOLUME} (구성): {volume['score']}점 — {volume['글자수']}자 / 제시 분량 {volume['제시분량']}자, {st}"
+    if st != "알맞음":
+        s += f"({abs(volume['차이']):.0%} {'많음' if st == '넘침' else '적음'})"
+    return s
+
+
+def user_message(topic, sentences, scores, ref=None, volume=None, notes=None):
+    """volume: 분량 항목(글자수·제시분량·차이·score). 주면 참고 점수에 넘침/모자람과 함께 넣는다(U8).
+    notes: 채점 참고(점수 보정 사유 등) 목록(E1). 문자열 또는 {"code", "text", "꼭"} — "꼭"이 있으면 validate가 그 항목
+    summary(와 '내용' 한줄평)에 그 말이 있는지 본다(E2 후속)."""
     lines = ["[논제]", (topic or "(없음)").strip(), "", "[학생 글] 문장마다 [번호]를 붙였다."]
     lines += [f"[{i}] {t}" for i, t in sentences]
     lines += ["", "[채점 결과]"]
     lines += [f"{c} ({NAME[c]}): {s}점" for c, s in scores.items()]
-    if ref:
+    if notes:
+        lines += ["", "[채점 참고] 위 점수가 이렇게 정해진 까닭이다. 그 항목을 설명할 때 담는다."]
+        lines += [f"- {note_text(n)}" for n in notes]
+    ref = {n: v for n, v in (ref or {}).items() if not (volume_state(volume) and n == VOLUME)}
+    if ref or volume_state(volume):
         lines += ["", "[참고 점수] 설명하지 않는다. 한줄평을 쓸 때만 본다."]
-        lines += [f"{n} ({a}): {s}점" for n, (a, s) in ref.items()]
+        lines += [f"{n} ({v[0]}): {v[1]}점" for n, v in ref.items()]
+        if volume_state(volume):
+            lines.append(volume_line(volume))
     lines += ["", "위 점수마다 근거를 설명하고, 영역별 한줄평을 써라."]
     return "\n".join(lines)
 
@@ -107,8 +138,49 @@ def _norm(s):
     return re.sub(r"\s+", " ", s).strip()
 
 
-def validate(raw, sentences, scores):
-    """반환 (정리된 설명, 문제 목록). 문제가 없으면 문제 목록이 빈다."""
+VOL_WRONG = {"넘침": re.compile(r"부족|모자라|모자란|늘리|늘려|보완|더 써|더 쓰|짧"),
+             "모자람": re.compile(r"넘치|넘쳐|넘었|넘친|줄이|줄여|길어|길다")}
+
+
+def volume_problems(one, volume):
+    """한줄평이 분량을 넘침/모자람과 거꾸로 말하면 문제(U8). '분량'이 나온 구절(쉼표·마침표·'지만'까지)만 본다."""
+    st = volume_state(volume)
+    if st not in VOL_WRONG:
+        return []
+    probs = []
+    for k in ("구성", "전반"):
+        text = str(one.get(k) or "")
+        for mt in re.finditer("분량", text):
+            seg = re.split(r"[,.!?]|지만", text[mt.start():])[0]
+            if VOL_WRONG[st].search(seg):
+                right = "줄이라는" if st == "넘침" else "늘리라는"
+                probs.append(f"한줄평 '{k}': 이 글은 분량이 제시 분량보다 {'넘쳤다' if st == '넘침' else '모자랐다'}"
+                             f"({volume['글자수']}자/{volume['제시분량']}자). '{seg.strip()}'를 {right} 뜻으로 고쳐 쓴다")
+                break
+    return probs
+
+
+def note_text(n):
+    return n["text"] if isinstance(n, dict) else str(n)
+
+
+def note_problems(seen, one, notes):
+    """꼭 들어갈 말("꼭")이 있는 채점 참고: 그 항목 summary와 '내용' 한줄평에 그 말이 없으면 문제(E2 후속, 054)."""
+    probs = []
+    for n in notes or []:
+        if not isinstance(n, dict) or not n.get("꼭"):
+            continue
+        it = seen.get(n["code"])
+        if it is not None and n["꼭"] not in (it.get("summary") or ""):
+            probs.append(f"{n['code']}: summary에 [채점 참고]의 사유를 '{n['꼭']}'라는 말로 담는다: {n['text']}")
+        if n["꼭"] == "논제" and "논제" not in str(one.get("내용") or ""):
+            probs.append("한줄평 '내용': 글이 논제와 다른 주제를 다룬다는 것을 '논제'라는 말로 담는다")
+    return list(dict.fromkeys(probs))
+
+
+def validate(raw, sentences, scores, volume=None, notes=None):
+    """반환 (정리된 설명, 문제 목록). 문제가 없으면 문제 목록이 빈다. volume을 주면 한줄평의 분량 방향도,
+    notes에 "꼭"이 있으면 그 사유가 summary·한줄평에 들어갔는지도 본다."""
     probs = []
     sent = {i: _norm(t) for i, t in sentences}
     items = raw.get("items") if isinstance(raw, dict) else None
@@ -158,6 +230,8 @@ def validate(raw, sentences, scores):
     for k in ONE_LINER_KEYS:
         if not _norm(str(one.get(k) or "")):
             probs.append(f"한줄평 '{k}'가 비었다")
+    probs += volume_problems(one, volume)
+    probs += note_problems(seen, one, notes)
     out = {"items": [{"code": c, "name": NAME[c], "score": scores[c], "findings": seen[c].get("findings") or [],
                       "strengths": seen[c].get("strengths") or [], "summary": seen[c].get("summary", "")} for c in scores if c in seen],
            "한줄평": {k: str(one.get(k) or "") for k in ONE_LINER_KEYS}}
@@ -237,8 +311,12 @@ def mock_raw(sentences, scores):
 
 
 # ---------------- 진입점 ----------------
-def explain_scores(topic, sentences, scores, text=None, spell=None, backend="claude", explainer=None, extra=None):
-    """extra: Claude가 설명하지 않는 다른 항목 점수 {이름: (영역, 점수)} (예: 분량). 한줄평을 쓸 때만 참고로 준다."""
+def explain_scores(topic, sentences, scores, text=None, spell=None, backend="claude", explainer=None, extra=None,
+                   volume=None, notes=None):
+    """extra: Claude가 설명하지 않는 다른 항목 점수 {이름: (영역, 점수)}. 한줄평을 쓸 때만 참고로 준다.
+    volume: 분량 항목(평가JSON.volume_item). 넘침/모자람을 알려 주고 한줄평이 거꾸로 말하면 다시 쓰게 한다(U8).
+    notes: 채점 참고(점수 보정 사유) 목록. 설명 메시지에 넣는다(E1).
+    meta["calls"]마다 "검사": 통과 | 실패(+"문제": 사유) | 통과·단어 뜻풀이 확인 요청 을 남긴다(설명 2회 시도 원인 추적, 12/14 QA)."""
     sentences = [(int(i), t) for i, t in sentences if isinstance(t, str) and t.strip()]
     scores = {c: int(s) for c, s in scores.items() if c in NAME}
     for c, s in scores.items():
@@ -262,7 +340,7 @@ def explain_scores(topic, sentences, scores, text=None, spell=None, backend="cla
     ref.update(extra or {})
     llm_items, 한줄평 = {}, {}
     if llm and backend == "mock":
-        out, probs = validate(mock_raw(sentences, llm), sentences, llm)
+        out, probs = validate(mock_raw(sentences, llm), sentences, llm)   # 목업 한줄평은 분량을 말하지 않는다
         if probs:
             raise ExplainError("목업 설명 검사 실패", probs)
         llm_items = {it["code"]: it for it in out["items"]}
@@ -272,7 +350,7 @@ def explain_scores(topic, sentences, scores, text=None, spell=None, backend="cla
         ex = explainer or ClaudeExplainer()
         codes = list(llm)
         system, schema = system_prompt(codes), response_schema(codes)
-        messages = [{"role": "user", "content": user_message(topic, sentences, llm, ref)}]
+        messages = [{"role": "user", "content": user_message(topic, sentences, llm, ref, volume, notes)}]
         meta.update({"model": MODEL, "prompt_version": PROMPT_VERSION})
         probs, lookups, grounded = [], {}, "exp_vocab" not in llm
         for attempt in range(1, MAX_TRIES + 1 + (0 if grounded else 1)):   # 단어 항목이 있으면 뜻풀이 확인 한 번이 더 있다
@@ -284,15 +362,20 @@ def explain_scores(topic, sentences, scores, text=None, spell=None, backend="cla
             except json.JSONDecodeError:
                 raw, probs = None, ["응답이 JSON이 아니다"]
             if raw is not None:
-                out, probs = validate(raw, sentences, llm)
+                out, probs = validate(raw, sentences, llm, volume, notes)
                 if not probs:
                     probs, lookups = vocab.check_findings(out["items"], text or "")
                 if not probs and (grounded or not lookups):   # 단어 지적이 없으면 확인할 것도 없다
+                    m["검사"] = "통과"
                     vocab.attach(out["items"], lookups, text)
                     llm_items = {it["code"]: it for it in out["items"]}
                     한줄평 = out["한줄평"]
                     break
+            if probs:
+                m["검사"], m["문제"] = "실패", probs[:10]
+                print(f"[설명] 시도 {attempt} 검사 실패 {len(probs)}건: " + " / ".join(probs[:3]), file=sys.stderr)
             if not probs and not grounded:   # 사전 뜻풀이를 주고 단어 설명을 다시 확인하게 한다
+                m["검사"] = "통과·단어 뜻풀이 확인 요청"   # 검사는 통과, 단어 지적을 사전 뜻풀이와 맞춰 보라고 한 번 더 부른다
                 grounded = True
                 messages += [{"role": "assistant", "content": content},
                              {"role": "user", "content": vocab.grounding_message(lookups)}]

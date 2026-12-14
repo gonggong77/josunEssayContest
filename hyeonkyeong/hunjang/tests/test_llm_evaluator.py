@@ -123,3 +123,26 @@ def test_direct545_explain_usage_summed():
                               {"model": "s", "usage": {"input": 3, "output": 2, "cache_read": 7, "cache_write": 0}}]})
     assert u["토큰"] == {"input": 13, "output": 7, "cache_read": 7, "cache_write": 7} and len(u["호출"]) == 2
     assert m.설명_사용량({"calls": [{"usage": {}}]}) == {}
+
+
+def test_direct545_structure_cap_recorded(monkeypatch):
+    """E1(12/14 QA): 한 문단에 문장을 많이 나열한 글은 측정조건.구조보정에 보정 여부가 남고, 평가 JSON 계약(evaljson)은 그대로다."""
+    monkeypatch.delenv("EVAL_LLM_URL", raising=False)
+    text = " ".join(["동물원은 유지해야 한다.", "동물원은 멸종 위기 동물을 지킨다.", "아이들이 동물을 볼 수 있다.", "연구에 도움이 된다."] * 11)
+    ev = L.evaluate(TOPIC, text, "T1", config.load_params(overrides=D545))
+    assert evaljson.validate(ev) == []
+    b = ev["측정조건"]["구조보정"]
+    assert b["문단수"] == 1 and b["문장수"] == 44 and b["해당"] is True
+    sc = {i["이름"]: i["score"] for i in ev["항목"]}
+    assert sc["글 구조의 완결성"] <= 2 and sc["문단 내 구조의 적절성"] <= 2, sc
+    ev2 = L.evaluate(TOPIC, TEXT, "T1", config.load_params(overrides=D545))
+    assert ev2["측정조건"]["구조보정"]["적용"] is False
+
+
+def test_direct545_topic_relevance_recorded(monkeypatch):
+    """E2(12/15 재검사): 측정조건.논제관련보정이 붙고(점수 목업이면 판정 안 함), 평가 JSON 계약(evaljson)은 그대로다."""
+    monkeypatch.delenv("EVAL_LLM_URL", raising=False)
+    ev = L.evaluate("역사 교과서를 국정에서 검정으로 바꿔야 하는가?", TEXT, "T1", config.load_params(overrides=D545))
+    assert evaljson.validate(ev) == []
+    b = ev["측정조건"]["논제관련보정"]
+    assert b["적용"] is False and b["판정"].startswith("안 함"), b
