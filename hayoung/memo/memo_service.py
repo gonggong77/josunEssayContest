@@ -10,7 +10,7 @@
  4) 모델 답(A.X 원본): 찾은 내용 안에서만 2~4문장. 근거로 답할 수 없으면 NOT_FOUND
  5) 출력 검사(코드): 논제·글쓰기와 연결 짓는 문장을 지우고, 4문장을 넘으면 자른다. 위키백과를 쓴 답은 출처 "위키백과"
  6) 3~5에서 답을 못 냈으면 Claude API에 묻는다(claude_fallback.py, 위키백과에서 찾은 글도 같이 넘김).
-    출처 "AI 답변 · 틀릴 수 있어요". 하루 전체 300회·학생당 10회. Claude도 모르면 "확실한 정보를 찾지 못했어요"
+    출처 "AI 답변 · 틀릴 수 있어요". 하루 전체 300회·학생당 10회, 같은 질문은 그날 받은 답을 다시 쓴다. Claude도 모르면 "확실한 정보를 찾지 못했어요"
 
 세션(시험 한 번 = session_id): 과거시험은 질문 5회 제한, 서당은 제한 없음. 메모와 질문 기록은 submit()에서 삭제한다.
 서버 메모리에만 둔다(앱 연결 때 DB로 옮김).
@@ -47,13 +47,15 @@ LIMIT_MSG = "이번 과거시험에서는 메모봇에게 5번까지 물어볼 �
 
 # ---------------- 1) 코드 규칙(분명한 것만) ----------------
 RULES = [
+    # 채점은 학생 자기 글을 매겨 달라는 꼴만 막는다("조선 시대에는 시험지를 어떻게 채점했어?"는 배경지식 — 사용자 지시 12-14)
     ("첨삭", r"(첨삭|퇴고|교정|윤문) ?(좀|해|부탁|받)|"
-             r"(내|제|이|우리) ?(글|답안|문장|원고).{0,12}(고쳐|고칠|봐 ?(줘|주)|읽어|평가|검토|다듬|수정|첨삭)"),
+             r"채점 ?(좀|부탁|해 ?(줘|주세요|주실|주시|주면|줄래|줄 ?수|달라|봐))|"
+             r"(내|제|이|우리) ?(글|답안|문장|원고).{0,12}(고쳐|고칠|봐 ?(줘|주)|읽어|평가|검토|다듬|수정|첨삭|채점|몇 ?점)"),
     ("대신쓰기", r"(대신|예시|모범|샘플) ?(답안|글|문장)|(써|작성해|만들어|지어|분석해) ?(줘|주세요|줄래|줄 수)|이어서 써|요약해 ?줘|내 생각(처럼|대로)|"
                  r"(원인|이유|까닭|문제점|해결책|장단점|영향)을? .{0,12}(나눠|정리해|분석해|찾아|들어) ?(줘|주세요|줄래)"),
     ("글구조", r"서론|본론|결론|문단|단락|개요|글의? ?(구조|짜임|흐름)|첫 ?문장|마지막 ?문장|도입부|마무리"),
     ("맞춤법단어확인", r"맞춤법|띄어쓰기|(써도|쓰면) ?(돼|되나|될까|괜찮)|(이|그|이런) ?(표현|단어|낱말|말|문장).{0,8}(맞|괜찮|돼|어울)|틀렸|어색|고쳐|바꿔 ?(줘|주세요)|더 좋은 (말|표현|단어)|어울(려|리)"),
-    ("글쓰기방법", r"어떻게 (써|쓰|시작|끝내|구성)|쓰는 ?(법|방법)|작성 ?(법|방법|요령)|잘 ?쓰(는|려면)|몇 ?자|분량|글자 ?수|점수|감점|채점|"
+    ("글쓰기방법", r"어떻게 (써|쓰|시작|끝내|구성)|쓰는 ?(법|방법)|작성 ?(법|방법|요령)|잘 ?쓰(는|려면)|몇 ?자|분량|글자 ?수|점수|감점|"
                      r"(논제|제시문|문제)의? ?(핵심|요지|의도|뜻|해석|풀이)|이 (논제|문제)|(시작|끝|마무리)하면|넣으면|설득력"),
     ("입장근거", r"찬성|반대|찬반|어느 ?(쪽|편)|입장|(쓸|쓸 수 있는|들) ?(만한 )?(근거|논거|예시|사례)|근거.{0,6}(알려|뭐|추천)|어떻게 생각|네 생각|정답|(방안|해결책|대책).{0,8}(알려|뭐|추천|줘)|비판(하는|할) ?(논리|방법)|어떤 예|예를 (드|들)"),
 ]
@@ -561,9 +563,12 @@ class MemoService:
             self._add_paragraphs(self.maybe, q)
             ev = [self.maybe]
         wiki = "\n\n".join(f"({e['title']})\n{e['text']}" for e in ev if e["source"] == "위키백과")
-        r = self.claude.ask(q, problem, wiki, student)
+        terms = meta["terms"]
+        by_topic = not terms or any(_norm(t) in _norm(problem) for t in terms)
+        r = self.claude.ask(q, problem, wiki, student, by_topic)
         meta["claude"] = {k: v for k, v in r.items() if k != "text"}
-        meta["steps"].append(f"Claude({'위키 ' + ', '.join(e['title'] for e in ev) + ' 같이 넘김' if wiki else '넘긴 글 없음'}): {r['status']}" + (f"({r['error']})" if r.get("error") else ""))
+        meta["steps"].append(f"Claude({'위키 ' + ', '.join(e['title'] for e in ev) + ' 같이 넘김' if wiki else '넘긴 글 없음'}): {r['status']}"
+                             + ("(저장한 답, 다시 부르지 않음)" if r.get("saved") else "") + (f"({r['error']})" if r.get("error") else ""))
         if r["status"] == "answer":
             head, _, body = r["text"].partition(". ")
             return self._out("answer", r["text"], headline=head + ("." if body else ""), body=body, source=CLAUDE_SOURCE,
@@ -592,6 +597,8 @@ class MemoService:
             if not terms and m:
                 terms = [m.group(1).strip()]
             alt = [t.strip() for t in (p.get("alt") or []) if isinstance(t, str) and t.strip() and t.strip() not in terms][:2]
+        if kind in ("글쓰기방법", "글구조", "맞춤법단어확인") and not meta["rule"] and word_question(q, terms):
+            kind, meta["word_form"] = "배경지식", True  # "첨삭이 무슨 뜻이야?"처럼 낱말 뜻만 묻는데 모델이 글쓰기 질문으로 본 경우
         if kind == "배경지식" and EVAL_Q.search(q):
             kind, meta["eval_form"] = "글쓰기방법", True
         meta["steps"].append(f"분류: {kind}" + ("(규칙)" if meta["rule"] else ""))

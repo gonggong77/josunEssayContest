@@ -1,22 +1,29 @@
 """메모봇의 마지막 단계: 사전·위키백과로 답하지 못한 배경지식 질문을 Claude API에 묻는다.
 
 - 키: 환경 변수 CLAUDE_API_KEY → memo/.env → 저장소 루트 .env 차례로 찾는다. 코드·로그에 값을 적지 않는다.
-- 모델: MEMO_CLAUDE_MODEL(기본 claude-haiku-5-5)
+- 모델: claude-haiku-5-5로 고정(환경 변수로 바꿀 수 없음)
+- 길이: 250자 안팎으로 답하게 하고, 300자(공백 포함)를 넘으면 300자 안에서 끝난 문장까지만 쓴다.
 - 한도: 하루 전체 300회, 학생 한 명당 10회. 한국 시간 자정에 초기화. 서버를 껐다 켜도 이어지게 claude_usage.json에 적는다.
+- 같은 질문: 그날 받은 결과를 claude_answers.json에 두고 다시 쓴다. Claude를 부르지 않으니 횟수도 줄지 않는다. 한국 시간 자정에 비운다.
 - 보내는 것: 질문, 지금 논제(낱말 뜻 구분용), 위키백과에서 찾은 글. 학생 ID는 보내지 않는다.
 """
-import json, os, re, threading, time
+import hashlib, json, os, re, threading, time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SOURCE = "AI 답변 · 틀릴 수 있어요"
+MODEL = "claude-haiku-5-5"
+# 토큰 한도에는 답하기 전에 생각하는 토큰도 들어간다. 600이면 위키백과에 없는 질문 48번 중 26번이 생각만 하다 끊겨 답이 비었고,
+# 1200부터 끊기지 않았다(12-14, effort low). 생각을 끄면 600으로도 되지만 낱말 뜻을 틀렸다(입현무방). 답 길이는 지시문과 MAX_CHARS가 지킨다.
+MAX_TOKENS, MAX_CHARS = 1500, 300
 LIMIT_TOTAL, LIMIT_STUDENT = 300, 10
 KST = timezone(timedelta(hours=9))
 USAGE_PATH = Path(os.environ.get("MEMO_CLAUDE_USAGE") or HERE / "claude_usage.json")
+ANSWERS_PATH = USAGE_PATH.with_name("claude_answers.json")
 
 SYSTEM = """당신은 청소년 논술 연습 앱의 '메모봇'입니다. 중학생이 글을 쓰다 궁금해진 단어 뜻과 배경지식(개념·사실·법·사건·인물)만 알려 줍니다.
-- 단어 뜻과 배경지식만 중학생 눈높이의 쉬운 말로 3~5문장으로 답합니다. 첫 문장은 질문에 대한 핵심 답입니다.
+- 단어 뜻과 배경지식만 중학생 눈높이로, 핵심만 250자 안팎(3~5문장)으로 요약해서 답합니다. 300자를 넘지 않습니다. 문장은 꼭 끝맺습니다. 첫 문장은 질문에 대한 핵심 답입니다.
 - 모르면 모른다고 답합니다. 아는 내용만 쓰고, 확실하지 않은 연도·숫자·이름·세부는 지어내지 말고 뺍니다. 질문의 핵심에 답할 수 없으면 UNKNOWN 한 단어만 출력합니다.
 - 글쓰기를 돕지 않습니다. 첨삭, 맞춤법 고쳐 주기, 문장이나 답안 대신 써 주기, 글의 짜임 알려 주기, 찬반 근거나 의견 만들어 주기, [지금 논제]가 학생에게 묻는 물음을 대신 풀어 주기를 부탁받으면 REFUSE 한 단어만 출력합니다.
 - [지금 논제]는 낱말이 어떤 뜻으로 쓰였는지 고르는 데에만 씁니다. 답에서 논제나 글쓰기에 어떻게 활용할지 말하지 않습니다.
@@ -70,10 +77,54 @@ class Usage:
             return None
 
 
+class Answers:
+    """그날 Claude에게 받은 결과(한국 시간 기준 날짜가 바뀌면 비움). 질문은 원문 대신 해시로만 적는다."""
+
+    def __init__(self, path=ANSWERS_PATH, now=lambda: datetime.now(KST)):
+        self.path, self.now, self.lock = Path(path), now, threading.Lock()
+        try:
+            self.d = json.loads(self.path.read_text(encoding="utf8"))
+        except (OSError, ValueError):
+            self.d = {}
+
+    @staticmethod
+    def key(question, topic=""):
+        """띄어쓰기와 앞뒤 문장부호만 다른 질문은 같은 질문으로 본다."""
+        q = re.sub(r"\s+", "", question).strip("?!.,~…\"'“”‘’").lower()
+        return hashlib.sha256(f"{q}|{topic}".encode("utf8")).hexdigest()
+
+    def _today(self):
+        today = self.now().astimezone(KST).strftime("%Y-%m-%d")
+        if self.d.get("date") != today:
+            self.d = {"date": today, "answers": {}}
+        return self.d["answers"]
+
+    def get(self, key):
+        with self.lock:
+            return self._today().get(key)
+
+    def put(self, key, result):
+        with self.lock:
+            self._today()[key] = result
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self.d, ensure_ascii=False), encoding="utf8")
+            os.replace(tmp, self.path)
+
+
+def fit_sentences(text, finished=True, limit=MAX_CHARS):
+    """limit자(공백 포함) 안에서 끝난 문장까지만 남긴 문장 목록. 문장 중간에서는 자르지 않는다.
+    finished=False(토큰 한도에 걸려 끊긴 답)면 끝맺지 못한 마지막 문장도 버린다."""
+    ss = [s for s in re.split(r"(?<=[.!?])\s+|(?<=[.!?][\"'”’)])\s+", text) if s]
+    if ss and not finished and not re.search(r"[.!?][\"'”’)]?$", ss[-1]):
+        ss.pop()
+    while ss and len(" ".join(ss)) > limit:
+        ss.pop()
+    return ss
+
+
 class ClaudeFallback:
-    def __init__(self, usage=None):
-        self.model = read_env("MEMO_CLAUDE_MODEL") or "claude-haiku-5-5"
-        self.usage = usage or Usage()
+    def __init__(self, usage=None, answers=None):
+        self.usage, self.answers = usage or Usage(), answers or Answers()
         self.client, self.why, self._ok, self._checked = None, "", False, 0.0
         key = read_env("CLAUDE_API_KEY")
         if not key:
@@ -93,14 +144,19 @@ class ClaudeFallback:
         if not self._ok and time.time() - self._checked > 60:
             self._checked = time.time()
             try:
-                self.client.with_options(timeout=5.0).models.retrieve(self.model)
+                self.client.with_options(timeout=5.0).models.retrieve(MODEL)
                 self._ok, self.why = True, ""
             except Exception as e:
                 self.why = type(e).__name__
         return self._ok
 
-    def ask(self, question, problem="", wiki_text="", student=None):
-        """반환: {"status": "answer"|"unknown"|"refuse"|"limit_total"|"limit_student"|"error", "text", ...}"""
+    def ask(self, question, problem="", wiki_text="", student=None, by_topic=True):
+        """반환: {"status": "answer"|"unknown"|"refuse"|"limit_total"|"limit_student"|"error", "text", ...}
+        by_topic: 물은 낱말이 논제에 나오면 True. 논제마다 뜻이 다를 수 있어 같은 논제에서만 저장한 답을 다시 쓴다."""
+        key = Answers.key(question, problem if by_topic else "")
+        saved = self.answers.get(key)
+        if saved:
+            return {**saved, "saved": True}
         if self.client is None:
             return {"status": "error", "error": self.why}
         over = self.usage.take(student)
@@ -112,8 +168,8 @@ class ClaudeFallback:
                 f"질문이 [지금 논제]의 [문제]가 학생에게 묻는 이유·원인·해결책·의견을 되묻는 것이면 REFUSE만 출력하세요.)")
         t0 = time.time()
         try:
-            # max_tokens에는 모델이 답하기 전에 생각하는 토큰도 들어가서 넉넉히 둔다
-            r = self.client.messages.create(model=self.model, max_tokens=4000, system=SYSTEM,
+            r = self.client.messages.create(model=MODEL, max_tokens=MAX_TOKENS, system=SYSTEM,
+                                            output_config={"effort": "low"},
                                             messages=[{"role": "user", "content": user}])
         except anthropic.AuthenticationError as e:
             self._ok = False
@@ -123,12 +179,18 @@ class ClaudeFallback:
         except anthropic.APIConnectionError as e:  # 시간 초과(APITimeoutError)도 여기
             return {"status": "error", "error": type(e).__name__}
         self._ok = True
-        info = {"model": r.model, "seconds": round(time.time() - t0, 2),
+        info = {"stop_reason": r.stop_reason, "model": r.model, "seconds": round(time.time() - t0, 2),
                 "tokens": [r.usage.input_tokens, r.usage.output_tokens]}
         text = " ".join("".join(b.text for b in r.content if b.type == "text").replace("**", "").split())
         if r.stop_reason == "refusal" or "REFUSE" in text:
-            return {"status": "refuse", **info}
-        if r.stop_reason != "end_turn" or not text or "UNKNOWN" in text:
-            return {"status": "unknown", "stop_reason": r.stop_reason, **info}
-        ss = [s for s in re.split(r"(?<=[.!?])\s+", text) if not re.search(r"제시문|논제", s) or re.search(r"제시문|논제", question)]
-        return {"status": "answer", "text": " ".join(ss[:5]), **info} if ss else {"status": "unknown", **info}
+            out = {"status": "refuse"}
+        elif "UNKNOWN" in text:
+            out = {"status": "unknown"}
+        else:
+            ss = [s for s in fit_sentences(text, finished=r.stop_reason == "end_turn")
+                  if not re.search(r"제시문|논제", s) or re.search(r"제시문|논제", question)]
+            if not ss:  # 답이 비었거나 끝난 문장이 하나도 없음 → 저장하지 않고 다음에 다시 묻는다
+                return {"status": "unknown", **info}
+            out = {"status": "answer", "text": " ".join(ss[:5])}
+        self.answers.put(key, out)
+        return {**out, **info}

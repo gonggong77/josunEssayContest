@@ -27,3 +27,6 @@ run_all.done
 
 # Claude API 하루 호출 횟수(학생 ID가 들어 있음)
 claude_usage.json
+
+# Claude API가 그날 낸 답(같은 질문 다시 쓰기용)
+claude_answers.json
