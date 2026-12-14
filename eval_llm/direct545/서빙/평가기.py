@@ -190,10 +190,14 @@ def 논제관련보정(topic, text, scores, rule, 판정기):
     notes = []
     if info["해당"]:
         바뀐 = {c: scores[c] for c, cap in rule["상한"].items() if scores.get(c) is not None and scores[c] > cap}
-        for c in 바뀐:
-            scores[c] = rule["상한"][c]
-            notes.append(f"{NAME[c]}: 글이 논제('{topic.strip()[:60]}')가 묻는 것이 아니라 다른 주제를 다룬다고 판정돼 "
-                         f"{rule['상한'][c]}점 이하로 정했다")
+        for c, cap in rule["상한"].items():   # 점수가 이미 상한 이하여도 사유는 준다(054: 명료성 2점 그대로인데 설명에 논제 이야기가 없었다)
+            if scores.get(c) is None:
+                continue
+            글 = f"{NAME[c]}: 글이 논제('{topic.strip()[:60]}')가 묻는 것이 아니라 다른 주제를 다룬다고 판정됐다"
+            if c in 바뀐:
+                scores[c] = cap
+                글 += f". 그래서 {cap}점 이하로 정했다"
+            notes.append({"code": c, "text": 글, "꼭": "논제"})
         if 바뀐:
             info.update(적용=True, 모델점수={NAME[c]: s for c, s in 바뀐.items()})
     return info, notes

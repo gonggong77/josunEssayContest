@@ -37,8 +37,9 @@ MODEL = "claude-sonnet-5-5"
 EFFORT = "medium"
 MAX_TOKENS = 16000
 MAX_TRIES = 3
-PROMPT_VERSION = "v3"   # v2(2026-12-10): 3점 항목에 잘한 근거(strengths), 영역별 한줄평
+PROMPT_VERSION = "v4"   # v2(2026-12-10): 3점 항목에 잘한 근거(strengths), 영역별 한줄평
                         # v3(2026-12-14 앱 QA U8·E1): 분량 넘침/모자람을 따라 쓰기, [채점 참고](점수 보정 사유)
+                        # v4(2026-12-15 QA 2차 E2 후속): 논제 어긋남 참고는 그 항목 summary와 '내용' 한줄평에 꼭 쓰기
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 API_ITEMS = ("exp_grammar",)   # Claude 대신 바른 API로 설명하는 항목
 AREA = {"org": "구성", "cont": "내용", "exp": "표현"}
@@ -97,14 +98,15 @@ def volume_line(volume):
 
 def user_message(topic, sentences, scores, ref=None, volume=None, notes=None):
     """volume: 분량 항목(글자수·제시분량·차이·score). 주면 참고 점수에 넘침/모자람과 함께 넣는다(U8).
-    notes: 채점 참고(점수 보정 사유 등) 문자열 목록(E1)."""
+    notes: 채점 참고(점수 보정 사유 등) 목록(E1). 문자열 또는 {"code", "text", "꼭"} — "꼭"이 있으면 validate가 그 항목
+    summary(와 '내용' 한줄평)에 그 말이 있는지 본다(E2 후속)."""
     lines = ["[논제]", (topic or "(없음)").strip(), "", "[학생 글] 문장마다 [번호]를 붙였다."]
     lines += [f"[{i}] {t}" for i, t in sentences]
     lines += ["", "[채점 결과]"]
     lines += [f"{c} ({NAME[c]}): {s}점" for c, s in scores.items()]
     if notes:
         lines += ["", "[채점 참고] 위 점수가 이렇게 정해진 까닭이다. 그 항목을 설명할 때 담는다."]
-        lines += [f"- {n}" for n in notes]
+        lines += [f"- {note_text(n)}" for n in notes]
     ref = {n: v for n, v in (ref or {}).items() if not (volume_state(volume) and n == VOLUME)}
     if ref or volume_state(volume):
         lines += ["", "[참고 점수] 설명하지 않는다. 한줄평을 쓸 때만 본다."]
@@ -158,8 +160,27 @@ def volume_problems(one, volume):
     return probs
 
 
-def validate(raw, sentences, scores, volume=None):
-    """반환 (정리된 설명, 문제 목록). 문제가 없으면 문제 목록이 빈다. volume을 주면 한줄평의 분량 방향도 본다."""
+def note_text(n):
+    return n["text"] if isinstance(n, dict) else str(n)
+
+
+def note_problems(seen, one, notes):
+    """꼭 들어갈 말("꼭")이 있는 채점 참고: 그 항목 summary와 '내용' 한줄평에 그 말이 없으면 문제(E2 후속, 054)."""
+    probs = []
+    for n in notes or []:
+        if not isinstance(n, dict) or not n.get("꼭"):
+            continue
+        it = seen.get(n["code"])
+        if it is not None and n["꼭"] not in (it.get("summary") or ""):
+            probs.append(f"{n['code']}: summary에 [채점 참고]의 사유를 '{n['꼭']}'라는 말로 담는다: {n['text']}")
+        if n["꼭"] == "논제" and "논제" not in str(one.get("내용") or ""):
+            probs.append("한줄평 '내용': 글이 논제와 다른 주제를 다룬다는 것을 '논제'라는 말로 담는다")
+    return list(dict.fromkeys(probs))
+
+
+def validate(raw, sentences, scores, volume=None, notes=None):
+    """반환 (정리된 설명, 문제 목록). 문제가 없으면 문제 목록이 빈다. volume을 주면 한줄평의 분량 방향도,
+    notes에 "꼭"이 있으면 그 사유가 summary·한줄평에 들어갔는지도 본다."""
     probs = []
     sent = {i: _norm(t) for i, t in sentences}
     items = raw.get("items") if isinstance(raw, dict) else None
@@ -210,6 +231,7 @@ def validate(raw, sentences, scores, volume=None):
         if not _norm(str(one.get(k) or "")):
             probs.append(f"한줄평 '{k}'가 비었다")
     probs += volume_problems(one, volume)
+    probs += note_problems(seen, one, notes)
     out = {"items": [{"code": c, "name": NAME[c], "score": scores[c], "findings": seen[c].get("findings") or [],
                       "strengths": seen[c].get("strengths") or [], "summary": seen[c].get("summary", "")} for c in scores if c in seen],
            "한줄평": {k: str(one.get(k) or "") for k in ONE_LINER_KEYS}}
@@ -340,7 +362,7 @@ def explain_scores(topic, sentences, scores, text=None, spell=None, backend="cla
             except json.JSONDecodeError:
                 raw, probs = None, ["응답이 JSON이 아니다"]
             if raw is not None:
-                out, probs = validate(raw, sentences, llm, volume)
+                out, probs = validate(raw, sentences, llm, volume, notes)
                 if not probs:
                     probs, lookups = vocab.check_findings(out["items"], text or "")
                 if not probs and (grounded or not lookups):   # 단어 지적이 없으면 확인할 것도 없다

@@ -158,6 +158,24 @@ def main():
     # 채점 참고(점수 보정 사유)는 메시지에 들어간다
     msg = user_message("논제", S, {c: SC[c] for c in codes}, notes=["글 구조의 완결성: 문단이 1개, 문장이 44개라 2점 이하로 보정"])
     assert "[채점 참고]" in msg and "44개" in msg.split("[채점 참고]")[1]
+
+    # E2 후속(12/15 QA 2차): 논제 어긋남 사유([채점 참고], 꼭: "논제")는 그 항목 summary와 '내용' 한줄평에 들어가야 한다
+    note = {"code": "con_clearance", "text": "주제의 명료성: 글이 논제('급식에 채식 메뉴를 더 늘려야 하는가?')가 묻는 것이 아니라 다른 주제를 다룬다고 판정됐다", "꼭": "논제"}
+    msg = user_message("논제", S, {c: SC[c] for c in codes}, notes=[note, "글 구조의 완결성: 문단 1개"])
+    assert "급식에 채식" in msg.split("[채점 참고]")[1] and "문단 1개" in msg.split("[채점 참고]")[1], msg
+    def clr(summary, 내용="논제와 다른 주제를 다루었습니다."):
+        return {**good4, "items": [it if it["code"] != "con_clearance" else {**it, "findings": [], "summary": summary} for it in good4["items"]],
+                "한줄평": {**ONE["한줄평"], "내용": 내용}}
+    sc_n = {**sc4, "con_clearance": 3}
+    _, p = validate(clr("동물원 유지라는 주장은 분명해요."), S, sc_n, notes=[note])
+    assert any("con_clearance" in x and "논제" in x for x in p), p
+    _, p = validate(clr("주장은 분명하지만 논제가 묻는 급식 문제에 대한 답이 아니에요."), S, sc_n, notes=[note]); assert p == [], p
+    _, p = validate(clr("논제에 대한 답이 아니에요.", 내용="주장이 분명합니다."), S, sc_n, notes=[note])
+    assert any("한줄평 '내용'" in x for x in p), p
+    _, p = validate(clr("동물원 유지라는 주장은 분명해요."), S, sc_n, notes=["글 구조의 완결성: 문단 1개"]); assert p == [], p   # 꼭이 없는 참고는 검사 안 함
+    fake = FakeExplainer([clr("동물원 유지라는 주장은 분명해요."), clr("논제에 대한 답이 아니에요.")])
+    out, meta = explain_scores("논제", S, sc_n, explainer=fake, notes=[note])
+    assert meta["tries"] == 2 and "논제" in fake.seen[1] and "논제" in out["items"][1]["summary"], out["items"][1]
     print("모든 검사 통과")
 
 

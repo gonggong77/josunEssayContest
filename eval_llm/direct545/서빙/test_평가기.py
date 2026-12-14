@@ -151,6 +151,23 @@ def test_논제_어긋남_사유를_설명에_준다():
     assert "프롬프트 독해력" in note and "논제" in note, note
 
 
+def test_논제_어긋남_점수가_안_바뀐_항목에도_사유를_준다():
+    """E2 후속(054): 명료성은 모델이 이미 2점이라 보정으로 바뀌지 않았지만, 설명에는 논제 어긋남 사유가 가야 한다."""
+    class 받기:
+        def __init__(self): self.seen = []
+        def ask(self, system, messages, schema):
+            self.seen.append(messages[-1]["content"]); raise RuntimeError("멈춤")
+    f = 받기()
+    sc = {c: 3 for c in CODES}
+    sc["con_clearance"] = 2
+    try:
+        m.평가(T48, ZOO, 점수기=고정점수기(sc), 설명="claude", P=load_params(), 맞춤법="mock", explainer=f, 관련판정기=고정판정기({T48: 0.07}))
+    except RuntimeError:
+        pass
+    note = f.seen[0].split("[채점 참고]")[1].split("[참고 점수]")[0]
+    assert "주제의 명료성" in note and "프롬프트 독해력" in note and "논제" in note, note
+
+
 def test_논제_판정_실패나_목업이면_그대로():
     sc = {c: 3 for c in CODES}
     ev = m.평가(T48, ZOO, 점수기=고정점수기(sc), 설명="mock", P=load_params(), 맞춤법="mock",
