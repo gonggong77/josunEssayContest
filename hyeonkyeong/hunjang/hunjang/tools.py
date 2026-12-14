@@ -564,13 +564,19 @@ def weak_answer(answer, item, state):
     a = answer.strip()
     if is_clarify(a):
         return "되물음"
-    if UNSURE_RE.search(a) or len(a) < 8:
-        return "모름"
+    if UNSURE_RE.search(a) or len(a) < 5 or (len(a) < 8 and not re.search(r"다[.!]?$", a)):
+        return "모름"   # 12/15 N2: '과학이 좋다'처럼 짧아도 평서문이면 답이다
     topic = evaljson.topic_text(ev)
+    if item == "문장 표현의 적절성" and shuffled_only(a, ev, item):
+        return "어순만 바꿈"
+    if ADMIT_RE.search(a) and not any(ADMIT_RE.search(x) for x in lesson_answers_before(state)):
+        return "잘못 인정"   # 12/15 Q4: 자기 글의 잘못을 말한 답은 칭찬 대신 받아 주고 고칠 방향을 묻는다(한 번만)
     if item == "주제의 명료성" and off_topic(ev) and not on_topic(a, topic):
         return "논제와 어긋남"
     if item == "프롬프트 독해력" and not (on_topic(a, topic) or "논제" in a or "물음" in a or "문제" in a):
         return "논제를 안 짚음"
+    if item not in ("주제의 명료성", "프롬프트 독해력") and off_topic(ev) and "논제" in asked_before(state) and not on_topic(a, topic):
+        return "논제와 어긋남"   # 12/15 N2: 논제를 물었는데 글에서 다룬 이야기만 되풀이
     if item == "구조의 일관성":
         if not any(c in a for c in CONNECTIVES):
             return "이음말 없음"
@@ -579,6 +585,37 @@ def weak_answer(answer, item, state):
         if tgt and ids and not any(abs(i - j) <= 1 for i in ids for j in tgt["near"]):
             return "다른 문장"
     return None
+
+
+ADMIT_RE = re.compile(r"(안|못)\s*(썼|적었|했|넣었|다뤘|밝혔)|빠뜨렸|빠졌|빼먹었|놓쳤|잘못\s*(썼|했|읽)")
+WORDS = re.compile(r"[가-힣A-Za-z0-9]+")
+
+
+def shuffled_only(answer, ev, item):
+    """12/15 Q4: 짚은 문장의 낱말을 거의 그대로 두고 차례만 바꿨고, 풀이말로 끝나지도 않는 답('동물원은 지킨다 멸종 위기 동물을')."""
+    tgt = lesson_target(ev, item)
+    if not tgt:
+        return False
+    a, t = WORDS.findall(answer), WORDS.findall(tgt["text"])
+    if not a or not t or a == t:
+        return False
+    same = sum(min(a.count(w), t.count(w)) for w in set(t)) / len(t)
+    return same >= 0.8 and len(a) <= len(t) + 1 and not re.search(r"다[.!]?$", answer.strip())
+
+
+def lesson_answers_before(state):
+    """이 수업에서 마지막 답 앞의 학생 답들."""
+    lid = state.get("active_lesson")
+    return lesson_answers(state, lid)[:-1] if lid else []
+
+
+def asked_before(state):
+    """마지막 학생 말 바로 앞에 훈장님(스승)이 한 말."""
+    msgs = state.get("messages") or []
+    last_user = max((i for i, m in enumerate(msgs) if m["role"] == "user"), default=None)
+    if last_user is None:
+        return ""
+    return next((m.get("content") or "" for m in reversed(msgs[:last_user]) if m["role"] == "assistant" and (m.get("content") or "").strip()), "")
 
 
 def _josa(word, with_final, without_final):
@@ -645,8 +682,7 @@ def completion_block(state, lid):
         if len(answers) >= 3 or any(rewritten(a, state) and not UNSURE_RE.search(a) and not is_clarify(a) for a in answers):
             return None
         sent = _expr_sentence(state, lid)
-        say = ("아직 고쳐 쓴 문장을 받지 못했구려. 위에 보인 고친 말을 그대로 옮겨 넣어 이 문장을 직접 다시 써 보시구려"
-               + (f": \"{sent}\"" if sent else "."))
+        say = expr_reask(sent, state, nth)
         return {"reason": "학생이 아직 고쳐 쓴 문장을 내지 않음", "say": say, "mode": "replace"}
     if l["teacher"] == "structure" and not state.get("answer_key_failed"):
         return None
@@ -676,6 +712,19 @@ def completion_block(state, lid):
     return {"reason": f"학생 답이 약함({why})", "say": reask(why, answers[-1], item, state, nth), "mode": "replace"}
 
 
+def expr_reask(sent, state, nth=0):
+    """표현 스승이 고쳐 쓴 문장을 다시 달라고 하는 말. 두 번째부터는 말을 바꾼다(12/15 B1: 2·3번째가 글자까지 같았다)."""
+    sp = state.get("spell_last") or {}
+    errs = [e for e in (sp.get("essay_errors") or sp.get("all_errors") or []) if e.get("origin") and e.get("revised")]
+    e = next((x for x in errs if sent and x["origin"] in sent), errs[0] if errs else None)
+    tail = f": \"{sent}\"" if sent else "."
+    if nth % 3 == 1 and e:
+        return f"어렵게 생각할 것 없소. 「{e['origin']}」을 「{e['revised']}」로 바꾸기만 하면 되오. 문장을 통째로 옮겨 적으며 그 자리만 고쳐 보시구려{tail}"
+    if nth % 3 == 2:
+        return f"한 번만 더 해 보시오. 아래 문장을 그대로 따라 적되, 위에서 짚은 곳만 바르게 바꾸면 되오{tail}"
+    return "아직 고쳐 쓴 문장을 받지 못했구려. 위에 보인 고친 말을 그대로 옮겨 넣어 이 문장을 직접 다시 써 보시구려" + tail
+
+
 REASK_LEAD = ["", "그럼 다르게 물어보겠네. ", "하나만 더 좁혀 보세. "]
 
 
@@ -699,6 +748,14 @@ def reask(why, answer, item, state, nth=0):
     if why == "다른 문장":
         return " ".join(x for x in (f"'{s}'라, 이음말을 넣어 본 것은 좋네. 다만 내가 짚은 곳은 다른 문장일세.", clause,
                                     QUESTION["구조의 일관성"]) if x)
+    if why == "어순만 바꿈":
+        return (f"'{s}'라, 낱말 차례만 바꾸면 우리말 문장이 어색해진다네. 우리말은 풀이말('지킨다' 같은 말)을 끝에 두지. "
+                f"{clause + ' ' if clause else ''}이번에는 까닭('~해서')을 붙이거나 두 문장을 이어('~하고') 짜임을 바꿔 보겠나?") if nth == 0 else (
+                f"{lead}풀이말은 끝에 두고, 문장 앞에 '그래서'나 '~기 때문에' 같은 말을 붙여 다시 써 보게.")
+    if why == "잘못 인정":
+        ask = f"논제 '{topic}'에 대한 자네 생각을 한 문장으로 쓴다면 어떻게 쓰겠나?" if topic else "그 부분을 고친다면 어떤 문장을 넣겠나?"
+        return f"'{s}'라, 옳게 짚었네. 자네 글에서 무엇이 모자랐는지 스스로 알아챘구먼. 그럼 고쳐 보세. {ask}" if nth == 0 else (
+               f"{lead}빠진 것을 채운다면 글 첫머리에 어떤 문장을 넣겠나?")
     if why == "되물음":
         return " ".join(x for x in (f"내가 짚은 것은 이것일세. {clause}" if clause else "", QUESTION.get(item, "자네 생각을 말해 보겠나?")) if x)
     return " ".join(x for x in (("서두를 것 없네. 하나만 보세." if nth == 0 else lead.strip()), clause,

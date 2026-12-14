@@ -17,7 +17,7 @@ from langgraph.graph import END, START, StateGraph
 import zlib
 
 from . import config, evaljson, rubric, tools as T
-from .fill import fill, fill_quotes, fill_target, fill_volume, fix_josa, is_stock, vary
+from .fill import drop_inner_dupes, fill, fill_quotes, fill_target, fill_volume, fix_josa, is_stock, vary
 from .llm import _call_id
 from .tools import memo_lines, next_hint, run_tool, tool_specs
 
@@ -253,6 +253,82 @@ def volume_reply(state, speak_as):
     return text, calls
 
 
+RIGHT_FORM = re.compile(r"[^.?!\n]*(바른 꼴|→)[^.?!\n]*[.?!]?\s*")
+
+
+def expr_giveup(text, state):
+    """12/15 B1: 고쳐 쓴 문장 없이 끝나는 표현 수업의 마무리 말. 반환 (말, 기록)."""
+    note = {}
+    if FALSE_PRAISE.search(text):
+        text = FALSE_PRAISE.sub("", text).strip()
+        note["false_praise_fixed"] = True
+    sp = state.get("spell_last") or {}
+    errs = [e for e in (sp.get("essay_errors") or sp.get("all_errors") or []) if e.get("origin") and e.get("revised")]
+    if errs:
+        masked = re.sub(r"「[^」]*」", lambda m: m.group(0).replace(".", "\0"), text)   # 「생각한다.」 안의 마침표에서 끊지 않게
+        text = RIGHT_FORM.sub("", masked).replace("\0", ".").strip()   # 모델이 하나만 적은 바른 꼴은 빼고 모두 다시 적는다
+        pairs = ", ".join(f"「{e['origin']}」→「{e['revised']}」" for e in errs)
+        text = f"{text} 바른 꼴은 {pairs}이오.".strip()
+        note["right_form_added"] = len(errs)
+    if "고쳐 쓰지 못했" not in text:
+        parts = SENT_SPLIT.split(text) if text else []
+        lead = "이번에는 고쳐 쓰지 못했구려."
+        text = " ".join(parts[:1] + [lead] + parts[1:]) if parts and len(parts[0]) <= 6 else f"{lead} {text}".strip()
+    return text, note
+
+
+PRAISE_RE = re.compile(r"옳네|맞네|좋은 생각|바로 그것|옳거니|충분하네|생각일세|생각이구먼|생각이네|또렷해졌|잘 보았|요점일세|잘 짚었|제대로 짚었")
+OFF_RE = re.compile(r"거리가 있네|잠시 접어 두세|지금 공부로 돌아오세")
+JUDGE_WEAK = ("논제와 어긋남", "논제를 안 짚음", "어순만 바꿈", "잘못 인정")
+
+
+def judge_answer(state, text, calls):
+    """12/15 Q4·N2: 훈장님 직접 수업에서 학생 답을 모델이 거꾸로 판정하면(약한 답에 칭찬, 맞는 답에 딴소리) 서버 판정으로 바꾼다.
+    반환 (말, 기록 dict | None)."""
+    msgs = state.get("messages") or []
+    lid = state.get("active_lesson")
+    l = T._lesson(state, lid) if lid else None
+    if not l or l["teacher"] != "hunjang" or l["items"] == [T.VOLUME] or not msgs or msgs[-1]["role"] != "user":
+        return text, None
+    ans = msgs[-1]["content"]
+    answers = T.lesson_answers(state, lid)
+    if ans.startswith("[") or not answers or len(answers) >= 3 or any(c["name"] == "complete_lesson" for c in calls):
+        return text, None
+    item = l["items"][0]
+    why = T.weak_answer(ans, item, state)
+    nth = sum(1 for m in msgs[T.lesson_begin(state, lid):] if m["role"] == "assistant" and (m.get("complete_refused") or m.get("judged")))
+    if why in JUDGE_WEAK and PRAISE_RE.search(text):
+        return T.reask(why, ans, item, state, nth), {"judged": why, "model_said": text}
+    if why is None and OFF_RE.search(text):
+        ev = state["eval_json"]
+        ack = f"'{T._snip(ans)}'라, 그것이 자네가 말하려던 것이구먼."
+        nxt = (f"다만 논제는 '{T.topic_brief(ev)}' 하고 물었네. 이 물음에 답하도록 그 생각을 한 문장으로 고쳐 본다면 어떻게 쓰겠나?"
+               if T.off_topic(ev) else "그것을 자네 글에 넣는다면 어떤 문장이 되겠나? 한 문장으로 말해 보게.")
+        return f"{ack} {nxt}", {"judged": "맞는 답", "model_said": text}
+    return text, None
+
+
+NE_RE = [(re.compile(r"(?<![가-힣])네가(?=\s)"), "자네가"), (re.compile(r"(?<![가-힣])너의(?=\s)"), "자네의"),
+         (re.compile(r"(?<![가-힣])너는(?=\s)"), "자네는"), (re.compile(r"(?<![가-힣])네 (글|생각|말)"), r"자네 \1")]
+
+
+def jane(text):
+    """12/15 N3: 훈장님은 학생을 늘 '자네'라 부른다('네가 어려워했던' → '자네가')."""
+    for pat, to in NE_RE:
+        text = pat.sub(to, text)
+    return text
+
+
+def structure_note(state):
+    """12/15 N5: 도식 수업 뒤 훈장님 말에 평가의 구조 보정 까닭(문단 수·문장 수)을 넣는다. 보정이 없었으면 빈 말."""
+    cond = ((state.get("eval_json") or {}).get("측정조건") or {}).get("구조보정") or {}
+    if not cond.get("적용"):
+        return ""
+    p, n = cond.get("문단수"), cond.get("문장수")
+    return (f"평가에서는 자네 글이 문단 {p}개에 문장 {n}개라, 짜임을 한눈에 알아보기 어렵다고 보아 구조 점수를 낮추었네. "
+            "다음 글에서는 생각이 바뀌는 곳마다 문단을 나누어 보게.")
+
+
 def apply_rules(state, speak_as, text, calls):
     """모델 말·도구 호출을 서버 규칙으로 고친다. 반환 (말, 도구 호출, 기록 dict)."""
     note = {}
@@ -277,16 +353,23 @@ def apply_rules(state, speak_as, text, calls):
             elif "?" not in text:   # 이미 물었으면 덧붙이지 않는다
                 text = f"{text.rstrip()} {b['say']}"
     if speak_as == "expression" and active and any(c["name"] == "complete_lesson" for c in calls):
-        # B1: 고쳐 쓰지 못한 채 끝나면 바른 꼴을 꼭 보여 주고 끝낸다
-        sp = state.get("spell_last") or {}
-        errs = sp.get("essay_errors") or sp.get("all_errors") or []
-        if errs and not T.lesson_facts(state, active).get("rewrote", True) and "→" not in text:
-            e = errs[0]
-            if e.get("revised") and e["revised"] not in text:
-                text = f"{text.rstrip()} 바른 꼴은 「{e['origin']}」→「{e['revised']}」이오.".strip()
-                note["right_form_added"] = True
+        # B1: 고쳐 쓰지 못한 채 끝나면 칭찬 없이 그 사실을 말하고, 이 수업에서 짚은 바른 꼴을 모두 보여 주고 끝낸다
+        if not T.lesson_facts(state, active).get("rewrote", True):
+            text, added = expr_giveup(text, state)
+            note.update(added)
     if speak_as != "hunjang":
         return text, calls, note
+    text, judged = judge_answer(state, text, calls)
+    if judged:
+        note.update(judged)
+    text = jane(text)
+    # N5: 구성 스승 수업에서 돌아온 첫마디에 구조 보정 까닭을 짚는다
+    if msgs and msgs[-1]["role"] == "user" and msgs[-1]["content"].startswith("[알림] 구성 스승") and "문단" not in text:
+        add = structure_note(state)
+        if add:
+            parts = SENT_SPLIT.split(text.strip()) if text.strip() else []
+            text = " ".join(parts[:1] + [add] + parts[1:]) if parts else add
+            note["structure_note"] = True
     tname, tres = turn_tool(msgs)
     # B4: 도식 정답지를 못 만들었으면 '패스하고 다음 같은 항목' 같은 말 대신 훈장님이 직접 본다고 말한다
     if tname == "make_diagram_answer_key" and tres.get("ok") is False:
@@ -380,9 +463,12 @@ def build_graph(rt, checkpointer=None):
         shown, varied = vary(shown, [m.get("content") or "" for m in state["messages"] if m["role"] == "assistant"],
                              seed=zlib.crc32(evaljson.essay_text(state.get("eval_json") or {}).encode()),   # 글마다 다르게, 다시 돌려도 같게
                              topic_lesson=bool(lesson and lesson["items"] == ["프롬프트 독해력"]))
+        shown, inner = drop_inner_dupes(shown)
         msg = {"id": f"m_{n + 1:04d}", "role": "assistant", "speaker": speak_as, "content": shown,
                "tool_calls": calls, "ts": now(), "_snap": snap}
         msg.update(rule)
+        if inner:
+            msg["inner_dupes"] = inner
         if josa_fixed:
             msg["josa_fixed"] = josa_fixed
         if varied:

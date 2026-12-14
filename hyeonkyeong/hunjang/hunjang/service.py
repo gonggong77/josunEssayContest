@@ -139,7 +139,8 @@ class Runtime:
             raise ServiceError(409, "글 고치기는 수업이 모두 끝난 뒤에만 할 수 있습니다.")
         s = self.sessions[session_id]
         orig = self.history.get(s["submission_id"])
-        new = self.submit(orig["student_id"], orig["source"], orig["input_method"], s["topic"], text, eval_json,
+        # 12/15 N7: 고친 글은 앱에서 타자로 낸 것이다(손글씨 글을 고쳐도 'ocr'을 물려받지 않는다)
+        new = self.submit(orig["student_id"], orig["source"], "typed", s["topic"], text, eval_json,
                           parent_id=s["submission_id"])
         return self._turn(session_id, "[알림] 재평가: 학생이 고친 글을 다시 평가받았다. report_reevaluation 으로 결과를 확인하고 알려 준 뒤 마친다.",
                           extra={"reeval_json": new["eval_json"], "reeval_submission_id": new["submission_id"]})

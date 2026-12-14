@@ -169,7 +169,7 @@ def fill_quotes(text, sents, said=None):
 
 # ---------- 따온 말 뒤 조사 (2026-12-14 Q5) ----------
 # 모델은 따온 말 뒤 조사를 '을'로 굳혀 쓴다("'…연락할 수 있다'을"). 따옴표 안 마지막 글자의 받침에 맞춘다.
-JOSA_RE = re.compile(r"(을|를|은|는|이|가|과|와|으로|로)(?=[\s,.!?]|$)")
+JOSA_RE = re.compile(r"(을|를|은|는|이|가|과|와|으로|로|면)(?=[\s,.!?]|$)")
 JOSA_PAIR = {"을": ("을", "를"), "를": ("을", "를"), "은": ("은", "는"), "는": ("은", "는"), "이": ("이", "가"), "가": ("이", "가"),
              "과": ("과", "와"), "와": ("과", "와"), "으로": ("으로", "로"), "로": ("으로", "로")}
 QUOTE_SPAN = re.compile(r"'[^'\n]*'|‘[^’\n]*’|\"[^\"\n]*\"|“[^”\n]*”|「[^」\n]*」")
@@ -194,8 +194,11 @@ def fix_josa(text):
         if f is None:
             continue
         j = m.group(1)
-        with_f, without_f = JOSA_PAIR[j]
-        want = (without_f if f in (0, 8) else with_f) if j in ("으로", "로") else (with_f if f else without_f)
+        if j == "면":   # 12/15 Q5: "'…동물을'면" → "'…동물을'이라면", "'…느꼈다'면" → "'…느꼈다'라면"
+            want = "라면" if inner[-1] == "다" or not f else "이라면"
+        else:
+            with_f, without_f = JOSA_PAIR[j]
+            want = (without_f if f in (0, 8) else with_f) if j in ("으로", "로") else (with_f if f else without_f)
         if want == j:
             continue
         out.append(text[last:q.end()] + want)
@@ -245,7 +248,8 @@ def vary(text, used, seed=0, topic_lesson=False):
             else:
                 start = (seed + k) % len(forms)
                 order = forms[start:] + forms[:start]
-                fresh = [f for f in order if f not in seen]
+                others = _pairs(text.replace(m.group(0), ""))
+                fresh = [f for f in order if f not in seen and not (_pairs(f) & others)]
                 pick = fresh[0] if fresh else min(order, key=seen.count)
             if pick != m.group(0):
                 n += 1
@@ -257,6 +261,29 @@ def vary(text, used, seed=0, topic_lesson=False):
 
 def is_stock(sentence):
     return any(p.search(sentence) for p, _ in STOCK)
+
+
+STOCK_FORMS = {f for _, forms in STOCK for f in forms} | {TOPIC_CLOSE}
+
+
+def _pairs(sentence):
+    """같은 뜻 겹침을 보는 낱말 쌍(낱말 앞 두 글자): '한결 또렷해졌네'와 '한결 또렷해지네'가 같게 잡힌다."""
+    w = [x[:2] for x in re.findall(r"[가-힣]{2,}", sentence)]
+    return set(zip(w, w[1:]))
+
+
+def drop_inner_dupes(text):
+    """12/15 N4: 한 말풍선 안에서 앞 문장과 같은 뜻을 되풀이하는 상투 문장을 뺀다. 반환 (말, 뺀 문장들)."""
+    if not text:
+        return text, []
+    parts = re.split(r"(?<=[.?!])[ \t]+", text.strip())
+    keep, dropped = [], []
+    for p in parts:
+        if (p.strip() in STOCK_FORMS or is_stock(p)) and any(_pairs(p) & _pairs(k) for k in keep):
+            dropped.append(p)
+            continue
+        keep.append(p)
+    return " ".join(keep), dropped
 
 
 # ---------- 내용 수업 질문에 대상 문장 넣기 (2026-12-14 Q3) ----------
