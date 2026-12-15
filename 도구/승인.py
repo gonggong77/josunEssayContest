@@ -42,7 +42,7 @@ if __name__ == "__main__":
     판정 = run.data.tags.get("견주기_판정")
     if 판정 != "통과":
         멈춤(f"버전 {a.버전}의 실행 {mv.run_id[:8]}에 견주기 통과 판정이 없습니다({판정 or '견주기 안 함'}). make 견주기 후보={mv.run_id[:8]} 를 먼저.")
-    줄 = (f"| {time.strftime('%Y-%m-%d %H:%M')} | {a.이름} | hunjang | {지금.version}에서 {mv.version}으로 | {mv.run_id[:8]} "
+    줄 = (f"| {time.strftime('%Y-%m-%d %H:%M')} | {a.이름} | hunjang | {지금.version} → {mv.version} | {mv.run_id[:8]} "
          f"| {run.data.tags.get('견주기_상대', '-')}, 기준 {run.data.tags.get('견주기_기준', '-')} | {run.data.params.get('golden')} "
          f"| {run.data.metrics.get('자동체크_통과율', 0):.0%} | {판정} |\n")
     print(f"바뀌는 것: 레지스트리 hunjang@champion  버전 {지금.version} → {mv.version}  (실행 {mv.run_id[:8]}, {run.info.run_name})")
