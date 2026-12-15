@@ -1,4 +1,4 @@
-"""문제생성을 vLLM 경로(QG_MODE=vllm, 앱과 같은 길)로 시험한다: 요청 판단(judge) 70건 + 생성 30세트.
+"""문제생성을 vLLM 경로(QG_MODE=vllm, 앱과 같은 길)로 시험한다: 요청 판단(judge) 81건 + 생성 30세트.
 
 judge.py·eval_gen.py와 같은 프롬프트·같은 채점이고, 모델 호출만 vLLM(OpenAI 호환)으로 바꿨다.
   - 판단: 원본 모델(VLLM_BASE_NAME, 기본 skt/A.X-4.0-Light), 탐욕, 최대 180토큰 (judge.py와 같음)
