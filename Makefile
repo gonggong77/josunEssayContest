@@ -49,8 +49,8 @@ export PATH := $(HOME)/.local/bin:$(PATH)
 그림자내리기: ## 18000 그림자 내리기
 	$(PY) 도구/배포.py 그림자내리기
 
-배포: ## 이 태그로 서비스 올리기/바꾸기  [서비스="hunjang ai-server" | "vllm hunjang ai-server"]
-	$(PY) 도구/배포.py 배포 --서비스 $(서비스)
+배포: ## 서비스 올리기/바꾸기  [태그=p3-xxxxxxx (없으면 지금 커밋)] [서비스="hunjang ai-server" | "vllm hunjang ai-server"]
+	$(PY) 도구/배포.py 배포 --서비스 $(서비스) $(if $(태그),--태그 $(태그))
 
 롤백: ## 배포기록의 바로 앞 태그로 되돌리기 (판까지)
 	$(PY) 도구/배포.py 롤백

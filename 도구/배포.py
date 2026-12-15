@@ -130,7 +130,8 @@ def 올림(태그, sha, 서비스, 메모):
 
 
 def 배포(a):
-    태그, sha = 지금태그()
+    # 태그를 주면 이미 빌드·그림자 시험한 그 판을 그대로 올린다(그 뒤 기록 커밋이 생겨도). 없으면 지금 커밋의 태그
+    태그, sha = (a.태그, a.태그.rsplit("-", 1)[-1]) if a.태그 else 지금태그()
     올림(태그, sha, a.서비스, a.메모 or "배포")
     print(f"\n배포 끝: {태그}\n  확인: make 요청   /   make 계보")
 
@@ -167,5 +168,6 @@ if __name__ == "__main__":
     ap.add_argument("일", choices=["빌드", "그림자", "그림자내리기", "배포", "롤백", "기록"])
     ap.add_argument("--서비스", nargs="+", default=["hunjang", "ai-server"])
     ap.add_argument("--메모", default="")
+    ap.add_argument("--태그", default="", help="배포할 이미지 태그(예: p3-7568bbd). 없으면 지금 커밋")
     a = ap.parse_args()
     {"빌드": 빌드, "그림자": 그림자, "그림자내리기": 그림자내리기, "배포": 배포, "롤백": 롤백, "기록": 기록}[a.일](a)
