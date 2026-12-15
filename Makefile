@@ -22,7 +22,7 @@ export PATH := $(HOME)/.local/bin:$(PATH)
 	@echo "조선논술대전 MLOps — 쓸 수 있는 명령:"
 	@LC_ALL=C grep -hE '^[^[:space:]:#=._A-Za-z]+:.*## ' Makefile | sed -E 's/^([^:]+):[^#]*## (.*)$$/\1\t\2/' | awk -F'\t' '{printf "  make %-10s %s\n", $$1, $$2}'
 
-설치: ## 노트북 가상 환경(.venv) 만들기 — 훈장님 시험·MLflow·DVC용 (처음 한 번, 약 300MB)
+설치: ## 노트북 가상 환경(.venv) 만들기 — 훈장님 시험·MLflow·DVC용 (처음 한 번, 약 1GB)
 	@test -x $(PY) || python3 -m venv .venv
 	$(PY) -m pip install -q -r $(HUNJANG)/requirements.txt "dvc[s3]" boto3 prefect
 	@echo "설치 끝: $(PY)"
