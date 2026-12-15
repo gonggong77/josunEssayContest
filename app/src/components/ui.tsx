@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { GRADE_INFO, type Ranking } from '../api/services';
@@ -60,11 +60,24 @@ const TAB_ICON: Record<(typeof TABS)[number][2], ReactNode> = {
   settings: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></>,
 };
 
+// 화면마다 탭 바가 새로 그려지므로, 바로 전 탭 위치를 기억해 두었다가 거기서 강조 배경이 미끄러져 오게 한다
+let lastTab = -1;
+
 export function TabBar() {
   const nav = useNavigate();
   const { pathname } = useLocation();
+  const idx = TABS.findIndex(([p]) => p === pathname);
+  const [pos, setPos] = useState(() => (lastTab >= 0 ? lastTab : idx));
+  useEffect(() => {
+    lastTab = idx;
+    // 첫 그림(전 탭 위치)이 화면에 나간 다음 프레임에 옮겨야 미끄러짐이 보인다
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setPos(idx)); });
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
+  }, [idx]);
   return (
     <nav className="tabbar" aria-label="메뉴">
+      {idx >= 0 && <span className="tab-ind" style={{ '--i': pos } as CSSProperties} aria-hidden="true" />}
       {TABS.map(([p, label, icon]) => {
         const on = pathname === p;
         return (
@@ -193,4 +206,24 @@ export const AREA_COLOR = { 표현: 'var(--red)', 구성: 'var(--blue)', 내용:
 export function scrollToEnd(el: HTMLElement | null) {
   const box = el?.closest('.content') as HTMLElement | null;
   if (box) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+}
+
+/** 숫자가 0에서 to까지 올라가며 나타난다(평가 결과의 상위 % 등). 움직임 줄이기 설정이면 바로 보인다. */
+export function CountUp({ to, delay = 0, ms = 900 }: { to: number; delay?: number; ms?: number }) {
+  const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const [v, setV] = useState(reduce ? to : 0);
+  useEffect(() => {
+    if (reduce) return;
+    let raf = 0;
+    const t0 = performance.now() + delay;
+    const step = (now: number) => {
+      const p = Math.min(1, Math.max(0, (now - t0) / ms));
+      setV(to * (1 - Math.pow(1 - p, 3))); // 끝으로 갈수록 천천히
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [to, delay, ms, reduce]);
+  const digits = Math.min(2, (String(to).split('.')[1] ?? '').length); // 원래 수의 소수 자리 그대로(12.4 → 한 자리)
+  return <>{v.toFixed(digits)}</>;
 }
