@@ -27,9 +27,10 @@ export PATH := $(HOME)/.local/bin:$(PATH)
 	$(PY) -m pip install -q -r $(HUNJANG)/requirements.txt "dvc[s3]" boto3 prefect
 	@echo "설치 끝: $(PY)"
 
-시험: ## 훈장님 단위·흐름 시험 (목업 모델, GPU·서버 없이)
+시험: ## 훈장님·평가기 시험 (목업 모델, GPU·서버·API 없이). make 빌드도 이것부터 돈다
 	@test -x $(PY) || { echo "가상 환경이 없습니다. make 설치 를 먼저 치세요."; exit 1; }
 	cd $(HUNJANG) && HUNJANG_BACKEND=mock ../../$(PY) -m pytest -q tests
+	cd eval_llm/direct545/서빙 && ../../../$(PY) -m pytest -q -p no:cacheprovider test_평가기.py
 
 서버상태: ## 4090 서비스 세 개(8000 훈장님, 8001 AI 서버, 8002 vLLM)와 GPU 메모리 보기 (읽기만)
 	@ssh $(서버) 'nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader; ss -ltnH | awk "{print \$$4}" | grep -E ":(8000|8001|8002|18000)$$" || true; docker ps --filter label=com.docker.compose.project=josun --format "{{.Names}}  {{.Image}}  {{.Status}}"'
@@ -66,7 +67,7 @@ export PATH := $(HOME)/.local/bin:$(PATH)
 판받기: ## 레지스트리 hunjang@champion 판(설정+프롬프트) 받기 → hyeonkyeong/hunjang/data/판/champion
 	cd $(HUNJANG) && ../../$(PY) mlops/register.py --내려받기 champion
 
-빌드: ## 지금 커밋 + champion 판으로 서버에서 이미지 빌드 (태그 p<판버전>-<커밋>)
+빌드: 시험 ## 시험이 통과하면 지금 커밋 + champion 판으로 서버에서 이미지 빌드 (태그 p<판버전>-<커밋>)
 	$(PY) 도구/배포.py 빌드
 
 그림자: ## 새 훈장님 이미지를 18000에 따로 띄워 시험 (서비스 8000은 그대로)  [태그=p3-xxxxxxx]
