@@ -44,6 +44,19 @@ export function deadlineLabel(week: number, now: number): string {
   return days === 0 ? '마감 D-DAY' : `마감 D-${days}`;
 }
 
+/** 책문 글을 [제시문]과 [문제]로 나눈다. 표시가 없으면 전부 문제로 본다. */
+export function splitChaekmun(text: string): { passage: string; question: string } {
+  const m = text.match(/\[제시문\]\s*([\s\S]*?)\s*\[문제\]\s*([\s\S]*)/);
+  return m ? { passage: m[1].trim(), question: m[2].trim() } : { passage: '', question: text.trim() };
+}
+
+const HANJA_DIGIT = '〇一二三四五六七八九';
+/** 회차 한자 숫자(현수막용): 1 → 一, 10 → 十, 23 → 二十三, 72 → 七十二, 105 → 百五 (72회를 넘겨 계속 커져도 되게 백 자리까지) */
+export function hanjaNum(n: number): string {
+  const unit = (d: number, u: string) => (d ? (d > 1 ? HANJA_DIGIT[d] : '') + u : '');
+  return unit(Math.floor(n / 100) % 10, '百') + unit(Math.floor(n / 10) % 10, '十') + (n % 10 ? HANJA_DIGIT[n % 10] : '');
+}
+
 /** 화면을 켜 둔 채 자정·마감을 넘겨도 바뀌게, 10초마다 갱신되는 현재 시각 */
 export function useNow(): number {
   const [now, setNow] = useState(() => Date.now());

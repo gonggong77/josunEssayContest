@@ -10,7 +10,7 @@ import { Mapae } from '../components/Mapae';
 import SeodangSteps from '../components/SeodangSteps';
 import { MemoBar, MemoTab, useMemos, ago, type MemoSession } from '../components/Memo';
 import { reviseMemoSession } from './reviseMemo';
-import { Dialog, ErrorBox, Loading, Screen, Seal, Sheet } from '../components/ui';
+import { Dialog, ErrorBox, Loading, Screen, Seal, Sheet, useMoreBelow } from '../components/ui';
 import { weekOf } from '../data/gwageoWeek';
 import { clearMemos, handoff, reviseMemoKey } from '../store';
 import { useSubmission } from './Result';
@@ -99,7 +99,7 @@ export function History() {
   const load = () => { setErr(null); api().listSubmissions(getConfig().studentId).then(setList).catch(e => setErr(e.message)); };
   useEffect(load, []);
   return (
-    <Screen menu={!pick} back={pick} sun={false} title="글 제출 이력">
+    <Screen tabs={!pick} back={pick} sun={false} title="글 제출 이력">
       {err && <ErrorBox error={err} onRetry={load} />}
       {!list && !err && <Loading />}
       <div className="tabs" role="tablist" style={{ marginBottom: 6 }}>{([['gwageo', '과거시험'], ['seodang', '서당']] as const).map(([k, label]) => <button key={k} role="tab" aria-selected={k === tab} className={`chip ${k === tab ? 'on' : ''}`} onClick={() => nav('/history', { replace: true, state: { pick, tab: k } })}>{label}</button>)}</div>
@@ -173,6 +173,8 @@ export function SeodangCompare() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showTopic, setShowTopic] = useState(false);
+  // 원문 칸: 글이 길면 칸 안에서만 스크롤(아래 버튼이 밀려 내려가지 않게). 보는 글이 바뀌면 다시 잰다
+  const [textRef, more] = useMoreBelow<HTMLDivElement>([texts, st.id]);
   const load = () => {
     setErr(null);
     (async () => {
@@ -204,12 +206,16 @@ export function SeodangCompare() {
   const stick = (k: number) => k < pinned.length + 1 ? { position: 'sticky', left: k === 0 ? 0 : LABEL_W + (k - 1) * COL_W, zIndex: 1, background: 'var(--card)', width: k === 0 ? LABEL_W : COL_W, minWidth: k === 0 ? LABEL_W : COL_W, maxWidth: k === 0 ? LABEL_W : COL_W, boxShadow: k === pinned.length && middle.length ? 'inset -1px 0 0 var(--line)' : undefined } as const : {};
   const tab = (i: number) => <button key={texts[i].submission_id} role="tab" aria-selected={i === cur} className={`chip ${i === cur ? 'on' : ''}`} style={{ flex: 'none' }} onClick={() => nav(`/history/seodang/${rootId}`, { replace: true, state: { ...st, id: texts[i].submission_id } })}>{name(i)}</button>;
   return (
-    <Screen back onBack={back} sun={false} title="글 제출 이력">
-      <button className="card" style={{ width: '100%', padding: '10px 14px', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left' }} onClick={() => setShowTopic(true)}>
+    <Screen back onBack={back} sun={false} title="글 제출 이력" fill
+      bottom={<>
+        <button className="btn dark" onClick={() => nav(`/result/${sel.submission_id}`)}>이 글의 평가 보기</button>
+        {sel.can_take_to_seodang && <button className="btn red" disabled={busy} onClick={() => toSeodang(sel)}>{busy ? '훈장님을 모시는 중…' : '이 글로 서당 다시 가기'}</button>}
+      </>}>
+      <button className="card" style={{ width: '100%', padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left' }} onClick={() => setShowTopic(true)}>
         <span className="tag" style={{ flex: 'none' }}>논제</span>
         <span className="serif small" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sel.topic_text}</span>
       </button>
-      <div className="card" style={{ padding: '8px 10px', marginBottom: 10, overflowX: 'auto' }}>
+      <div className="card" style={{ padding: '8px 10px', overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
           <thead><tr><td style={stick(0)} />{order.map((i, k) => <th key={texts[i].submission_id} scope="col" className="small muted" style={{ ...cell, fontWeight: 400, ...stick(k + 1) }}>{name(i)}</th>)}</tr></thead>
           <tbody>{AREAS.map(a => (
@@ -226,14 +232,13 @@ export function SeodangCompare() {
         <div className="tabs" style={{ flex: 'none', overflow: 'visible' }}>{pinned.map(tab)}</div>
         {middle.length > 0 && <div className="tabs" style={{ flex: 1, minWidth: 0, borderLeft: '1px solid var(--line)', paddingLeft: 6 }}>{middle.map(tab)}</div>}
       </div>
-      <div className="serif" style={{ background: '#fffdf8', border: '1px solid var(--line)', borderRadius: 10, padding: '12px 14px', marginBottom: 12, fontSize: 14, lineHeight: 1.9, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-        <MarkedText text={details[cur].text} origin={cur > 0 ? details[0].text : undefined} />
+      <div className="textbox">
+        <div key={sel.submission_id} ref={textRef} className={`serif textbox-scroll${more ? ' more' : ''}`}>
+          <MarkedText text={details[cur].text} origin={cur > 0 ? details[0].text : undefined} />
+        </div>
+        {more && <span className="textbox-more">아래로 더 있어요 ↓</span>}
       </div>
-      {err && <div style={{ marginBottom: 10 }}><ErrorBox error={err} /></div>}
-      <div className="list" style={{ gap: 10 }}>
-        <button className="btn dark" onClick={() => nav(`/result/${sel.submission_id}`)}>이 글의 평가 보기</button>
-        {sel.can_take_to_seodang && <button className="btn red" disabled={busy} onClick={() => toSeodang(sel)}>{busy ? '훈장님을 모시는 중…' : '이 글로 서당 다시 가기'}</button>}
-      </div>
+      {err && <ErrorBox error={err} />}
       {showTopic && <Sheet onClose={() => setShowTopic(false)}><div className="small muted">논제</div><div className="serif" style={{ fontSize: 16, fontWeight: 600, margin: '6px 0 16px', whiteSpace: 'pre-line' }}>{sel.topic_text}</div><button className="btn light sm" onClick={() => setShowTopic(false)}>닫기</button></Sheet>}
     </Screen>
   );
@@ -260,7 +265,7 @@ export function Others() {
     { n: '새벽 학자', p: '저작권은 사람을 지키는 …', top: 12.4, like: 27 },
   ];
   return (
-    <Screen back title="다른 사람의 답안">
+    <Screen tabs title="다른 사람의 답안">
       <div className="notice" style={{ marginBottom: 12 }}>MVP 이후 기능이에요. 지금은 화면 예시만 보여 줘요.</div>
       <div className="list">
         {sample.map(s => { const g = gradeOf(s.top); return (
@@ -298,7 +303,7 @@ export function Settings() {
   };
   const field = { width: '100%', border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px', background: '#fffdf8', marginTop: 4 } as const;
   return (
-    <Screen menu title="설정">
+    <Screen tabs title="설정">
       <div className="card list">
         <div>
           <b>연결 방식</b>
