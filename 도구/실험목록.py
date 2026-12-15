@@ -31,8 +31,10 @@ if __name__ == "__main__":
     exp = c.get_experiment_by_name(a.실험)
     if not exp:
         raise SystemExit(f"멈춤: 실험 '{a.실험}'이 MLflow에 없습니다. make 실험 이름표=… 를 먼저.")
-    runs = c.search_runs([exp.experiment_id], "tags.종류 IN ('골든게이트', '골든게이트(일부)')",
-                         order_by=["attributes.start_time DESC"], max_results=a.개수)
+    runs = []   # MLflow 태그 검색은 IN을 받지 않아 두 번 찾아 합친다
+    for 종류 in ("골든게이트", "골든게이트(일부)"):
+        runs += c.search_runs([exp.experiment_id], f"tags.종류 = '{종류}'", order_by=["attributes.start_time DESC"], max_results=a.개수)
+    runs = sorted(runs, key=lambda r: r.info.start_time, reverse=True)[:a.개수]
     머리 = [("실행", 8), ("이름표", 28), ("때", 11), ("프롬프트", 8), ("온도", 5), ("통과율", 6), ("말투", 5), ("p95(ms)", 8), ("불", 6)]
     print("  ".join(칸(h, n) for h, n in 머리))
     for r in runs:
