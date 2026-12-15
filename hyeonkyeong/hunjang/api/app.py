@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from hunjang import mock_evaluator
+from hunjang.accounts import Accounts, AuthError
 from hunjang.service import Runtime, ServiceError
 
 log = logging.getLogger("hunjang")
@@ -21,11 +22,18 @@ app = FastAPI(title="조선논술대전 훈장님 서버", version=rt.params.get
               description="서당 훈장님 에이전트 API. 명세는 hyeonkyeong/hunjang/API.md")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
+accounts = Accounts(rt.history)
+
 METRICS = {"requests": 0, "turn_latency_ms": []}
 
 
 @app.exception_handler(ServiceError)
 async def _svc_err(request: Request, exc: ServiceError):
+    return JSONResponse(status_code=exc.status, content={"detail": exc.detail})
+
+
+@app.exception_handler(AuthError)
+async def _auth_err(request: Request, exc: AuthError):
     return JSONResponse(status_code=exc.status, content={"detail": exc.detail})
 
 
@@ -158,3 +166,45 @@ def lesson_action(lesson_id: str, b: ActionIn):
 @app.post("/mock/evaluate")
 def mock_evaluate(b: MockEvalIn):
     return mock_evaluator.evaluate(b.topic_text, b.text)
+
+
+# ---------- 로그인 · 다른 사람의 과거시험 답안 ----------
+class SignupIn(BaseModel):
+    username: str
+    password: str
+    display_name: str
+
+
+class LoginIn(BaseModel):
+    username: str
+    password: str
+
+
+def _me(request: Request):
+    auth = request.headers.get("authorization", "")
+    return accounts.user_of(auth[7:] if auth.lower().startswith("bearer ") else None)
+
+
+@app.post("/auth/signup", status_code=201)
+def signup(b: SignupIn):
+    return accounts.signup(b.username, b.password, b.display_name)
+
+
+@app.post("/auth/login")
+def login(b: LoginIn):
+    return accounts.login(b.username, b.password)
+
+
+@app.get("/gwageo/answers")
+def gwageo_answers(week: int, request: Request):
+    return accounts.answers(week, _me(request))
+
+
+@app.get("/gwageo/answers/{submission_id}")
+def gwageo_answer(submission_id: str, request: Request):
+    return accounts.answer(submission_id, _me(request))
+
+
+@app.post("/gwageo/answers/{submission_id}/like")
+def gwageo_like(submission_id: str, request: Request):
+    return accounts.toggle_like(submission_id, _me(request))

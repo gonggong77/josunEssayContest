@@ -270,6 +270,8 @@ export function gradeOf(top: number): Ranking['grade'] {
   if (top <= 50) return '유생';
   return '응시생';
 }
+/** 세 영역(또는 전체 항목) 평균 점수(0~3)로 등급. 분포는 목업 */
+export const gradeOfAvg = (avg: number) => gradeOf(topPercent(avg));
 export function rankingOf(ev: EvalJson): Ranking {
   const a = ev.영역;
   const all = ev.항목.reduce((s, i) => s + i.score, 0) / ev.항목.length;

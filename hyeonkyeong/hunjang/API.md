@@ -4,7 +4,7 @@
 
 - 기본 주소: `http://<서버>:8000` (시연 때 켜는 서버. 실행법은 README.md)
 - 모든 요청·응답은 JSON(UTF-8). 필드 이름은 한국어 대신 영문 snake_case를 씁니다(평가 JSON 안쪽은 평가 LLM 형식 그대로).
-- 인증 없음(MVP). 학생은 `student_id` 문자열로 구분합니다.
+- 학생은 `student_id` 문자열로 구분합니다. 로그인(7절)하면 `student_id`는 `usr_<번호>`이고, 앱은 이 값으로 기존 API를 부릅니다. 기존 API는 아직 토큰을 확인하지 않습니다(다음 과제).
 - 오류 응답: `{"detail": "한국어 설명"}` + HTTP 상태 코드(400 잘못된 요청, 403 허용 안 됨, 404 없음, 409 지금 상태에서 할 수 없음, 422 형식 오류).
 - 답안을 낼 때 `eval_json`을 비우면 서버가 평가 JSON을 만듭니다. 기본은 **목업 평가기**이고, `HUNJANG_EVALUATOR=llm`(또는 `params.yaml`의 `평가.backend: llm`)으로 켜면 **파인튜닝한 평가 LLM**(`eval_llm/`)이 평가합니다. 응답의 `evaluator`는 `llm` / `mock` / `mock(llm 실패)` / `given`(직접 넣음)입니다. 평가 LLM은 글 한 편에 몇 분 걸립니다.
 
@@ -230,3 +230,19 @@
 - `GET /version` → 지금 서버의 훈장님 "판"(계보): `{"hunjang_version": "hunjang-v1", "prompt_version": "v1", "llm_backend": "mock", "model": "…", "adapter": null, "params_hash": "…", "diagram_key": {"backend": "claude", "model": "claude-sonnet-5-5", "prompt_version": "v1", "prompt_hash": "…"}, "registry": {"name": "hunjang", "alias": "champion", "version": null}}`
 - `POST /mock/evaluate` `{"topic_text", "text"}` → 목업 평가 JSON(앱 개발·시연용)
 - 개발 중에는 `http://<서버>:8000/docs`에서 모든 API를 눌러 볼 수 있습니다(FastAPI 자동 문서).
+
+
+## 7. 로그인 · 다른 사람의 과거시험 답안
+
+토큰은 `Authorization: Bearer <token>` 헤더로 보냅니다. 코드: `hunjang/accounts.py`.
+
+| 요청 | 응답 |
+|---|---|
+| `POST /auth/signup {username, password, display_name}` | `201 {token, student_id, display_name}`. 아이디 중복 409 |
+| `POST /auth/login {username, password}` | `{token, student_id, display_name}`. 틀리면 401 |
+| `GET /gwageo/answers?week=N` | `{week, closed, answers:[{submission_id, display_name, text_preview, avg, area_avg, likes, liked, mine}]}`. 그 회차가 마감 전이면 `closed:false`, 빈 목록 |
+| `GET /gwageo/answers/{submission_id}` | 위 항목 + `week, topic_text, text, comments(한줄평)`. 서당 글·마감 전 글은 404 |
+| `POST /gwageo/answers/{submission_id}/like` | 추천 켜기/끄기 `{likes, liked}`. 로그인 필요(401), 내 글은 400 |
+
+- 공개 대상: 과거시험 답안 중 가입한 학생의 것, 한 사람당 그 회차 마지막 1편. 점수 평균 높은 순
+- 회차: 제출 시각과 시작일 2026-12-14(월) 0시(KST)로 계산. 앱 `gwageoWeek.ts`의 `GWAGEO_START_DATE`와 같아야 함

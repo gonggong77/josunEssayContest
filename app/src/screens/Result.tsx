@@ -1,4 +1,5 @@
 // 평가 결과(화원·등급·상위 %·총평) / 평가 상세보기 / 내 위치(상위 %)
+import { weekOf } from '../data/gwageoWeek';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/backend';
@@ -155,7 +156,7 @@ export function Rank() {
   const all = r.parts[3];
   const color = { 표현: 'var(--red)', 구성: 'var(--blue)', 내용: 'var(--yellow)', 전반: 'var(--ink)' };
   return (
-    <Screen back title="내 위치" bottom={<button className="btn dark" onClick={() => nav('/others')}>다른 사람 답안 보기 →</button>}>
+    <Screen back title="내 위치" bottom={<button className="btn dark" onClick={() => nav('/others', { state: { week: weekOf(d.created_at) } })}>다른 사람 답안 보기 →</button>}>
       <div className="card" style={{ borderColor: 'var(--red)' }}>
         <div className="row" style={{ alignItems: 'center' }}>
           <div><b className="small" style={{ color: 'var(--red)' }}>전반적 평가</b><div className="small muted">세 영역 평균 기준 · 응시자 {r.examinees.toLocaleString()}명</div></div>

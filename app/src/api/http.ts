@@ -2,6 +2,7 @@
 import type { Backend } from './backend';
 import type { SubmissionDetail, SubmissionSummary } from './types';
 import { getConfig } from './config';
+import { getAuth } from './auth';
 
 export class ApiError extends Error {
   status: number;
@@ -10,14 +11,14 @@ export class ApiError extends Error {
 
 const EVAL_TIMEOUT_MS = 30 * 60 * 1000;
 
-async function call<T>(method: string, path: string, body?: unknown, timeoutMs = 120000): Promise<T> {
+export async function call<T>(method: string, path: string, body?: unknown, timeoutMs = 120000): Promise<T> {
   const base = getConfig().serverUrl.replace(/\/+$/, '');
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetch(base + path, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(getAuth() ? { Authorization: `Bearer ${getAuth()!.token}` } : {}) },
       body: body ? JSON.stringify(body) : undefined,
       signal: ctrl.signal,
     });

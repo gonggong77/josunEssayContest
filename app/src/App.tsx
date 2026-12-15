@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { afterIntroHash } from './introReturn';
-import { HashRouter, Route, Routes } from 'react-router-dom';
+import { HashRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import IntroGwageo from './components/intro/IntroGwageo';
 import Gwageo from './screens/Gwageo';
 import Write from './screens/Write';
@@ -9,7 +9,12 @@ import Result, { Detail, Rank } from './screens/Result';
 import Seodang from './screens/Seodang';
 import Ocr from './screens/Ocr';
 import Hunjang from './screens/Hunjang';
-import { AnswerView, History, Others, Revise, SeodangCompare, Settings } from './screens/Misc';
+import { AnswerView, History, OtherAnswerView, Others, Revise, SeodangCompare, Settings } from './screens/Misc';
+import Login from './screens/Login';
+import { needLogin } from './api/auth';
+
+// 서버 모드에서 로그인 안 했으면 로그인 화면으로(설정은 서버 주소·모드를 바꿀 수 있게 열어 둔다)
+const RequireLogin = () => (needLogin() ? <Navigate to="/login" replace /> : <Outlet />);
 
 export default function App() {
   // 앱을 열 때마다 인트로를 먼저 보여 주고, SKIP·시작하기를 누르면 메인 화면으로 간다
@@ -26,6 +31,9 @@ export default function App() {
   return (
     <HashRouter>
       <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/settings" element={<Settings />} />
+        <Route element={<RequireLogin />}>
         <Route path="/" element={<Gwageo />} />
         <Route path="/write" element={<Write />} />
         <Route path="/evaluating" element={<Evaluating />} />
@@ -40,8 +48,9 @@ export default function App() {
         <Route path="/history/seodang/:rootId" element={<SeodangCompare />} />
         <Route path="/answer/:id" element={<AnswerView />} />
         <Route path="/others" element={<Others />} />
-        <Route path="/settings" element={<Settings />} />
+        <Route path="/others/:id" element={<OtherAnswerView />} />
         <Route path="*" element={<Gwageo />} />
+        </Route>
       </Routes>
     </HashRouter>
   );
