@@ -1,0 +1,24 @@
+{
+ "tag": "vllm_bf16",
+ "url": "VLLM_URL(서버 안 vLLM, 주소 생략)",
+ "judge": {
+  "json": "81/81",
+  "category": "81/81",
+  "fit": "18/19",
+  "news": "80/80",
+  "difficulty": "81/81",
+  "everyday": "79/81"
+ },
+ "judge_sec": 0.94,
+ "judge_fails": [
+  "c11-1 everyday 사회 | 우리 동네 문제랑 연결된 논제 있을까? → True (기대 False)",
+  "c16-1 everyday 자유주제 | 급식에 대한 논제 쓰고 싶어요 → True (기대 False)",
+  "j23 fit 사회 | 반려동물 관련 논제 줘 → True (기대 False)"
+ ],
+ "gen": {
+  "two_questions": "30/30",
+  "check_fail": 2,
+  "copied_from_train": 0,
+  "sec_per_set": 0.72
+ }
+}

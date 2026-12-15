@@ -1,0 +1,24 @@
+{
+ "tag": "vllm_w4a16",
+ "url": "VLLM_URL(서버 안 vLLM, 주소 생략)",
+ "judge": {
+  "json": "81/81",
+  "category": "81/81",
+  "fit": "19/19",
+  "news": "78/80",
+  "difficulty": "81/81",
+  "everyday": "80/81"
+ },
+ "judge_sec": 0.64,
+ "judge_fails": [
+  "c11-1 everyday 사회 | 우리 동네 문제랑 연결된 논제 있을까? → True (기대 False)",
+  "c21-1 news 철학 | 프로야구 비디오 판독 확대에 대한 논제 줘 → True (기대 False)",
+  "j18 news 철학 | 축구 VAR 판정 확대 논제 → True (기대 False)"
+ ],
+ "gen": {
+  "two_questions": "30/30",
+  "check_fail": 1,
+  "copied_from_train": 0,
+  "sec_per_set": 0.57
+ }
+}
