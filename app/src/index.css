@@ -271,6 +271,14 @@ input, textarea { font: inherit; color: inherit; }
 .textbox-scroll.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 32px), transparent); mask-image: linear-gradient(#000 calc(100% - 32px), transparent); }
 .textbox-more { position: absolute; right: 10px; bottom: 6px; padding: 1px 8px; border-radius: 999px; background: rgba(255, 253, 248, .95); font-size: 10.5px; color: var(--ink2); pointer-events: none; }
 
+/* 평가 결과: 한 화면에 들어오게. 화원이 남는 높이를 채우며 줄어들고, 총평이 길면 칸 안에서 스크롤 */
+.content.fill > .result-flower { position: relative; flex: 1 1 280px; min-height: 130px; max-height: 360px; }
+.result-grade { display: flex; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+.result-grade .grade { font-size: 30px; font-weight: 700; line-height: 1.1; }
+.result-grade .sep { width: 1px; align-self: stretch; margin: 4px 4px; background: var(--line); }
+.result-grade .top { color: var(--red); font-size: 24px; font-weight: 700; line-height: 1.15; }
+.content.fill > .result-review { flex-shrink: 1; min-height: 64px; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px; }
+
 /* ───────── 움직임: 짧고 차분하게(0.2~0.9초). 움직임 줄이기 설정이면 맨 아래에서 모두 끈다 ───────── */
 @keyframes screen-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
