@@ -59,6 +59,7 @@ if __name__ == "__main__":
     ap.add_argument("--정답지", choices=["mock", "claude"], default="mock")
     ap.add_argument("--평가설명", choices=["mock", "claude"], default="mock", help="claude면 평가 설명 Claude + 맞춤법 바른 API(비용)")
     ap.add_argument("--ids", help="G01,G05 처럼 일부만")
+    ap.add_argument("--골든", help="골든셋 판(예: v2 → mlops/golden/golden_v2.json). 없으면 판의 params가 가리키는 것")
     a = ap.parse_args()
     if not 판.exists():
         멈춤("champion 판이 없습니다. make 판받기 를 먼저 치세요.")
@@ -85,6 +86,8 @@ if __name__ == "__main__":
         cmd += ["--prompt", a.프롬프트]
     if a.ids:
         cmd += ["--ids", a.ids]
+    if a.골든:
+        cmd += ["--골든", str(HUNJANG / "mlops" / "golden" / f"golden_{a.골든}.json")]
     바뀐것 = {k: v for k, v in [("온도", a.온도), ("최대토큰", a.최대토큰), ("프롬프트", a.프롬프트)] if v is not None}
     print(f"실험 '{a.이름표}': champion 판 + serving_4090 + 바꾼 것 {바뀐것 or '없음'} · 도식 정답지 {a.정답지} · 평가 설명 {a.평가설명}")
     p = 터널()
