@@ -39,7 +39,7 @@
   "lesson_plan": {
     "mode": "required",
     "lessons": [
-      {"lesson_id": "L1", "teacher": "expression", "teacher_name": "표현 스승", "items": ["문법의 정확성"], "status": "done"},
+      {"lesson_id": "L1", "teacher": "expression", "teacher_name": "주시경 선생", "items": ["문법의 정확성"], "status": "done"},
       {"lesson_id": "L2", "teacher": "hunjang", "teacher_name": "훈장님", "items": ["사고의 창의성"], "status": "active"}
     ]
   },
@@ -52,7 +52,7 @@
 | 필드 | 뜻 |
 |---|---|
 | `messages` | **이번 턴에 새로 생긴** 말풍선만(시간 순). 지난 말풍선은 `GET /seodang/sessions/{id}`의 `messages`에 전부 있음 |
-| `speaker` | `student`(학생 자신이 보낸 말을 되돌려 줌) · `hunjang`(훈장님) · `expression`(표현 스승) · `structure`(구성 스승, 이이 선생) · `manuscript`(원고지 스승). 앱은 이 값으로 캐릭터 그림·이름표를 바꿉니다. 표현 스승의 말풍선은 실제로는 훈장님 에이전트가 만들지만 학생에게는 표현 스승으로 보여야 합니다 |
+| `speaker` | `student`(학생 자신이 보낸 말을 되돌려 줌) · `hunjang`(훈장님) · `expression`(표현 스승, 화면 이름 주시경 선생) · `structure`(구성 스승, 화면 이름 정약용 선생) · `manuscript`(원고지 스승). 앱은 이 값으로 캐릭터 그림·이름표를 바꿉니다. 표현 스승의 말풍선은 실제로는 훈장님 에이전트가 만들지만 학생에게는 주시경 선생으로 보여야 합니다. `speaker_name`과 말 속 스승 이름은 서버가 내보낼 때 화면 이름으로 바꿉니다(모델 입력·저장된 대화는 옛 이름 그대로) |
 | `persona` | 턴이 끝난 시점에 학생 앞에 있는 스승 |
 | `phase` | `ready`(수업 계획을 알리고 학생의 '네'를 기다림) · `lesson`(수업 중) · `choosing`(학생이 수업 항목을 고르는 중) · `structure_lesson`(구성 스승 도식 수업 화면) · `revision_offered`(수업 끝, 글 고치기 권함) · `ended`(서당 종료) |
 | `ui.mode` | 앱이 띄울 화면. 아래 표 |
@@ -161,7 +161,7 @@
 {
   "lesson_id": "g_7c1e",
   "session_id": "s_3f2a9c1b",
-  "teacher_name": "이이 선생",
+  "teacher_name": "정약용 선생",
   "ended": false,
   "view": {
     "stage": 0,
@@ -220,7 +220,7 @@
 {"ok": true, "result": {"pid": "stu1"}, "view": {…}, "ended": false, "error": null, "turn": null}
 ```
 - 할 수 없는 조작이면 `ok: false`, `error`: 한국어 이유(HTTP 200, 화면은 그대로).
-- 수업이 끝나면(`ended: true`) `answer_key`(정답지 전체)가 함께 오고, 서버가 결과(`ending`, `hints_used`, `attempts`, `type`, `missing_roles`, `message`=이이 선생 마무리 멘트)를 훈장님에게 넘깁니다. 훈장님이 이어서 말한 `TurnResponse`를 `turn`에 담아 돌려줍니다. 앱은 마무리 멘트를 보여 준 뒤 채팅 화면으로 돌아가 `turn.messages`를 붙입니다.
+- 수업이 끝나면(`ended: true`) `answer_key`(정답지 전체)가 함께 오고, 서버가 결과(`ending`, `hints_used`, `attempts`, `type`, `missing_roles`, `message`=정약용 선생 마무리 멘트)를 훈장님에게 넘깁니다. 훈장님이 이어서 말한 `TurnResponse`를 `turn`에 담아 돌려줍니다. 앱은 마무리 멘트를 보여 준 뒤 채팅 화면으로 돌아가 `turn.messages`를 붙입니다.
 
 ---
 

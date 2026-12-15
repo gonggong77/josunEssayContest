@@ -5,7 +5,7 @@ import threading
 import uuid
 from pathlib import Path
 
-from . import config, diagram_key, evaljson, llm_evaluator, mock_evaluator, rubric
+from . import config, diagram_key, display_names, evaljson, llm_evaluator, mock_evaluator, rubric
 from . import structure_teacher as st_teacher
 from .graph import build_graph, now
 from .history import History
@@ -176,7 +176,7 @@ class Runtime:
         g = self.lessons.get(gid)
         if not g:
             raise ServiceError(404, "없는 도식 수업입니다.")
-        return {"lesson_id": gid, "session_id": g["session_id"], "teacher_name": "이이 선생", "ended": g["ended"],
+        return {"lesson_id": gid, "session_id": g["session_id"], "teacher_name": display_names.DISPLAY_NAME["structure"], "ended": g["ended"],
                 "view": self._view(g), "result": st_teacher.result_json(g["session"].result),
                 "answer_key": g["session"].key if g["ended"] else None}   # 끝난 뒤에만 정답지 전체(문장 번호·칸 밖 내용 포함)
 
@@ -228,15 +228,16 @@ class Runtime:
         for m in new_msgs:
             if m["role"] in ("assistant", "event") and (m.get("content") or "").strip():
                 sp = m.get("speaker", "hunjang")
-                out.append({"id": m["id"], "speaker": sp, "speaker_name": rubric.TEACHER_NAME.get(sp, sp),
-                            "text": m["content"], "ts": m.get("ts")})
+                # 화면 이름(12/15): 앱으로 내보낼 때만 바꾼다. 저장된 대화·모델 입력은 옛 이름 그대로(display_names.py)
+                out.append({"id": m["id"], "speaker": sp, "speaker_name": display_names.DISPLAY_NAME.get(sp, sp),
+                            "text": display_names.rename_teachers(m["content"]), "ts": m.get("ts")})
             elif m["role"] == "user" and not m["content"].startswith("["):
                 out.append({"id": m["id"], "speaker": "student", "speaker_name": "학생", "text": m["content"], "ts": m.get("ts")})
         plan = st.get("plan")
         lp = None
         if plan:
             lp = {"mode": plan["mode"], "lessons": [{"lesson_id": l["lesson_id"], "teacher": l["teacher"],
-                                                     "teacher_name": rubric.TEACHER_NAME[l["teacher"]], "items": l["items"],
+                                                     "teacher_name": display_names.DISPLAY_NAME[l["teacher"]], "items": l["items"],
                                                      "status": l.get("status", "pending")} for l in plan.get("lessons", [])]}
         return {"session_id": session_id, "phase": st.get("phase"), "persona": st.get("persona"), "messages": out,
                 "ui": st.get("ui") or {"mode": "chat"}, "lesson_plan": lp, "scores": rubric.item_scores(st["eval_json"])}
