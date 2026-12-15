@@ -31,7 +31,7 @@ def 멈춤(말):
 
 
 def 돌림(cmd, **kw):
-    r = subprocess.run(cmd, text=True, capture_output=True, **kw)
+    r = subprocess.run(cmd, text=True, capture_output=True, errors="replace", **kw)   # cmd.exe는 CP949로 말한다
     if r.returncode:
         멈춤(f"{' '.join(cmd[:3])} … 실패\n{(r.stderr or r.stdout).strip()[-1500:]}")
     return r.stdout.strip()
