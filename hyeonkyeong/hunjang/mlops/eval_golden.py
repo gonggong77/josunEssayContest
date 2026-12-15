@@ -149,7 +149,8 @@ def main():
                                    "adapter": ver["adapter"], "params_hash": ver["params_hash"], "golden": gpath.name,
                                    "golden_sha": hashlib.sha256(blob).hexdigest()[:12], "golden_n": len(rows), "채점관": a.채점관})
                 mlflow.log_metrics({k: float(v) for k, v in metrics.items()})
-                mlflow.set_tags({"초록불": str(green), "종류": "골든게이트"})
+                # --ids로 일부만 돌린 실행은 종류를 따로 둔다: register.py --올리기가 고르는 '골든게이트'에 섞이지 않게
+                mlflow.set_tags({"초록불": str(green), "종류": "골든게이트(일부)" if a.ids else "골든게이트"})
                 mlflow.log_artifact(str(out))
                 for f in sorted((ROOT / "prompts").glob(f"*_{ver['prompt_version']}.txt")):
                     mlflow.log_artifact(str(f), "prompts")

@@ -31,7 +31,8 @@ if __name__ == "__main__":
     exp = c.get_experiment_by_name(a.실험)
     if not exp:
         raise SystemExit(f"멈춤: 실험 '{a.실험}'이 MLflow에 없습니다. make 실험 이름표=… 를 먼저.")
-    runs = c.search_runs([exp.experiment_id], "tags.종류 = '골든게이트'", order_by=["attributes.start_time DESC"], max_results=a.개수)
+    runs = c.search_runs([exp.experiment_id], "tags.종류 IN ('골든게이트', '골든게이트(일부)')",
+                         order_by=["attributes.start_time DESC"], max_results=a.개수)
     머리 = [("실행", 8), ("이름표", 28), ("때", 11), ("프롬프트", 8), ("온도", 5), ("통과율", 6), ("말투", 5), ("p95(ms)", 8), ("불", 6)]
     print("  ".join(칸(h, n) for h, n in 머리))
     for r in runs:
@@ -44,5 +45,5 @@ if __name__ == "__main__":
         때 = time.strftime("%m-%d %H:%M", time.localtime(r.info.start_time / 1000))
         값 = [r.info.run_id[:8], r.info.run_name, 때, p.get("prompt_version", "-"), 온도,
               f"{m.get('자동체크_통과율', 0):.0%}", f"{m.get('말투_평균', 0):.2f}", f"{m.get('턴_지연_p95_ms', 0):.0f}",
-              "초록" if r.data.tags.get("초록불") == "True" else "빨강"]
+              ("초록" if r.data.tags.get("초록불") == "True" else "빨강") + ("(일부)" if r.data.tags.get("종류") == "골든게이트(일부)" else "")]
         print("  ".join(칸(v, n, 오른쪽=i >= 4) for i, (v, (_, n)) in enumerate(zip(값, 머리))))
