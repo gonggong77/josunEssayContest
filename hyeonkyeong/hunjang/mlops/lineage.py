@@ -21,6 +21,9 @@ v = json.load(urllib.request.urlopen(f"{a.주소}/version", timeout=10))
 reg = v.get("registry") or {}
 print(f"① 판        {reg.get('name')}@{reg.get('alias')} = 버전 {reg.get('version')}   ({v['hunjang_version']}, 모델 {v['llm_backend']}:{v['model']}, 어댑터 {v.get('adapter')})")
 print(f"④ 프롬프트  {v['prompt_version']} (해시 {v['prompt_hash']}), 설정 해시 {v['params_hash']}")
+# 컨테이너로 띄운 서버(4090 Compose)면 이미지 태그·코드 커밋이 있다. nohup이면 None
+print(f"⑥ 이미지    {v.get('image_tag') or '(없음: 컨테이너가 아님)'}   코드 커밋 {v.get('git_sha') or '-'}"
+      + (f"   서비스 덮어쓰기 {v['service_overrides']['file']}" if v.get("service_overrides") else ""))
 if not reg.get("version"):
     print("   레지스트리에서 내려받은 판이 아닙니다(params.yaml 그대로 뜬 서버). register.py --내려받기 champion 으로 띄우면 ②③⑤가 나옵니다.")
     sys.exit(0)
