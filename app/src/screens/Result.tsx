@@ -30,35 +30,33 @@ export default function Result() {
   const gw = d.source === 'gwageo';
   const a = { 표현: ev.영역.표현.평균, 구성: ev.영역.구성.평균, 내용: ev.영역.내용.평균 };
   return (
-    <Screen title="평가 결과" right={<span />} back onBack={() => (gw && !fromHistory ? nav('/') : nav(-1))}
-      bottom={<>
+    <Screen title="평가 결과" right={<span />} back onBack={() => (gw && !fromHistory ? nav('/') : nav(-1))} fill
+      bottom={<div className="row">
         <button className="btn light" onClick={() => nav(`/result/${id}/detail`)}>평가 상세보기</button>
-        {gw ? <button className="btn dark" onClick={() => nav(`/result/${id}/rank`)}>상위 % 자세히 보기 →</button>
+        {gw ? <button className="btn dark" onClick={() => nav(`/result/${id}/rank`)}>상위 % 자세히 →</button>
           : <button className="btn dark" onClick={() => nav('/history')}>글 제출 이력으로</button>}
-      </>}>
-      <Flower areas={a} />
-      <div className="row small" style={{ justifyContent: 'center', gap: 14, margin: '4px 0 10px', flex: 'none' }}>
+      </div>}>
+      {/* 화원은 남는 높이에 맞춰 줄어든다(큰 폰에서는 그대로, 작은 폰에서는 작게) — 화면 전체가 스크롤되지 않게 */}
+      <div className="result-flower"><Flower areas={a} fit /></div>
+      <div className="row small" style={{ justifyContent: 'center', gap: 14 }}>
         {(Object.keys(a) as Area[]).map(k => <span key={k} style={{ flex: 'none' }}><span style={{ color: AREA_COLOR[k] }}>●</span> <b>{k}</b> <Mapae score={a[k]} size={22} /></span>)}
       </div>
       {gw ? (
-        <div style={{ margin: '6px 0 14px' }}>
-          {/* 1줄: 등급 + 도장(가운데) / 2줄: 응시자·상위 %·도움말(가운데) */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-            <span className="serif rise" style={{ fontSize: 36, fontWeight: 700, '--d': '.35s' } as CSSProperties}>{rank.grade}</span>
-            <Seal grade={rank.grade} big />
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 8 }}>
-            <div style={{ textAlign: 'center' }}><div className="small muted">응시자 {rank.examinees.toLocaleString()}명 중 상위</div><div className="serif" style={{ color: 'var(--red)', fontSize: 26, fontWeight: 700 }}><CountUp to={rank.parts[3].top} delay={700} />%</div></div>
-            <button className="iconbtn" style={{ width: 28, height: 28, fontSize: 13 }} onClick={() => setGuide(true)}>?</button>
-          </div>
+        // 한 줄: 등급 + 도장 | 응시자 중 상위 % + 도움말
+        <div className="result-grade">
+          <span className="serif rise grade" style={{ '--d': '.35s' } as CSSProperties}>{rank.grade}</span>
+          <Seal grade={rank.grade} big />
+          <span className="sep" />
+          <div><div className="small muted">응시자 {rank.examinees.toLocaleString()}명 중 상위</div><div className="serif top"><CountUp to={rank.parts[3].top} delay={700} />%</div></div>
+          <button className="iconbtn" style={{ width: 28, height: 28, fontSize: 13, flex: 'none' }} aria-label="등급 안내" onClick={() => setGuide(true)}>?</button>
         </div>
       ) : (
-        <div style={{ textAlign: 'center', margin: '4px 0 14px' }}>
+        <div style={{ textAlign: 'center' }}>
           <span className="tag gray">{d.kind === 'revision' ? '서당 · 고친 글' : '서당 답안'}</span>
-          <div className="small muted" style={{ marginTop: 6 }}>서당 답안은 등급·상위 %를 매기지 않아요</div>
+          <span className="small muted" style={{ marginLeft: 6 }}>등급·상위 %는 매기지 않아요</span>
         </div>
       )}
-      <div className="card">
+      <div className="card result-review">
         <div className="small" style={{ color: 'var(--red)', fontWeight: 700 }}>총평</div>
         <div style={{ fontSize: 14 }}>{ev.한줄평.전반}</div>
       </div>

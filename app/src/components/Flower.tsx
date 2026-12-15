@@ -59,9 +59,10 @@ function Blossom({ x, y, size, k, delay }: { x: number; y: number; size: number;
 
 const HAT = { fill: '#3f3936', line: '#313233' };
 
-export default function Flower({ areas }: { areas: { 표현: number; 구성: number; 내용: number } }) {
+/** fit: 감싼 칸의 크기에 맞춰 줄어든다(비율 유지, 가운데). 없으면 폭 100%(최대 340px). */
+export default function Flower({ areas, fit }: { areas: { 표현: number; 구성: number; 내용: number }; fit?: boolean }) {
   return (
-    <svg viewBox="0 0 900 740" style={{ width: '100%', maxWidth: 340, display: 'block', margin: '0 auto' }} role="img" aria-label="화원: 어사화를 꽂은 복두">
+    <svg viewBox="0 0 900 740" style={fit ? { position: 'absolute', inset: 0, width: '100%', height: '100%' } : { width: '100%', maxWidth: 340, display: 'block', margin: '0 auto' }} role="img" aria-label="화원: 어사화를 꽂은 복두">
       {STEMS.map(({ k, c }, si) => {
         const avg = Math.max(0, Math.min(3, areas[k]));
         const len = 0.35 + 0.65 * (avg / 3); // 줄기 길이(곡선의 몇 %까지)
