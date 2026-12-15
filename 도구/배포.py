@@ -12,6 +12,7 @@
 """
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -65,6 +66,27 @@ def 환경(태그, sha, **더):
     return " ".join([f"TAG={태그}", f"GIT_SHA={sha}"] + [f"{k}={v}" for k, v in 더.items()])
 
 
+노드모듈 = os.environ.get("JOSUN_NODE_MODULES", r"C:\josunEssayContest\app\node_modules")   # Windows node로 빌드(이미 받아 둔 것)
+
+
+def 화면만들기(sha):
+    """같은 커밋의 app/을 임시 폴더에 꺼내 Windows node로 vite 빌드한다. 원래 app/ 폴더는 건드리지 않는다. 돌려줌: dist 경로(WSL)."""
+    out = Path(f"/mnt/c/Users/{os.environ.get('JOSUN_WIN_USER', 'user')}/AppData/Local/Temp/josun_app_{sha}")
+    돌림(["rm", "-rf", str(out)])
+    out.mkdir(parents=True)
+    arc = subprocess.Popen(["git", "-C", str(ROOT), "archive", "HEAD", "app"], stdout=subprocess.PIPE)
+    돌림(["tar", "xf", "-", "-C", str(out)], stdin=arc.stdout)
+    arc.wait()
+    win = 돌림(["wslpath", "-w", str(out / "app")])
+    돌림(["cmd.exe", "/c", f'mklink /J "{win}\\node_modules" "{노드모듈}"'], cwd="/mnt/c")
+    돌림(["cmd.exe", "/c", f'cd /d "{win}" && npm run build'], cwd="/mnt/c")
+    dist = out / "app" / "dist"
+    if not (dist / "index.html").exists():
+        멈춤(f"화면 빌드 결과가 없습니다: {dist}")
+    print(f"화면 빌드: {dist} ({sum(f.stat().st_size for f in dist.rglob('*') if f.is_file()) / 1e6:.1f} MB)")
+    return dist
+
+
 def 빌드(a):
     태그, sha = 지금태그()
     info = 판정보()
@@ -78,8 +100,13 @@ def 빌드(a):
     tar = subprocess.Popen(["tar", "cf", "-", "-C", str(판.parent), "champion"], stdout=subprocess.PIPE)
     돌림(["ssh", 서버, f"rm -rf {src}/판/champion && tar xf - -C {src}/판"], stdin=tar.stdout)
     tar.wait()
-    print("서버에 코드·판을 보냈습니다. 이미지를 빌드합니다(처음엔 패키지를 받느라 10분 넘게 걸립니다).")
-    ssh(f"cd {src} && {환경(태그, sha)} docker compose -p josun -f {설계도} build ai-server hunjang 2>&1 | tail -n 25", 보이기=True)
+    # 3) 앱 화면: 같은 커밋의 app/을 빌드한 결과(Git에는 없음)
+    dist = 화면만들기(sha)
+    tar = subprocess.Popen(["tar", "cf", "-", "-C", str(dist), "."], stdout=subprocess.PIPE)
+    돌림(["ssh", 서버, f"rm -rf {src}/web_dist && mkdir -p {src}/web_dist && tar xf - -C {src}/web_dist"], stdin=tar.stdout)
+    tar.wait()
+    print("서버에 코드·판·화면을 보냈습니다. 이미지를 빌드합니다(처음엔 패키지를 받느라 10분 넘게 걸립니다).")
+    ssh(f"cd {src} && {환경(태그, sha)} docker compose -p josun -f {설계도} build ai-server hunjang web 2>&1 | tail -n 25", 보이기=True)
     print(ssh(f"docker image ls --format '{{{{.Repository}}}}:{{{{.Tag}}}}  {{{{.Size}}}}' | grep ':{태그}'"))
     print(f"\n빌드 끝: {태그}\n  다음: make 그림자   (18000에서 먼저 시험)")
 
@@ -95,7 +122,7 @@ def 그림자(a):
     # 이력 DB는 지금 서비스 DB의 복사본(시험 제출이 진짜 이력에 섞이지 않게)
     ssh(f"""set -e
 mkdir -p ~/{자리}/data_shadow
-cp ~/josunEssayContest/hyeonkyeong/hunjang/data/hunjang.sqlite3 ~/{자리}/data_shadow/hunjang.sqlite3
+cp ~/{자리}/data/hunjang.sqlite3 ~/{자리}/data_shadow/hunjang.sqlite3
 cd {src} && {환경(태그, sha, HUNJANG_PORT=18000, HUNJANG_DATA=f'/home/dgu/{자리}/data_shadow')} \
   docker compose -p josun-shadow -f {설계도} up -d --no-deps hunjang""")
     기다림(18000)
@@ -125,7 +152,7 @@ def 올림(태그, sha, 서비스, 메모):
         보이기=True)
     if "vllm" in 서비스:
         기다림(8002, 900)
-    for s, p in (("ai-server", 8001), ("hunjang", 8000)):
+    for s, p in (("ai-server", 8001), ("hunjang", 8000), ("web", 8080)):
         if s in 서비스:
             기다림(p)
     판v = ssh(f"cat {src}/판/champion/판정보.json")
@@ -158,7 +185,9 @@ def 롤백(a):
     if not 앞:
         멈춤("배포기록에 지금과 다른 태그가 없습니다.")
     print(f"롤백: {지금} → {앞[1]} ({앞[3]})")
-    올림(앞[1], 앞[2], ["hunjang", "ai-server"], f"롤백({지금}에서)")
+    # 앞 판 이미지가 있는 서비스만 되돌린다(vllm은 태그가 없어 그대로). 화면(web)은 그 판에 있었을 때만
+    서비스 = [s for s in ("hunjang", "ai-server", "web") if s in 앞[4].split(",") or s in ("hunjang", "ai-server")]
+    올림(앞[1], 앞[2], 서비스, f"롤백({지금}에서)")
     print("\n롤백 끝. 확인: make 요청")
 
 

@@ -101,3 +101,23 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+
+  web:   # 앱 화면(브라우저로 http://210.94.172.166:8080). 화면은 서버 주소 :8000·:8001을 그대로 부른다
+    image: josun/web:${TAG:?TAG가 없습니다}
+    build:
+      context: ..
+      dockerfile: docker/web/Dockerfile
+      args: {IMAGE_TAG: "${TAG}", GIT_SHA: "${GIT_SHA:-unknown}"}
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      PORT: "${WEB_PORT:-8080}"
+    deploy:
+      resources:
+        limits: {cpus: "1", memory: 256m}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/health' % os.environ['PORT'], timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
