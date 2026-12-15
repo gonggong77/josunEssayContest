@@ -13,7 +13,10 @@ export AWS_ACCESS_KEY_ID ?= mlops
 export AWS_SECRET_ACCESS_KEY ?= mlops2026
 export PATH := $(HOME)/.local/bin:$(PATH)
 
-.PHONY: 도움말 설치 시험 서버상태
+포트 ?= 8000
+서비스 ?= hunjang ai-server
+
+.PHONY: 도움말 설치 시험 서버상태 판받기 빌드 그림자 그림자내리기 배포 롤백 배포기록 요청
 
 도움말: ## 이 목록
 	@echo "조선논술대전 MLOps — 쓸 수 있는 명령:"
@@ -32,3 +35,28 @@ export PATH := $(HOME)/.local/bin:$(PATH)
 	@ssh $(서버) 'nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader; ss -ltnH | awk "{print \$$4}" | grep -E ":(8000|8001|8002|18000)$$" || true; docker ps --filter label=com.docker.compose.project=josun --format "{{.Names}}  {{.Image}}  {{.Status}}"'
 	@curl -s -m5 http://$(서버주소):8000/version | python3 -c 'import sys,json; d=json.load(sys.stdin); r=d.get("registry") or {}; print("훈장님 8000:", r.get("name"), r.get("alias"), "버전", r.get("version"), "| 이미지", d.get("image_tag","(없음: nohup)"))' || echo "훈장님 8000 응답 없음"
 	@curl -s -m5 http://$(서버주소):8001/health | python3 -c 'import sys,json; d=json.load(sys.stdin); print("AI 서버 8001:", {k:v.get("loaded") for k,v in d.get("models",{}).items()})' || echo "AI 서버 8001 응답 없음"
+
+# ---------- ④ 모델 서빙 (주제 5~8, 20, 24) — 4090에 Docker Compose ----------
+판받기: ## 레지스트리 hunjang@champion 판(설정+프롬프트) 받기 → hyeonkyeong/hunjang/data/판/champion
+	cd $(HUNJANG) && ../../$(PY) mlops/register.py --내려받기 champion
+
+빌드: ## 지금 커밋 + champion 판으로 서버에서 이미지 빌드 (태그 p<판버전>-<커밋>)
+	$(PY) 도구/배포.py 빌드
+
+그림자: ## 새 훈장님 이미지를 18000에 따로 띄워 시험 (서비스 8000은 그대로)
+	$(PY) 도구/배포.py 그림자
+
+그림자내리기: ## 18000 그림자 내리기
+	$(PY) 도구/배포.py 그림자내리기
+
+배포: ## 이 태그로 서비스 올리기/바꾸기  [서비스="hunjang ai-server" | "vllm hunjang ai-server"]
+	$(PY) 도구/배포.py 배포 --서비스 $(서비스)
+
+롤백: ## 배포기록의 바로 앞 태그로 되돌리기 (판까지)
+	$(PY) 도구/배포.py 롤백
+
+배포기록: ## 언제 어떤 태그·판을 올렸는지 표
+	$(PY) 도구/배포.py 기록
+
+요청: ## 훈장님 API에 판·상태·형식 검사(422) 요청  [포트=8000|18000]
+	$(PY) 도구/요청.py --주소 $(서버주소) --포트 $(포트)
