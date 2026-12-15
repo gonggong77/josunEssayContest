@@ -26,6 +26,7 @@ if __name__ == "__main__":
     ap.add_argument("--실험", default="hunjang-훈장님")
     a = ap.parse_args()
     os.environ.setdefault("MLFLOW_TRACKING_URI", "http://localhost:5000")
+    os.environ["MLFLOW_ENABLE_ARTIFACTS_PROGRESS_BAR"] = "false"   # params.json 받을 때 진행 막대가 표를 가리지 않게
     c = MlflowClient()
     exp = c.get_experiment_by_name(a.실험)
     if not exp:
