@@ -74,6 +74,8 @@ if __name__ == "__main__":
         덮어쓰기["모델.생성.temperature"] = a.온도
     if a.최대토큰:
         덮어쓰기["모델.생성.max_tokens"] = a.최대토큰
+    if a.골든:   # 판에 남는 골든셋 이름도 같이 바꾼다(등록하면 계보 ③에 이 이름이 나온다)
+        덮어쓰기["추적.골든셋"] = f"mlops/golden/golden_{a.골든}.json"
     with tempfile.NamedTemporaryFile("w", suffix="_실험.yaml", delete=False, encoding="utf-8") as f:
         yaml.safe_dump(덮어쓰기, f, allow_unicode=True)
         덮어쓰기파일 = f.name
