@@ -78,8 +78,11 @@ def 화면만들기(sha):
     돌림(["tar", "xf", "-", "-C", str(out)], stdin=arc.stdout)
     arc.wait()
     win = 돌림(["wslpath", "-w", str(out / "app")])
-    돌림(["cmd.exe", "/c", f'mklink /J "{win}\\node_modules" "{노드모듈}"'], cwd="/mnt/c")
-    돌림(["cmd.exe", "/c", f'cd /d "{win}" && npm run build'], cwd="/mnt/c")
+    # cmd.exe에 따옴표를 인자로 넘기면 WSL을 거치며 깨진다 → bat 파일로 넘긴다
+    bat = out / "화면빌드.bat"
+    bat.write_text(f'@echo off\r\nmklink /J "{win}\\node_modules" "{노드모듈}" >nul || exit /b 1\r\n'
+                   f'cd /d "{win}" || exit /b 1\r\nnpm run build || exit /b 1\r\n', encoding="cp949")
+    돌림(["cmd.exe", "/c", 돌림(["wslpath", "-w", str(bat)])], cwd="/mnt/c")
     dist = out / "app" / "dist"
     if not (dist / "index.html").exists():
         멈춤(f"화면 빌드 결과가 없습니다: {dist}")
