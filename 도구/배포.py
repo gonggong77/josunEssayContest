@@ -91,7 +91,7 @@ def 그림자(a):
     ssh(f"""set -e
 mkdir -p ~/{자리}/data_shadow
 cp ~/josunEssayContest/hyeonkyeong/hunjang/data/hunjang.sqlite3 ~/{자리}/data_shadow/hunjang.sqlite3
-cd {src} && {환경(태그, sha, 훈장님포트=18000, 훈장님데이터=f'/home/dgu/{자리}/data_shadow')} \
+cd {src} && {환경(태그, sha, HUNJANG_PORT=18000, HUNJANG_DATA=f'/home/dgu/{자리}/data_shadow')} \
   docker compose -p josun-shadow -f {설계도} up -d --no-deps hunjang""")
     기다림(18000)
     print(f"그림자 훈장님(태그 {태그})이 18000에서 돕니다. 확인: make 요청 포트=18000")

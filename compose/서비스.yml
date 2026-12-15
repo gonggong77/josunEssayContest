@@ -85,13 +85,13 @@ services:
     restart: unless-stopped
     user: "1000:1000"
     environment:
-      PORT: "${훈장님포트:-8000}"
+      PORT: "${HUNJANG_PORT:-8000}"
     depends_on:
       vllm: {condition: service_healthy}
     volumes:
       - /home/dgu/josunEssayContest/.env:/app/.env:ro                       # CLAUDE·바른 API·사전 키
       - /home/dgu/josunEssayContest/tools/krdict_cache.json:/app/tools/krdict_cache.json:ro
-      - ${훈장님데이터:-/home/dgu/josun_deploy/data}:/app/hyeonkyeong/hunjang/data   # 이력·계정 DB(hunjang.sqlite3)
+      - ${HUNJANG_DATA:-/home/dgu/josun_deploy/data}:/app/hyeonkyeong/hunjang/data   # 이력·계정 DB(hunjang.sqlite3)
     deploy:
       resources:
         limits: {cpus: "8", memory: 6g}
