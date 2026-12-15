@@ -46,8 +46,8 @@ export PATH := $(HOME)/.local/bin:$(PATH)
 실험목록: ## 골든게이트 실행을 최근 것부터 표로  [개수=10]
 	@$(PY) 도구/실험목록.py --개수 $(개수)
 
-등록: ## 초록불 실행을 레지스트리 hunjang에 새 버전으로  [실행=0123abcd]
-	cd $(HUNJANG) && ../../$(PY) mlops/register.py --올리기 $(if $(실행),--실행 $(실행))
+등록: ## 초록불 실행을 레지스트리 hunjang에 새 버전으로. 실험 덮어쓰기는 champion 판 값으로 되돌림  [실행=0123abcd 남길=추적.골든셋]
+	cd $(HUNJANG) && ../../$(PY) mlops/register.py --올리기 $(if $(실행),--실행 $(실행)) --기준판 data/판/champion/params.yaml $(if $(남길),--남길 $(남길))
 
 견주기: ## 후보 실행을 지금 champion 실행과 나란히 보고 판정을 남김  [후보=0123abcd 기준=0]
 	$(PY) 도구/견주기.py --후보 $(후보) $(if $(기준),--기준 $(기준))

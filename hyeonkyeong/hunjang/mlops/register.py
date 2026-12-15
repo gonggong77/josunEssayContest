@@ -37,6 +37,8 @@ def main():
     ap.add_argument("--별칭", default=None)
     ap.add_argument("--버전", default=None)
     ap.add_argument("--승인", default=None, help="승인한 사람 이름(별칭을 붙일 때 필수)")
+    ap.add_argument("--기준판", default=None, help="--올리기 때 실험 덮어쓰기를 되돌릴 기준 params.yaml(보통 data/판/champion/params.yaml)")
+    ap.add_argument("--남길", default=None, help="되돌리지 않고 실험 값으로 남길 키, 쉼표로(예: 추적.골든셋)")
     ap.add_argument("--목록", action="store_true")
     ap.add_argument("--내려받기", default=None, help="별칭 이름(예: champion)")
     a = ap.parse_args()
@@ -71,6 +73,23 @@ def main():
             run = max(cand, key=score)
         art = mlflow.artifacts.download_artifacts(run_id=run.info.run_id, artifact_path="params.json")
         p = json.load(open(art, encoding="utf-8"))
+        if a.기준판:   # 실험 때만 얹은 덮어쓰기(터널 주소·목업 등)는 기준 판 값으로 되돌리고, --남길 키만 실험 값으로 둔다
+            import yaml
+            기준 = yaml.safe_load(open(a.기준판, encoding="utf-8"))
+            남길 = set(filter(None, (a.남길 or "").split(",")))
+            for 키 in (p.get("_service_overrides") or {}).get("keys", []):
+                if 키 in 남길:
+                    continue
+                *길, 끝 = 키.split(".")
+                원, 새 = 기준, p
+                for k in 길:
+                    원, 새 = (원 or {}).get(k), 새.setdefault(k, {})
+                if isinstance(원, dict) and 끝 in 원:
+                    새[끝] = 원[끝]
+                else:
+                    새.pop(끝, None)
+                print(f"  판에서 되돌림: {키} → {새.get(끝, '(없음)')!r}")
+            p["_service_overrides"] = {"되돌림_기준판": str(a.기준판), "남긴_키": sorted(남길)}
         v = p["프롬프트"]["버전"]
         tmp = Path(tempfile.mkdtemp())
         import yaml
