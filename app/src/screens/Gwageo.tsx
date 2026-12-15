@@ -1,10 +1,10 @@
 import { useNavigate } from 'react-router-dom';
 import { WEEKLY_CHAEKMUN } from '../data/sample';
 import { currentWeek, deadlineLabel, hanjaNum, isClosed, splitChaekmun, useNow, weekIndex } from '../data/gwageoWeek';
-import { Screen } from '../components/ui';
+import { Screen, useMoreBelow } from '../components/ui';
 import { gwageoDone, gwageoDrafts, purgeClosedDrafts, setDraft } from '../store';
 import { useToast } from '../components/ui';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 
 const topicOf = (week: number) => WEEKLY_CHAEKMUN[weekIndex(week, WEEKLY_CHAEKMUN.length)];
 
@@ -77,18 +77,7 @@ function Banner({ round }: { round: number }) {
 
 // 제시문·문제 칸: 화면에 다 들어가지 않으면 칸 안에서만 스크롤한다(칸 이름은 고정)
 function QBox({ kind, label, children }: { kind: 'passage' | 'question'; label: string; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [more, setMore] = useState(false);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const check = () => setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 4);
-    check();
-    const ro = new ResizeObserver(check);
-    ro.observe(el);
-    el.addEventListener('scroll', check, { passive: true });
-    return () => { ro.disconnect(); el.removeEventListener('scroll', check); };
-  }, []);
+  const [ref, more] = useMoreBelow<HTMLDivElement>();
   return (
     <section className={`qbox ${kind}`} aria-label={label}>
       <div className="qlabel"><span>{label}</span>{more && <span className="qmore">아래로 더 있어요 ↓</span>}</div>

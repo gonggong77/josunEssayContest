@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { GRADE_INFO, type Ranking } from '../api/services';
@@ -28,6 +28,23 @@ export function Screen({ title, back, onBack, right, children, bottom, tabs, fil
       {tabs && <TabBar />}
     </div>
   );
+}
+
+/** 칸 안에서 스크롤할 내용이 아래에 더 남았는지(“아래로 더 있어요” 표시·아래쪽 흐림용). deps가 바뀌면(보여 주는 글이 바뀌면) 다시 잰다. */
+export function useMoreBelow<T extends HTMLElement>(deps: unknown[] = []): [RefObject<T | null>, boolean] {
+  const ref = useRef<T>(null);
+  const [more, setMore] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 4);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    el.addEventListener('scroll', check, { passive: true });
+    return () => { ro.disconnect(); el.removeEventListener('scroll', check); };
+  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
+  return [ref, more];
 }
 
 // 하단 플로팅 탭 바(토스형). 예전 ☰ 사이드 메뉴의 다섯 항목을 그대로 옮겼다.

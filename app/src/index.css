@@ -263,3 +263,10 @@ input, textarea { font: inherit; color: inherit; }
 .dg-flag { position: absolute; top: 6px; right: 8px; font-size: 10px; color: #9a3524; }
 /* 원고지: 줄 첫 칸에 못 오는 문장부호를 앞 줄 끝 칸 오른쪽 아래에 붙여 쓴다(U3) */
 .wg-hang { position: absolute; right: 1px; bottom: 1px; font-size: .8em; line-height: 1; }
+
+/* 글 제출 이력 · 서당 원문 칸: 남는 높이를 채우고 칸 안에서만 스크롤(아래 버튼은 .bottom에 고정) */
+.content.fill > .textbox { flex: 1 1 auto; min-height: 110px; }
+.textbox { position: relative; display: flex; flex-direction: column; background: #fffdf8; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.textbox-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px; font-size: 14px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: #d9cfc0 transparent; }
+.textbox-scroll.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 32px), transparent); mask-image: linear-gradient(#000 calc(100% - 32px), transparent); }
+.textbox-more { position: absolute; right: 10px; bottom: 6px; padding: 1px 8px; border-radius: 999px; background: rgba(255, 253, 248, .95); font-size: 10.5px; color: var(--ink2); pointer-events: none; }
