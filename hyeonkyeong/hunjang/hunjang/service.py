@@ -44,7 +44,9 @@ class Runtime:
                 "diagram_key": self._diagram_version(),
                 "registry": {"name": p["추적"]["등록이름"], "alias": p.get("_registry_alias"), "version": p.get("_registry_version"),
                              "run_id": p.get("_registry_run")},
-                "service_overrides": p.get("_service_overrides")}
+                "service_overrides": p.get("_service_overrides"),
+                # 컨테이너로 띄웠을 때(4090 Compose) 이미지 태그와 코드 커밋. nohup으로 띄우면 None (계보 다섯 번호의 하나)
+                "image_tag": os.environ.get("IMAGE_TAG"), "git_sha": os.environ.get("GIT_SHA")}
 
     def _diagram_version(self):
         c = diagram_key.settings(self.params)

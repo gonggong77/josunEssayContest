@@ -7,6 +7,7 @@ import type { ActionResponse, DiagramOp, DiagramView, Piece } from '../api/types
 import { buildTree, canLinkFrom, linkTargets, noteFor, roleStyle, type Note, type TreeNode } from './diagramModel';
 import { Sheet } from './ui';
 import Face from './Face';
+import OriginalPeek from './OriginalPeek';
 
 function PieceBox({ view, p, selected, target, linking, onTap }: {
   view: DiagramView; p: Piece; selected: boolean; target: boolean; linking: boolean; onTap: () => void;
@@ -25,8 +26,9 @@ function PieceBox({ view, p, selected, target, linking, onTap }: {
   );
 }
 
-export default function DiagramBoard({ lessonId, initial, onEnded, onClose }: {
+export default function DiagramBoard({ lessonId, initial, submissionId, onEnded, onClose }: {
   lessonId: string; initial?: DiagramView; onEnded: (r: ActionResponse) => void; onClose: () => void;
+  submissionId?: string; // 수업 받는 내 글(오른쪽 위 동그라미로 원문을 볼 수 있게)
 }) {
   const [view, setView] = useState<DiagramView | null>(initial ?? null);
   const [sel, setSel] = useState<string | null>(null);
@@ -95,7 +97,7 @@ export default function DiagramBoard({ lessonId, initial, onEnded, onClose }: {
       <div className="header">
         <div><button className="iconbtn" onClick={onClose} aria-label="닫기">✕</button></div>
         <h1>도식 수업</h1>
-        <div className="right"><span className="tag blue">힌트 {view.stage}/4</span></div>
+        <div className="right" style={{ alignItems: 'center', gap: 8 }}><span className="tag blue">힌트 {view.stage}/4</span><OriginalPeek submissionId={submissionId} /></div>
       </div>
       <div className="content">
         {view.instruction && <div className="msg" style={{ maxWidth: '100%', marginBottom: 10 }}><Face sp="structure" ch="珥" /><div className="col"><div className="name">이이 선생</div><div className="bubble them">{view.instruction}</div></div></div>}

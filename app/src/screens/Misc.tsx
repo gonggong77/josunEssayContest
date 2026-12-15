@@ -3,7 +3,8 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/backend';
 import { getConfig, setConfig, type AppConfig, evalModeLabel } from '../api/config';
 import type { Source, SubmissionDetail, SubmissionSummary } from '../api/types';
-import { aiHealth, gradeOf, GRADE_INFO } from '../api/services';
+import { aiHealth, gradeOf, gradeOfAvg } from '../api/services';
+import { getAuth, logout, otherAnswer, otherAnswers, toggleLike, type OtherAnswer, type OtherCard } from '../api/auth';
 import Wongoji from '../components/Wongoji';
 import EvaluatingView from '../components/EvaluatingView';
 import { Mapae } from '../components/Mapae';
@@ -11,7 +12,7 @@ import SeodangSteps from '../components/SeodangSteps';
 import { MemoBar, MemoTab, useMemos, ago, type MemoSession } from '../components/Memo';
 import { reviseMemoSession } from './reviseMemo';
 import { Dialog, ErrorBox, Loading, Screen, Seal, Sheet, useMoreBelow } from '../components/ui';
-import { weekOf } from '../data/gwageoWeek';
+import { currentWeek, GWAGEO_START_DATE, useNow, weekOf } from '../data/gwageoWeek';
 import { clearMemos, handoff, reviseMemoKey } from '../store';
 import { useSubmission } from './Result';
 
@@ -257,29 +258,74 @@ export function AnswerView() {
   );
 }
 
-// ---------- 다른 사람 글 보기 (MVP 이후) ----------
+// ---------- 다른 사람의 답안(과거시험, 마감된 회차만) ----------
 export function Others() {
-  const sample = [
-    { n: '붓끝의 선비', p: 'AI가 그린 그림에 붓을 쥔 손은 …', top: 0.1, like: 48 },
-    { n: '달빛 서생', p: '창작의 본질이 의도라면 …', top: 2.1, like: 31 },
-    { n: '새벽 학자', p: '저작권은 사람을 지키는 …', top: 12.4, like: 27 },
-  ];
+  const nav = useNavigate();
+  const now = useNow();
+  // Rank에서 넘어오면 그 회차, 아니면 마감된 가장 최근 회차
+  const st = (useLocation().state ?? {}) as { week?: number };
+  const week = st.week ?? currentWeek(now) - 1;
+  const [data, setData] = useState<{ closed: boolean; answers: OtherCard[] } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const server = getConfig().mode === 'server';
+  const load = () => { setErr(null); if (server && week >= 1) otherAnswers(week).then(setData).catch(e => setErr(e.message)); };
+  useEffect(load, [week]);
+  const opensAt = new Date(Date.parse(GWAGEO_START_DATE) + week * 7 * 86400000 - 1).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
   return (
-    <Screen tabs title="다른 사람의 답안">
-      <div className="notice" style={{ marginBottom: 12 }}>MVP 이후 기능이에요. 지금은 화면 예시만 보여 줘요.</div>
-      <div className="list">
-        {sample.map(s => { const g = gradeOf(s.top); return (
-          <div key={s.n} className="card" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-            <div style={{ flex: 1 }}><b className="small">{s.n}</b><div style={{ background: '#fffdf8', borderRadius: 8, padding: '6px 10px', margin: '6px 0', color: 'var(--ink2)', fontSize: 13 }}>{s.p}</div><span className="tag">♥ 추천 {s.like}</span> <span className="tag">상위 {s.top}%</span></div>
-            <div style={{ flex: 'none', textAlign: 'center' }}><Seal grade={g} /><div className="small">{g}</div><div className="small muted">{GRADE_INFO[g].seal}</div></div>
-          </div>); })}
+    <Screen tabs={!st.week} back={!!st.week} title="다른 사람의 답안">
+      {!server ? <div className="notice">다른 사람의 답안은 [설정]에서 훈장님 서버 모드로 바꾸면 볼 수 있어요.</div>
+        : week < 1 ? <div className="card muted" style={{ textAlign: 'center' }}>제1회 과거시험이 마감되면 다른 사람의 답안이 공개돼요.</div>
+        : <>
+          <div className="small muted" style={{ marginBottom: 8 }}>제{week}회 과거시험</div>
+          {err && <ErrorBox error={err} onRetry={load} />}
+          {!data && !err && <Loading />}
+          {data && !data.closed && <div className="card muted" style={{ textAlign: 'center' }}>제{week}회 답안은 {opensAt} 마감 뒤에 공개돼요.</div>}
+          {data?.closed && data.answers.length === 0 && <div className="card muted" style={{ textAlign: 'center' }}>이 회차에 공개된 답안이 없어요.</div>}
+          <div className="list">
+            {data?.closed && data.answers.map(s => { const g = gradeOfAvg(s.avg); return (
+              <button key={s.submission_id} className="card" style={{ display: 'flex', gap: 10, alignItems: 'center', textAlign: 'left' }} onClick={() => nav(`/others/${s.submission_id}`)}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <b className="small">{s.display_name}</b>{s.mine && <span className="tag" style={{ marginLeft: 6 }}>내 글</span>}
+                  <div style={{ background: '#fffdf8', borderRadius: 8, padding: '6px 10px', margin: '6px 0', color: 'var(--ink2)', fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.text_preview} …</div>
+                  <span className="tag" style={s.liked ? { color: 'var(--red)' } : undefined}>♥ 추천 {s.likes}</span>
+                </div>
+                <div style={{ flex: 'none', textAlign: 'center' }}><Seal grade={g} /><div className="small">{g}</div></div>
+              </button>); })}
+          </div>
+        </>}
+    </Screen>
+  );
+}
+
+export function OtherAnswerView() {
+  const { id } = useParams();
+  const [d, setD] = useState<OtherAnswer | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (id) otherAnswer(id).then(setD).catch(e => setErr(e.message)); }, [id]);
+  const like = async () => {
+    if (!d || busy) return;
+    setBusy(true); setErr(null);
+    try { const r = await toggleLike(d.submission_id); setD({ ...d, ...r }); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  if (!d) return <Screen back title="다른 사람의 답안">{err ? <ErrorBox error={err} /> : <Loading />}</Screen>;
+  return (
+    <Screen back title={`${d.display_name}의 답안`} sun={false}
+      bottom={d.mine ? undefined : <button className={`btn ${d.liked ? 'red' : 'light'}`} disabled={busy} onClick={like}>♥ {d.liked ? '추천함' : '추천하기'} · {d.likes}</button>}>
+      <div className="card" style={{ padding: '10px 14px', marginBottom: 10, display: 'flex', gap: 8 }}><b style={{ color: 'var(--red)', flex: 'none' }} className="small">논제</b><span className="serif small">{d.topic_text}</span></div>
+      <div className="chips" style={{ gap: 4, marginBottom: 10 }}>
+        {AREAS.map(a => <span key={a} className="tag" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{a} <Mapae score={d.area_avg[a]} size={16} /></span>)}
       </div>
+      {d.comments.전반 && <div className="card small" style={{ marginBottom: 10 }}>{d.comments.전반}</div>}
+      <Wongoji value={d.text} readOnly note={`제${d.week}회 과거시험 · 읽기 전용`} minRows={10} />
+      {err && <ErrorBox error={err} />}
     </Screen>
   );
 }
 
 // ---------- 설정 ----------
 export function Settings() {
+  const nav = useNavigate();
   const [c, setC] = useState<AppConfig>(getConfig());
   const [health, setHealth] = useState<string | null>(null);
   const [aiStatus, setAiStatus] = useState<string | null>(null);
@@ -322,6 +368,13 @@ export function Settings() {
         <button className="btn light sm" onClick={checkAi}>AI 서버 연결 확인</button>
         {aiStatus && <div className="small">{aiStatus}</div>}
       </div>
+      {c.mode === 'server' && <div className="card list" style={{ marginTop: 12 }}>
+        <div className="row" style={{ alignItems: 'center' }}>
+          <div><b>계정</b><div className="small muted">{getAuth() ? `${getAuth()!.display_name} (${getAuth()!.username})` : '로그인 안 함'}</div></div>
+          {getAuth() ? <button className="btn light sm" style={{ width: 'auto' }} onClick={() => { logout(); nav('/login'); }}>로그아웃</button>
+            : <button className="btn dark sm" style={{ width: 'auto' }} onClick={() => nav('/login')}>로그인</button>}
+        </div>
+      </div>}
       <div className="card list" style={{ marginTop: 12 }}>
         <label>이름(훈장님이 부르는 이름)<input style={field} value={c.studentName} onChange={e => upd({ studentName: e.target.value })} /></label>
         <label>학생 ID<input style={field} value={c.studentId} onChange={e => upd({ studentId: e.target.value.trim() })} /></label>

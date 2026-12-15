@@ -279,6 +279,23 @@ input, textarea { font: inherit; color: inherit; }
 .result-grade .top { color: var(--red); font-size: 24px; font-weight: 700; line-height: 1.15; }
 .content.fill > .result-review { flex-shrink: 1; min-height: 64px; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px; }
 
+/* 도식 수업 · 내 글 원문 보기: 오른쪽 위 작은 동그라미 → 위에서 내려오는 패널(카톡 공지처럼) */
+.peek-btn { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--paper2); color: var(--ink2); box-shadow: var(--shadow); border: 1px solid var(--line); transition: background .15s, color .15s, transform .08s; }
+.peek-btn svg { width: 18px; height: 18px; }
+.peek-btn:active { transform: scale(.92); }
+.peek-btn.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.peek-scrim { position: absolute; inset: 0; z-index: 45; background: rgba(30, 24, 20, .28); animation: fade .15s; }
+.peek-panel { position: absolute; left: 8px; right: 8px; top: calc(var(--sat) + 8px); max-height: 62%; display: flex; flex-direction: column; background: var(--paper2); border-radius: 18px; box-shadow: 0 12px 32px rgba(40, 28, 18, .25); padding: 12px 14px 0; animation: peek-down .28s cubic-bezier(.2, .9, .3, 1); }
+@keyframes peek-down { from { opacity: 0; transform: translateY(-16px); } }
+.peek-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.peek-head b { font-size: 15px; }
+.peek-head .muted { font-size: 11px; }
+.peek-x { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; color: var(--ink2); }
+.peek-topic { display: flex; gap: 6px; align-items: flex-start; margin-bottom: 8px; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.peek-topic .tag { flex: none; }
+.peek-text { flex: 1; min-height: 60px; overflow-y: auto; overscroll-behavior: contain; padding: 10px 12px 14px; margin: 0 -14px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.85; white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: #d9cfc0 transparent; }
+.peek-text.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 32px), transparent); mask-image: linear-gradient(#000 calc(100% - 32px), transparent); }
+
 /* ───────── 움직임: 짧고 차분하게(0.2~0.9초). 움직임 줄이기 설정이면 맨 아래에서 모두 끈다 ───────── */
 @keyframes screen-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
@@ -329,6 +346,6 @@ button.card:active { transform: scale(.985); box-shadow: 0 2px 8px rgba(80, 60, 
 
 @media (prefers-reduced-motion: reduce) {
   .content, .rise, .content .list > *, .tab.on svg, .banner .banner-pole, .banner .banner-drop, .tassel, .btn.sheen::after,
-  .fl-stem, .fl-bloom, .seal.big, .sheet, .dialog, .toast { animation: none !important; }
+  .fl-stem, .fl-bloom, .seal.big, .sheet, .dialog, .toast, .peek-panel, .peek-scrim { animation: none !important; }
   .tab-ind, button.card { transition: none; }
 }

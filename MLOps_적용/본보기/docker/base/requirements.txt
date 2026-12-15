@@ -1,0 +1,27 @@
+# 학생 PC 기본 이미지 (mlops-base). 버전은 2026-10-23 기준 고정.
+pandas==2.3.*
+numpy<3
+pyarrow>=19
+scikit-learn==1.9.*
+lightgbm==4.7.*
+mlflow==3.17.*
+psycopg2-binary
+boto3
+optuna==5.0.*
+optuna-dashboard
+shap==0.54.*
+matplotlib
+ydata-profiling==4.18.*
+dvc[s3]==3.67.*
+fastapi==0.161.*
+uvicorn[standard]
+httpx
+pydantic>=2
+pyyaml
+streamlit==1.66.*
+jupyterlab
+ipywidgets
+pytest
+ruff
+pre-commit
+requests

@@ -753,7 +753,8 @@ def completion_block(state, lid):
     answers = lesson_answers(state, lid)
     ev = state["eval_json"]
     msgs = state.get("messages") or []
-    nth = sum(1 for m in msgs[lesson_begin(state, lid):] if m["role"] == "assistant" and m.get("complete_refused"))
+    # graph.py의 칭찬 막기(judged)와 같이 센다: 한쪽만 세면 두 길을 오가며 같은 말이 되풀이된다(12/15 골든 G08)
+    nth = sum(1 for m in msgs[lesson_begin(state, lid):] if m["role"] == "assistant" and (m.get("complete_refused") or m.get("judged")))
     if l["teacher"] == "expression":
         sp = state.get("spell_last") or {}
         if sp.get("lesson") == lid and sp.get("target") == "essay" and not sp.get("all_errors"):

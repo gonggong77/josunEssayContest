@@ -334,7 +334,8 @@ def quotes_essay(text, sents):
 
 def fill_target(text, clause, sents):
     """반환 (고친 말, 넣었나). clause: "자네 글의 N번째 문장 '…'를 다시 보게." 질문(?)이 있고 글 문장을 하나도 안 따왔을 때만."""
-    if not text or not clause or "?" not in text or quotes_essay(text, sents):
+    # 짚을 말이 논제일 때(글 문장이 아님) 모델이 이미 그 말을 했으면 또 넣지 않는다(12/15 연기 시험: "논제는 …" 두 번)
+    if not text or not clause or "?" not in text or quotes_essay(text, sents) or clause in text:
         return text, False
     parts = re.split(r"(?<=[.?!])\s+", text.strip())
     qi = next(i for i, p in enumerate(parts) if "?" in p)

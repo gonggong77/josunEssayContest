@@ -24,6 +24,15 @@ CREATE TABLE IF NOT EXISTS submissions (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_sub_student ON submissions(student_id, id);
+-- 로그인·다른 사람 답안 추천(accounts.py)
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT NOT NULL UNIQUE,
+  pw_hash TEXT NOT NULL,
+  display_name TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS likes (submission_id INTEGER NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (submission_id, user_id));
 """
 
 

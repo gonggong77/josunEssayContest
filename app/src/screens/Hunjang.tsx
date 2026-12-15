@@ -209,6 +209,9 @@ export default function Hunjang() {
   const seen = new Set<Speaker>();
   const plan = turn?.lesson_plan?.lessons ?? [];
   const canType = mode === 'chat' && !busy;
+  // 고르기 카드·'네, 배우겠습니다' 버튼은 누른 순간 할 일을 다 했으므로, 서버 답(스승을 모셔 오는 동안)을 기다리는 동안에는 숨긴다
+  const choosing = mode === 'choose_items' && !busy;
+  const confirming = mode === 'confirm_start' && !busy;
   const panel = panelScores(firstScores, turn, reeval);
 
   return (
@@ -218,10 +221,10 @@ export default function Hunjang() {
         {panel.scores.length > 0 && <EvalPanel scores={panel.scores} revised={panel.revised} open={evalOpen} onToggle={toggleEval} onMore={() => { const id = panel.submissionId ?? subId; if (id) nav(`/result/${id}`); }} />}
       </>}
       title="서당"
-      bottom={mode === 'confirm_start' ? (
+      bottom={confirming ? (
         <button className="btn dark" disabled={busy} onClick={() => send(turn?.ui.confirm_label || '네')}>{turn?.ui.confirm_label || '네, 배우겠습니다'}</button>
-      ) : mode === 'chat' || mode === 'choose_items' || mode === 'wait' ? (
-        <div className="inputbar"><input disabled={!canType} value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && q.trim() && send(q.trim())} placeholder={mode === 'choose_items' ? '위에서 배울 항목을 고르세요' : `${PERSONA[persona].name}께 말해 보세요`} /><button className="send" disabled={!canType || !q.trim()} onClick={() => send(q.trim())}>↑</button></div>
+      ) : mode === 'chat' || mode === 'choose_items' || mode === 'wait' || busy ? (
+        <div className="inputbar"><input disabled={!canType} value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && q.trim() && send(q.trim())} placeholder={choosing ? '위에서 배울 항목을 고르세요' : `${PERSONA[persona].name}께 말해 보세요`} /><button className="send" disabled={!canType || !q.trim()} onClick={() => send(q.trim())}>↑</button></div>
       ) : undefined}>
       {plan.length > 0 && !revealing && (
         <div className="tabs" style={{ marginBottom: 4 }}>
@@ -242,7 +245,7 @@ export default function Hunjang() {
         {(busy || (revealing && msgs[shown].speaker !== 'student')) && <div className="msg"><span className="face-gap" /><div className="bubble them"><span className="typing"><i /><i /><i /></span></div></div>}
         {err && <ErrorBox error={err} onRetry={() => setErr(null)} />}
 
-        {mode === 'choose_items' && turn?.ui.candidates && (
+        {choosing && turn?.ui.candidates && (
           <div className="card">
             <div className="small muted" style={{ marginBottom: 8 }}>배우고 싶은 항목을 고르세요 (여러 개 가능)</div>
             <div className="chips">
@@ -315,7 +318,7 @@ export default function Hunjang() {
             </div>
           </div>
         )}>
-          <DiagramBoard lessonId={turn.ui.lesson_id} initial={turn.ui.view} onClose={() => setDiagram(false)} onEnded={onDiagramEnd} />
+          <DiagramBoard lessonId={turn.ui.lesson_id} initial={turn.ui.view} submissionId={subId ?? turn.submission_id} onClose={() => setDiagram(false)} onEnded={onDiagramEnd} />
         </ErrorBoundary>
       </Portal>}
       {leaveAsk && <Dialog title="서당을 나갈까요?" body="오늘 수업을 마치고 나가요. 이 답안은 글 제출 이력에서 다시 서당으로 가져올 수 있어요." ok="나가기" cancel="더 배우기" onCancel={() => setLeaveAsk(false)} onOk={leave} />}

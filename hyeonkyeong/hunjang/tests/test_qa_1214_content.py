@@ -52,6 +52,16 @@ def test_q3_already_quoted_is_left_alone():
     assert fill_target(t, "자네 글의 4번째 문장 '기술은 좋은 것이다'를 다시 보게.", [(i, x) for i, x in [(12, "신기했다.")]]) == (t, False)
 
 
+def test_fill_target_topic_clause_not_doubled():
+    """짚을 말이 논제 문장이고 모델이 이미 그 말을 했으면 또 붙이지 않는다(12/15 연기 시험)."""
+    from hunjang.fill import fill_target
+    clause = "논제는 '기술은 사람을 행복하게 하는가' 하고 물었네."
+    t = clause + " 이 문제를 남들과 다르게 본다면 어떻게 보겠나?"
+    assert fill_target(t, clause, [(1, "기술은 편리하다.")]) == (t, False)
+    out, put = fill_target("이 문제를 남들과 다르게 본다면 어떻게 보겠나?", clause, [(1, "기술은 편리하다.")])
+    assert put and out.count(clause) == 1
+
+
 # ---------------- Q4: 논제와 어긋난 글을 첫 수업에서 짚고, 약한 답을 통과시키지 않는다 ----------------
 def test_q4_off_topic_said_at_first_lesson():
     rt, sid, r = open_session("sub_000039")
