@@ -42,17 +42,18 @@ const pathOf = ([p0, p1, p2, p3]: Bez) => `M${p0} C${p1} ${p2} ${p3}`;
 // 꽃 한 송이(Figma '어사화 꽃' 120×120 기준)
 const PETALS: Pt[] = [[60, 33], [86, 52], [76, 82], [44, 82], [34, 52]];
 const SHINES: Pt[] = [[55, 20.5], [86, 43.5], [74, 80.5], [36, 80.5], [24, 43.5]];
-function Blossom({ x, y, size, k }: { x: number; y: number; size: number; k: keyof typeof COLORS }) {
+function Blossom({ x, y, size, k, delay }: { x: number; y: number; size: number; k: keyof typeof COLORS; delay: number }) {
   const { fill, line } = COLORS[k];
   const s = size / 120;
   return (
-    <g transform={`translate(${x - size / 2} ${y - size / 2}) scale(${s})`}>
+    // 바깥 g는 자리(SVG transform), 안쪽 g는 피어나는 움직임(CSS transform) — 둘을 한 g에 두면 CSS가 자리를 덮어쓴다
+    <g transform={`translate(${x - size / 2} ${y - size / 2}) scale(${s})`}><g className="fl-bloom" style={{ animationDelay: `${delay}s` }}>
       {PETALS.map(([cx, cy], i) => <circle key={`o${i}`} cx={cx} cy={cy} r={23} fill={fill} stroke={line} strokeWidth={4} />)}
       {PETALS.map(([cx, cy], i) => <circle key={`i${i}`} cx={cx} cy={cy} r={19} fill={fill} />)}
       {SHINES.map(([cx, cy], i) => <ellipse key={`s${i}`} cx={cx} cy={cy} rx={4} ry={2.6} fill="#fff" />)}
       <circle cx={60} cy={60} r={12} fill="#fff3cf" stroke={line} strokeWidth={4} />
       <circle cx={60.5} cy={60.5} r={3.5} fill={line} />
-    </g>
+    </g></g>
   );
 }
 
@@ -61,17 +62,18 @@ const HAT = { fill: '#3f3936', line: '#313233' };
 export default function Flower({ areas }: { areas: { 표현: number; 구성: number; 내용: number } }) {
   return (
     <svg viewBox="0 0 900 740" style={{ width: '100%', maxWidth: 340, display: 'block', margin: '0 auto' }} role="img" aria-label="화원: 어사화를 꽂은 복두">
-      {STEMS.map(({ k, c }) => {
+      {STEMS.map(({ k, c }, si) => {
         const avg = Math.max(0, Math.min(3, areas[k]));
         const len = 0.35 + 0.65 * (avg / 3); // 줄기 길이(곡선의 몇 %까지)
         const n = Math.max(1, Math.round(1 + avg * 3)); // 꽃 수 1~10
         const stem = head(c, len);
         return (
           <g key={k}>
-            <path d={pathOf(stem)} fill="none" stroke="#3a2a10" strokeWidth={12} strokeLinecap="round" />
-            <path d={pathOf(stem)} fill="none" stroke="#c9a24e" strokeWidth={6} strokeLinecap="round" />
+            {/* 줄기가 모자에서 뻗어 나가고(그리기), 그 길을 따라 꽃이 차례로 핀다 */}
+            <path className="fl-stem" pathLength={1} style={{ animationDelay: `${0.15 + si * 0.12}s` }} d={pathOf(stem)} fill="none" stroke="#3a2a10" strokeWidth={12} strokeLinecap="round" />
+            <path className="fl-stem" pathLength={1} style={{ animationDelay: `${0.15 + si * 0.12}s` }} d={pathOf(stem)} fill="none" stroke="#c9a24e" strokeWidth={6} strokeLinecap="round" />
             {spread(stem, n, 0.22).map(([x, y], i) => ( // 모자 위쪽부터 줄기 끝까지 고르게
-              <Blossom key={i} x={x + (i % 2 ? 6 : -6)} y={y} size={84 - (14 * i) / Math.max(1, n - 1)} k={k} />
+              <Blossom key={i} x={x + (i % 2 ? 6 : -6)} y={y} size={84 - (14 * i) / Math.max(1, n - 1)} k={k} delay={0.35 + si * 0.12 + (0.55 * i) / Math.max(1, n - 1)} />
             ))}
           </g>
         );

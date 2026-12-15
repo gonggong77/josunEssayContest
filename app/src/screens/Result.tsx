@@ -1,5 +1,5 @@
 // 평가 결과(화원·등급·상위 %·총평) / 평가 상세보기 / 내 위치(상위 %)
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/backend';
 import type { Area, SubmissionDetail } from '../api/types';
@@ -7,7 +7,7 @@ import { GRADES, GRADE_INFO, rankingOf } from '../api/services';
 import { RUBRIC } from '../api/rubric';
 import Flower from '../components/Flower';
 import { Mapae, MapaeLabel } from '../components/Mapae';
-import { AREA_COLOR, ErrorBox, Loading, Screen, Seal, Sheet } from '../components/ui';
+import { AREA_COLOR, CountUp, ErrorBox, Loading, Screen, Seal, Sheet } from '../components/ui';
 
 export function useSubmission(id?: string) {
   const [d, setD] = useState<SubmissionDetail | null>(null);
@@ -44,11 +44,11 @@ export default function Result() {
         <div style={{ margin: '6px 0 14px' }}>
           {/* 1줄: 등급 + 도장(가운데) / 2줄: 응시자·상위 %·도움말(가운데) */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-            <span className="serif" style={{ fontSize: 36, fontWeight: 700 }}>{rank.grade}</span>
+            <span className="serif rise" style={{ fontSize: 36, fontWeight: 700, '--d': '.35s' } as CSSProperties}>{rank.grade}</span>
             <Seal grade={rank.grade} big />
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 8 }}>
-            <div style={{ textAlign: 'center' }}><div className="small muted">응시자 {rank.examinees.toLocaleString()}명 중 상위</div><div className="serif" style={{ color: 'var(--red)', fontSize: 26, fontWeight: 700 }}>{rank.parts[3].top}%</div></div>
+            <div style={{ textAlign: 'center' }}><div className="small muted">응시자 {rank.examinees.toLocaleString()}명 중 상위</div><div className="serif" style={{ color: 'var(--red)', fontSize: 26, fontWeight: 700 }}><CountUp to={rank.parts[3].top} delay={700} />%</div></div>
             <button className="iconbtn" style={{ width: 28, height: 28, fontSize: 13 }} onClick={() => setGuide(true)}>?</button>
           </div>
         </div>
