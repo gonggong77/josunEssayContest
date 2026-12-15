@@ -12,7 +12,7 @@ import { getConfig } from '../config';
 
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const now = () => new Date().toISOString();
-const NAMES: Record<Speaker, string> = { hunjang: '훈장님', expression: '표현 스승', structure: '이이 선생', manuscript: '원고지 스승', student: '나' };
+const NAMES: Record<Speaker, string> = { hunjang: '훈장님', expression: '주시경 선생', structure: '정약용 선생', manuscript: '원고지 스승', student: '나' };
 const EXPR = ['문법의 정확성', '단어 사용의 적절성'];
 const STRUCT = ['문단 내 구조의 적절성', '글 구조의 완결성'];
 
@@ -85,7 +85,7 @@ function planFor(items: string[]): LessonPlanEntry[] {
   const out: LessonPlanEntry[] = [];
   const e = items.filter(i => EXPR.includes(i)), st = items.filter(i => STRUCT.includes(i)), h = items.filter(i => !EXPR.includes(i) && !STRUCT.includes(i));
   if (e.length) out.push({ lesson_id: 'L1', teacher: 'expression', teacher_name: NAMES.expression, items: e, status: 'pending' });
-  if (st.length) out.push({ lesson_id: 'L2', teacher: 'structure', teacher_name: '구성 스승', items: st, status: 'pending' });
+  if (st.length) out.push({ lesson_id: 'L2', teacher: 'structure', teacher_name: NAMES.structure, items: st, status: 'pending' });
   h.forEach((it, k) => out.push({ lesson_id: `L${3 + k}`, teacher: 'hunjang', teacher_name: NAMES.hunjang, items: [it], status: 'pending' }));
   return out;
 }
@@ -113,13 +113,13 @@ function startLesson(s: LocalSession, ev: EvalJson, essay: string, topic: string
   s.step = { lesson: li, idx: 0 };
   const out: ChatMessage[] = [];
   if (L.teacher === 'expression') {
-    out.push(msg('hunjang', `먼저 ${L.items.join('·')}부터 다듬어 보세. 낱말과 맞춤법은 표현 스승께서 잘 아시니 모셔 왔네.`));
-    out.push(msg('expression', '나는 표현 스승이오. 자네 글에서 낱말과 맞춤법이 어긋난 곳을 함께 짚어 보겠소.'));
+    out.push(msg('hunjang', `먼저 ${L.items.join('·')}부터 다듬어 보세. 낱말과 맞춤법은 주시경 선생께서 잘 아시니 모셔 왔네.`));
+    out.push(msg('expression', '나는 주시경이오. 자네 글에서 낱말과 맞춤법이 어긋난 곳을 함께 짚어 보겠소.'));
     out.push(...expressionStep(s, ev));
     s.persona = 'expression';
   } else if (L.teacher === 'structure') {
-    out.push(msg('hunjang', '이번에는 글의 짜임을 보세. 구성을 가르치는 이이 선생을 모셨네.'));
-    out.push(msg('structure', '처음 뵙겠소, 이이라 하오. 그대 글의 짜임을 칸과 화살표로 옮겨 함께 살펴봅시다. 버튼을 눌러 도식 수업을 시작하시오.'));
+    out.push(msg('hunjang', '이번에는 글의 짜임을 보세. 구성을 가르치는 정약용 선생을 모셨네.'));
+    out.push(msg('structure', '처음 뵙겠소, 정약용이라 하오. 그대 글의 짜임을 칸과 화살표로 옮겨 함께 살펴봅시다. 버튼을 눌러 도식 수업을 시작하시오.'));
     const lid = `g_${Math.random().toString(36).slice(2, 6)}`;
     lessons.set(lid, { session_id: s.session_id, ls: new LessonSession(answerKeyFor(essay, topic)) });
     s.phase = 'structure_lesson';
@@ -304,7 +304,7 @@ export const localBackend: Backend = {
   async getLesson(id) {
     const L = lessons.get(id);
     if (!L) throw new Error('도식 수업이 없습니다.');
-    return { lesson_id: id, session_id: L.session_id, teacher_name: '이이 선생', ended: !!L.ls.result, view: L.ls.view(), result: L.ls.result };
+    return { lesson_id: id, session_id: L.session_id, teacher_name: '정약용 선생', ended: !!L.ls.result, view: L.ls.view(), result: L.ls.result };
   },
 
   async lessonAction(id, op) {
