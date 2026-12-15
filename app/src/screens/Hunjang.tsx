@@ -1,4 +1,4 @@
-// 훈장님 수업 화면. 훈장님·표현 스승·구성 스승(이이 선생)·원고지 스승이 각자 말하는 것처럼 보이게 그린다.
+// 훈장님 수업 화면. 훈장님·표현 스승·구성 스승(정약용 선생)·원고지 스승이 각자 말하는 것처럼 보이게 그린다.
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/backend';
@@ -14,8 +14,8 @@ import { mergeMessages, panelScores, revealDelay, sendWithPolling } from './hunj
 
 export const PERSONA: Record<Exclude<Speaker, 'student'>, { name: string; ch: string; sub: string; quote: string; items: string[] }> = {
   hunjang: { name: '훈장님', ch: '訓', sub: '서당 훈장', quote: '', items: [] },
-  expression: { name: '표현 스승', ch: '表', sub: '표현 스승 · 낱말과 맞춤법', quote: '바른 말과 알맞은 낱말이 글의 옷이오.', items: ['문법', '단어'] },
-  structure: { name: '이이 선생', ch: '珥', sub: '구성 스승 · 율곡 이이', quote: '처음 뵙겠소. 글은 뼈대가 서야 바로 서는 법이오. 그대 글의 짜임을 칸과 화살표로 옮겨 함께 살펴봅시다.', items: ['문단 내 구조', '글 구조'] },
+  expression: { name: '주시경 선생', ch: '表', sub: '표현 스승 · 낱말과 맞춤법', quote: '바른 말과 알맞은 낱말이 글의 옷이오.', items: ['문법', '단어'] },
+  structure: { name: '정약용 선생', ch: '珥', sub: '구성 스승 · 짜임과 뼈대', quote: '처음 뵙겠소. 글은 뼈대가 서야 바로 서는 법이오.', items: ['문단 내 구조', '글 구조'] },
   manuscript: { name: '원고지 스승', ch: '稿', sub: '원고지 스승 · 원고지 쓰는 법', quote: '칸에 맞춰 바르게 쓰는 것이 시작이오.', items: ['원고지'] },
 };
 
@@ -262,7 +262,7 @@ export default function Hunjang() {
           <div className="card" style={{ textAlign: 'center' }}>
             {!msgs.some(m => m.speaker === 'structure') && <div style={{ margin: '-16px -16px 12px' }}><TeacherCard sp="structure" /></div>}
             <div className="small muted" style={{ marginBottom: 8 }}>내 글의 짜임을 칸과 화살표로 그려 보는 수업이에요</div>
-            <button className="btn dark" onClick={() => setDiagram(true)}>이이 선생과 도식 수업 시작하기</button>
+            <button className="btn dark" onClick={() => setDiagram(true)}>정약용 선생과 도식 수업 시작하기</button>
           </div>
         )}
         {mode === 'revision_offer' && (

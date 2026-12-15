@@ -1,4 +1,4 @@
-// 구성 스승(이이 선생) 도식 수업 화면 — 서버 structure_teacher.view()의 6유형 칸 모델(slots·pieces[role]·options·missing·stage)을 그린다.
+// 구성 스승(정약용 선생) 도식 수업 화면 — 서버 structure_teacher.view()의 6유형 칸 모델(slots·pieces[role]·options·missing·stage)을 그린다.
 // 조작은 모두 lessonAction(op)으로 보내고(서버 또는 로컬 목업), 돌아온 view를 그린다.
 //   칸 놓기(place_slot) → 칸에 보기 글귀 넣기(put_text) → 화살표 잇기(connect) → 제출(submit) / 잘 모르겠어요(give_up, 힌트 4단계까지)
 import { useEffect, useState } from 'react';
@@ -100,7 +100,7 @@ export default function DiagramBoard({ lessonId, initial, submissionId, onEnded,
         <div className="right" style={{ alignItems: 'center', gap: 8 }}><span className="tag blue">힌트 {view.stage}/4</span><OriginalPeek submissionId={submissionId} /></div>
       </div>
       <div className="content">
-        {view.instruction && <div className="msg" style={{ maxWidth: '100%', marginBottom: 10 }}><Face sp="structure" ch="珥" /><div className="col"><div className="name">이이 선생</div><div className="bubble them">{view.instruction}</div></div></div>}
+        {view.instruction && <div className="msg" style={{ maxWidth: '100%', marginBottom: 10 }}><Face sp="structure" ch="珥" /><div className="col"><div className="name">정약용 선생</div><div className="bubble them">{view.instruction}</div></div></div>}
         <div className="row small" style={{ alignItems: 'center', marginBottom: 6 }}>
           <span><span className="tag gray">{view.type_label}</span>{view.relation && view.relation !== '해당 없음' && <span className="tag gray" style={{ marginLeft: 4 }}>{view.relation}</span>}</span>
           <span className="muted" style={{ flex: 'none' }}>글귀 {filled}/{filled + view.options.length} · 화살표 {view.edges.length}</span>

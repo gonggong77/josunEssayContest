@@ -1,4 +1,4 @@
-// 구성 스승(이이 선생) 도식 수업 — hyeonkyeong/hunjang/hunjang/structure_teacher.py(6유형 칸 모델)를 TypeScript로 옮긴 것.
+// 구성 스승(정약용 선생) 도식 수업 — hyeonkyeong/hunjang/hunjang/structure_teacher.py(6유형 칸 모델)를 TypeScript로 옮긴 것.
 // 서버 없이(로컬 목업) 시연할 때만 쓴다. 서버가 켜져 있으면 /lessons/{id}/actions 가 같은 일을 한다.
 // 칸 규칙은 hunjang/diagram_templates.py TEMPLATES 와 같다(라벨·앵커·이을 수 있는 칸).
 import type { DiagramView, LessonResult, Piece, Slot } from '../types';
