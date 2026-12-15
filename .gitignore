@@ -1,3 +1,10 @@
 .env
 tools/krdict_cache.json
 tools/__pycache__/
+
+# MLOps (mlops-적용)
+.venv/
+.dvc/cache/
+.dvc/tmp/
+*.sqlite3
+out/
