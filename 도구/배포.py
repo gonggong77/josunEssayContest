@@ -131,7 +131,7 @@ def 올림(태그, sha, 서비스, 메모):
     판v = ssh(f"cat {src}/판/champion/판정보.json")
     v = json.loads(판v)["version"]
     줄 = "\t".join([time.strftime("%Y-%m-%d %H:%M:%S"), 태그, sha, f"hunjang@champion={v}", ",".join(서비스), 메모])
-    ssh(f"printf '%s\\n' {json.dumps(줄)} >> ~/{자리}/배포기록.tsv")
+    돌림(["ssh", 서버, f"cat >> ~/{자리}/배포기록.tsv"], input=줄 + "\n")   # 표준 입력으로(탭·한글이 그대로 남게)
 
 
 def 배포(a):
