@@ -79,7 +79,7 @@ export default function Seodang() {
   const suggestChips = !asked[cat] && CHIPS[cat].map(c => <button key={c} className="chip" onClick={() => ask(c)}>{c}</button>);
 
   return (
-    <Screen back onBack={() => nav('/')} title="서당" sun={false} sub={<SeodangSteps step={1} />}
+    <Screen tabs title="서당" sun={false} sub={<SeodangSteps step={1} />}
       right={<button className="pillbtn" onClick={() => nav('/history', { state: { pick: true } })}>내 답안 수업</button>}
       bottom={<div className="row" style={{ alignItems: 'center' }}>
         <button className="camera" style={{ flex: 'none', fontSize: 26, lineHeight: 1 }} aria-label="사진으로 내 글 가져오기" onClick={() => setPlus(true)}>+</button>

@@ -1,55 +1,64 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { GRADE_INFO, type Ranking } from '../api/services';
 
-export function Screen({ title, back, onBack, right, children, bottom, menu, sun = true, sub }: {
-  title?: ReactNode; back?: boolean; onBack?: () => void; right?: ReactNode; children: ReactNode; bottom?: ReactNode; menu?: boolean; sun?: boolean;
+export function Screen({ title, back, onBack, right, children, bottom, tabs, fill, sun = true, sub }: {
+  title?: ReactNode; back?: boolean; onBack?: () => void; right?: ReactNode; children: ReactNode; bottom?: ReactNode; sun?: boolean;
+  tabs?: boolean; // 하단 플로팅 탭 바를 보인다(탭 화면 5개에서만)
+  fill?: boolean; // 본문을 화면 높이에 맞춰 세로로 채운다(본문 전체 대신 안쪽 칸이 각자 스크롤)
   sub?: ReactNode; // 대제목 아래 줄(예: 서당 진행 단계)
 }) {
   const nav = useNavigate();
-  const [open, setOpen] = useState(false);
   return (
     <div className="phone">
       {sun && <div className="sun" />}
-      <div className="header">
-        <div>
-          {back && <button className="iconbtn" aria-label="뒤로" onClick={() => (onBack ? onBack() : nav(-1))}>‹</button>}
-          {menu && <button className="iconbtn" aria-label="메뉴" onClick={() => setOpen(true)}>☰</button>}
+      {title || back || right ? (
+        <div className="header">
+          <div>
+            {back && <button className="iconbtn" aria-label="뒤로" onClick={() => (onBack ? onBack() : nav(-1))}>‹</button>}
+          </div>
+          <h1>{title}</h1>
+          <div className="right">{right}</div>
         </div>
-        <h1>{title}</h1>
-        <div className="right">{right}</div>
-      </div>
+      ) : <div className="header-gap" />}
       {sub}
-      <div className="content">{children}</div>
+      <div className={`content${fill ? ' fill' : ''}`}>{children}</div>
       {bottom && <div className="bottom">{bottom}</div>}
-      {open && <SideMenu onClose={() => setOpen(false)} />}
+      {tabs && <TabBar />}
     </div>
   );
 }
 
-export function SideMenu({ onClose }: { onClose: () => void }) {
+// 하단 플로팅 탭 바(토스형). 예전 ☰ 사이드 메뉴의 다섯 항목을 그대로 옮겼다.
+const TABS = [
+  ['/', '과거시험', 'exam'], ['/seodang', '서당', 'seodang'], ['/history', '글 제출 이력', 'history'],
+  ['/others', '다른 사람 글', 'others'], ['/settings', '설정', 'settings'],
+] as const;
+const TAB_ICON: Record<(typeof TABS)[number][2], ReactNode> = {
+  exam: <><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 12h7" /><path d="M9 16h5" /></>,
+  seodang: <><path d="M3 11l9-7 9 7" /><path d="M5 9.5V20h14V9.5" /><path d="M10 20v-5h4v5" /></>,
+  history: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.2 2" /></>,
+  others: <><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><path d="M15.5 4.8a3.2 3.2 0 0 1 0 6.3" /><path d="M17.5 14.3c2.2.7 3.5 3 3.5 5.7" /></>,
+  settings: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></>,
+};
+
+export function TabBar() {
   const nav = useNavigate();
-  const here = location.hash.replace('#', '') || '/';
-  const items: [string, string, string?][] = [
-    ['/', '과거시험'], ['/seodang', '서당'], ['/history', '글 제출 이력'], ['/others', '다른 사람 글 보기', 'MVP 이후'], ['/settings', '설정'],
-  ];
+  const { pathname } = useLocation();
   return (
-    <>
-      <div className="scrim" onClick={onClose} />
-      <div className="drawer">
-        <div className="row" style={{ alignItems: 'center', marginBottom: 14 }}>
-          <h2 className="serif" style={{ margin: 0, fontSize: 22 }}>메뉴</h2>
-          <div style={{ flex: 'none' }}><button className="iconbtn" onClick={onClose}>✕</button></div>
-        </div>
-        {items.map(([p, label, sub]) => (
-          <button key={p} className={`menuitem ${here === p ? 'on' : ''}`} onClick={() => { onClose(); nav(p); }}>
-            <span>{label} {sub && <small>· {sub}</small>}</span><span>›</span>
+    <nav className="tabbar" aria-label="메뉴">
+      {TABS.map(([p, label, icon]) => {
+        const on = pathname === p;
+        return (
+          // 탭끼리 오갈 때는 기록을 쌓지 않는다(뒤로 가기를 눌러도 탭 사이를 되짚지 않게)
+          <button key={p} className={`tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => !on && nav(p, { replace: true })}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={on ? 2.1 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{TAB_ICON[icon]}</svg>
+            <span>{label}</span>
           </button>
-        ))}
-        <div style={{ marginTop: 'auto' }} className="small muted">조선논술대전</div>
-      </div>
-    </>
+        );
+      })}
+    </nav>
   );
 }
 

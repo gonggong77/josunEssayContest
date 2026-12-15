@@ -99,7 +99,7 @@ export function History() {
   const load = () => { setErr(null); api().listSubmissions(getConfig().studentId).then(setList).catch(e => setErr(e.message)); };
   useEffect(load, []);
   return (
-    <Screen menu={!pick} back={pick} sun={false} title="글 제출 이력">
+    <Screen tabs={!pick} back={pick} sun={false} title="글 제출 이력">
       {err && <ErrorBox error={err} onRetry={load} />}
       {!list && !err && <Loading />}
       <div className="tabs" role="tablist" style={{ marginBottom: 6 }}>{([['gwageo', '과거시험'], ['seodang', '서당']] as const).map(([k, label]) => <button key={k} role="tab" aria-selected={k === tab} className={`chip ${k === tab ? 'on' : ''}`} onClick={() => nav('/history', { replace: true, state: { pick, tab: k } })}>{label}</button>)}</div>
@@ -260,7 +260,7 @@ export function Others() {
     { n: '새벽 학자', p: '저작권은 사람을 지키는 …', top: 12.4, like: 27 },
   ];
   return (
-    <Screen back title="다른 사람의 답안">
+    <Screen tabs title="다른 사람의 답안">
       <div className="notice" style={{ marginBottom: 12 }}>MVP 이후 기능이에요. 지금은 화면 예시만 보여 줘요.</div>
       <div className="list">
         {sample.map(s => { const g = gradeOf(s.top); return (
@@ -298,7 +298,7 @@ export function Settings() {
   };
   const field = { width: '100%', border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px', background: '#fffdf8', marginTop: 4 } as const;
   return (
-    <Screen menu title="설정">
+    <Screen tabs title="설정">
       <div className="card list">
         <div>
           <b>연결 방식</b>
