@@ -1,15 +1,13 @@
 // 로그인(아이디·비밀번호). 토큰은 휴대폰에 저장하고, 로그인한 계정의 student_id·이름을 설정에 넣어 기존 화면이 그대로 쓴다.
 import { call } from './http';
-import { getConfig, setConfig } from './config';
+import { AUTH_KEY, resetGuest, setConfig } from './config';
 
 export interface Auth { token: string; student_id: string; display_name: string; username: string }
-const KEY = 'josun.auth.v1';
+const KEY = AUTH_KEY;
 
 export function getAuth(): Auth | null {
   try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; }
 }
-/** 서버 모드인데 로그인 안 했으면 true(휴대폰 목업 모드는 로그인 없이 쓴다) */
-export const needLogin = () => getConfig().mode === 'server' && !getAuth();
 
 function save(username: string, r: Omit<Auth, 'username'>) {
   localStorage.setItem(KEY, JSON.stringify({ ...r, username }));
@@ -21,7 +19,7 @@ export async function login(username: string, password: string) {
 export async function signup(username: string, password: string, display_name: string) {
   save(username, await call<Omit<Auth, 'username'>>('POST', '/auth/signup', { username, password, display_name }));
 }
-export function logout() { localStorage.removeItem(KEY); }
+export function logout() { localStorage.removeItem(KEY); resetGuest(); }
 
 // ---------- 다른 사람의 과거시험 답안(마감된 회차만) ----------
 export interface OtherCard {

@@ -298,6 +298,7 @@ export function Others() {
 }
 
 export function OtherAnswerView() {
+  const nav = useNavigate();
   const { id } = useParams();
   const [d, setD] = useState<OtherAnswer | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -311,7 +312,8 @@ export function OtherAnswerView() {
   if (!d) return <Screen back title="다른 사람의 답안">{err ? <ErrorBox error={err} /> : <Loading />}</Screen>;
   return (
     <Screen back title={`${d.display_name}의 답안`} sun={false}
-      bottom={d.mine ? undefined : <button className={`btn ${d.liked ? 'red' : 'light'}`} disabled={busy} onClick={like}>♥ {d.liked ? '추천함' : '추천하기'} · {d.likes}</button>}>
+      bottom={d.mine ? undefined : !getAuth() ? <button className="btn light" onClick={() => nav('/login')}>♥ 로그인하면 추천할 수 있어요 · {d.likes}</button>
+        : <button className={`btn ${d.liked ? 'red' : 'light'}`} disabled={busy} onClick={like}>♥ {d.liked ? '추천함' : '추천하기'} · {d.likes}</button>}>
       <div className="card" style={{ padding: '10px 14px', marginBottom: 10, display: 'flex', gap: 8 }}><b style={{ color: 'var(--red)', flex: 'none' }} className="small">논제</b><span className="serif small">{d.topic_text}</span></div>
       <div className="chips" style={{ gap: 4, marginBottom: 10 }}>
         {AREAS.map(a => <span key={a} className="tag" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{a} <Mapae score={d.area_avg[a]} size={16} /></span>)}
@@ -330,7 +332,7 @@ export function Settings() {
   const [health, setHealth] = useState<string | null>(null);
   const [aiStatus, setAiStatus] = useState<string | null>(null);
   const [reset, setReset] = useState(false);
-  const upd = (p: Partial<AppConfig>) => { const n = { ...c, ...p }; setC(n); setConfig(n); };
+  const upd = (p: Partial<AppConfig>) => { setConfig(p); setC(getConfig()); }; // 바꾼 칸만 저장(손님 ID가 기기 설정에 남지 않게)
   const check = async () => {
     setHealth('확인 중…');
     try {
@@ -370,9 +372,9 @@ export function Settings() {
       </div>
       {c.mode === 'server' && <div className="card list" style={{ marginTop: 12 }}>
         <div className="row" style={{ alignItems: 'center' }}>
-          <div><b>계정</b><div className="small muted">{getAuth() ? `${getAuth()!.display_name} (${getAuth()!.username})` : '로그인 안 함'}</div></div>
-          {getAuth() ? <button className="btn light sm" style={{ width: 'auto' }} onClick={() => { logout(); nav('/login'); }}>로그아웃</button>
-            : <button className="btn dark sm" style={{ width: 'auto' }} onClick={() => nav('/login')}>로그인</button>}
+          <div><b>계정</b><div className="small muted">{getAuth() ? `${getAuth()!.display_name} (${getAuth()!.username})` : '손님으로 쓰는 중 · 앱을 끄면 기록이 사라져요'}</div></div>
+          {getAuth() ? <button className="btn light sm" style={{ width: 'auto' }} onClick={() => { logout(); setC(getConfig()); nav('/'); }}>로그아웃</button>
+            : <button className="btn dark sm" style={{ width: 'auto' }} onClick={() => nav('/login')}>로그인·가입</button>}
         </div>
       </div>}
       <div className="card list" style={{ marginTop: 12 }}>

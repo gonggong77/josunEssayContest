@@ -4,6 +4,7 @@ import { currentWeek, deadlineLabel, hanjaNum, isClosed, splitChaekmun, useNow, 
 import { Screen, useMoreBelow } from '../components/ui';
 import { gwageoDone, gwageoDrafts, purgeClosedDrafts, setDraft } from '../store';
 import { useToast } from '../components/ui';
+import { isGuest } from '../api/config';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 
 const topicOf = (week: number) => WEEKLY_CHAEKMUN[weekIndex(week, WEEKLY_CHAEKMUN.length)];
@@ -44,6 +45,7 @@ export default function Gwageo() {
         <div className="row small"><span className="muted">매주 새 책문 · 일주일간 응시</span><span style={{ textAlign: 'right', color: 'var(--red)', fontWeight: 600 }}>제 {t.round}회 / 72회</span></div>
         <div className="bar grow" style={{ marginTop: 6 }}><i style={{ width: `${(t.round / 72) * 100}%`, background: 'var(--red)' }} /></div>
       </div>
+      {isGuest() && <button className="notice small" style={{ textAlign: 'left', width: '100%' }} onClick={() => nav('/login')}>손님으로 쓰는 중이에요. 앱을 끄면 기록이 사라져요 · <b>로그인·가입</b></button>}
       {done && <div className="notice">이번 회차는 이미 응시했어요. 과거시험은 회차마다 한 번만 낼 수 있어요.</div>}
       {toast}
     </Screen>

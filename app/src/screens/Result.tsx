@@ -1,10 +1,10 @@
-// 평가 결과(화원·등급·상위 %·총평) / 평가 상세보기 / 내 위치(상위 %)
+// 평가 결과(어사화·등급·상위 %·총평). 서당은 내 점수로 정한 등급만(상위 %는 과거시험만) / 평가 상세보기 / 내 위치(상위 %)
 import { weekOf } from '../data/gwageoWeek';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/backend';
 import type { Area, SubmissionDetail } from '../api/types';
-import { GRADES, GRADE_INFO, rankingOf } from '../api/services';
+import { GRADES, GRADE_INFO, minAvgOf, rankingOf } from '../api/services';
 import { RUBRIC } from '../api/rubric';
 import Flower from '../components/Flower';
 import { Mapae, MapaeLabel } from '../components/Mapae';
@@ -52,30 +52,34 @@ export default function Result() {
           <button className="iconbtn" style={{ width: 28, height: 28, fontSize: 13, flex: 'none' }} aria-label="등급 안내" onClick={() => setGuide(true)}>?</button>
         </div>
       ) : (
-        <div style={{ textAlign: 'center' }}>
-          <span className="tag gray">{d.kind === 'revision' ? '서당 · 고친 글' : '서당 답안'}</span>
-          <span className="small muted" style={{ marginLeft: 6 }}>등급·상위 %는 매기지 않아요</span>
+        // 서당: 등급 + 도장 | 서당 답안 표시(다른 사람과 견주지 않으므로 상위 %는 없음)
+        <div className="result-grade">
+          <span className="serif rise grade" style={{ '--d': '.35s' } as CSSProperties}>{rank.grade}</span>
+          <Seal grade={rank.grade} big />
+          <span className="sep" />
+          <div><span className="tag gray">{d.kind === 'revision' ? '서당 · 고친 글' : '서당 답안'}</span><div className="small muted" style={{ marginTop: 4 }}>내 점수로 정한 등급이에요</div></div>
+          <button className="iconbtn" style={{ width: 28, height: 28, fontSize: 13, flex: 'none' }} aria-label="등급 안내" onClick={() => setGuide(true)}>?</button>
         </div>
       )}
       <div className="card result-review">
         <div className="small" style={{ color: 'var(--red)', fontWeight: 700 }}>총평</div>
         <div style={{ fontSize: 14 }}>{ev.한줄평.전반}</div>
       </div>
-      {guide && <GradeGuide mine={rank.grade} onClose={() => setGuide(false)} />}
+      {guide && <GradeGuide mine={rank.grade} seodang={!gw} onClose={() => setGuide(false)} />}
     </Screen>
   );
 }
 
-function GradeGuide({ mine, onClose }: { mine: string; onClose: () => void }) {
+function GradeGuide({ mine, seodang, onClose }: { mine: string; seodang?: boolean; onClose: () => void }) {
   return (
     <Sheet onClose={onClose}>
       <h3 className="serif" style={{ margin: '0 0 4px' }}>등급 안내</h3>
-      <div className="small muted" style={{ marginBottom: 12 }}>같은 회차 응시자 중 내 점수가 어디쯤인지에 따라 6단계 등급이 정해져요.</div>
+      <div className="small muted" style={{ marginBottom: 12 }}>{seodang ? '서당은 다른 사람과 견주지 않고, 내 글의 항목 평균 점수(0~3점)로 6단계 등급을 정해요.' : '같은 회차 응시자 중 내 점수가 어디쯤인지에 따라 6단계 등급이 정해져요.'}</div>
       <div className="list" style={{ gap: 8 }}>
         {GRADES.map(g => (
           <div key={g} className="card" style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 10, borderColor: g === mine ? 'var(--red)' : undefined, background: g === mine ? '#fbe9e3' : undefined }}>
             <Seal grade={g} />
-            <div style={{ flex: 1 }}><b>{g}</b><div className="small muted">{GRADE_INFO[g].range} · {GRADE_INFO[g].desc}</div></div>
+            <div style={{ flex: 1 }}><b>{g}</b><div className="small muted">{seodang ? (g === '응시생' ? '그 외' : `항목 평균 ${minAvgOf(g).toFixed(2)}점 이상`) : GRADE_INFO[g].range} · {seodang ? GRADE_INFO[g].desc.replace('이번 회차 ', '') : GRADE_INFO[g].desc}</div></div>
             {g === mine && <span className="tag">내 등급</span>}
           </div>
         ))}
