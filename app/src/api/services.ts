@@ -272,6 +272,11 @@ export function gradeOf(top: number): Ranking['grade'] {
 }
 /** 세 영역(또는 전체 항목) 평균 점수(0~3)로 등급. 분포는 목업 */
 export const gradeOfAvg = (avg: number) => gradeOf(topPercent(avg));
+/** 서당 등급 안내용: 그 등급이 되는 가장 낮은 항목 평균 점수(0.01점 단위). 응시생은 0 */
+export function minAvgOf(grade: Ranking['grade']): number {
+  for (let c = 0; c <= 300; c++) if (GRADES.indexOf(gradeOfAvg(c / 100)) <= GRADES.indexOf(grade)) return c / 100;
+  return 3;
+}
 export function rankingOf(ev: EvalJson): Ranking {
   const a = ev.영역;
   const all = ev.항목.reduce((s, i) => s + i.score, 0) / ev.항목.length;
