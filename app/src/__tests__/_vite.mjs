@@ -9,13 +9,15 @@ let server;
 
 export async function load(mod) {
   if (!server) {
-    // 브라우저 전역(window·localStorage)을 흉내 낸다
+    // 브라우저 전역(window·localStorage·sessionStorage)을 흉내 낸다
     if (!globalThis.window) globalThis.window = globalThis;
     if (!globalThis.location) globalThis.location = new URL('http://localhost/');
-    if (!globalThis.localStorage) {
+    const fakeStorage = () => {
       const m = new Map();
-      globalThis.localStorage = { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), clear: () => m.clear() };
-    }
+      return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), clear: () => m.clear() };
+    };
+    if (!globalThis.localStorage) globalThis.localStorage = fakeStorage();
+    if (!globalThis.sessionStorage) globalThis.sessionStorage = fakeStorage(); // 손님(로그인 안 함) 기록
     server = await createServer({ root, configFile: path.join(root, 'vite.config.ts'), logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
   }
   return server.ssrLoadModule(mod);

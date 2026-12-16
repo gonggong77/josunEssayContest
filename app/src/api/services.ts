@@ -2,7 +2,7 @@
 // 문제생성·메모봇·OCR은 [설정]이 서버 모드면 AI 서버(hayoung/server, README의 API)를 부르고, 아니면 아래 목업 그대로.
 import { CATEGORIES, CHIPS, NEWS_TOPICS, TOPIC_POOL, SAMPLE_ESSAY, type CategoryId } from '../data/sample';
 import type { EvalJson, Topic } from './types';
-import { getConfig } from './config';
+import { getConfig, userStorage } from './config';
 import { ApiError } from './http';
 
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -108,8 +108,8 @@ export function memoSessionId(source: string, topicId: string) {
 // 목업 세션(서버와 같은 규칙: 같은 세션을 다시 시작해도 횟수 유지, 제출하면 삭제)
 const MOCK_KEY = 'josun.memo.sessions.v1';
 type MockSessions = Record<string, { mode: MemoMode; count: number }>;
-const mockSessions = (): MockSessions => { try { return JSON.parse(localStorage.getItem(MOCK_KEY) || '{}'); } catch { return {}; } };
-const saveMock = (s: MockSessions) => localStorage.setItem(MOCK_KEY, JSON.stringify(s));
+const mockSessions = (): MockSessions => { try { return JSON.parse(userStorage().getItem(MOCK_KEY) || '{}'); } catch { return {}; } };
+const saveMock = (s: MockSessions) => userStorage().setItem(MOCK_KEY, JSON.stringify(s));
 const mockRemaining = (s?: { mode: MemoMode; count: number }) => (!s || s.mode !== 'gwageo' ? null : Math.max(0, MEMO_LIMIT - s.count));
 
 export async function startMemo(sessionId: string, mode: MemoMode, problem: string): Promise<{ remaining: number | null }> {
