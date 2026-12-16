@@ -29,7 +29,7 @@ class NewsMCP:
     def __init__(self, python=sys.executable, server=SERVER):
         # MCP stdio는 PATH 등 일부 환경 변수만 넘긴다 → 뉴스 설정(오프라인 모드·키)은 직접 넘김
         env = {**get_default_environment(),
-               **{k: os.environ[k] for k in ("NEWS_OFFLINE", "POLICY_NEWS_KEY") if k in os.environ}}
+               **{k: os.environ[k] for k in ("NEWS_OFFLINE", "POLICY_NEWS_KEY", "NEWS_CACHE") if k in os.environ}}
         self._params = StdioServerParameters(command=python, args=[str(server)], cwd=str(Path(server).parent), env=env)
         self._stack = None
         self.session = None
