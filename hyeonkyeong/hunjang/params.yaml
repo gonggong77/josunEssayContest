@@ -16,7 +16,7 @@
       repeat_penalty: 1.0
   openai:                     # 4090의 vLLM(OpenAI 호환). LoRA 어댑터 이름을 model에 쓴다
     url: http://127.0.0.1:8001/v1
-    model: hunjang-lora       # vLLM --lora-modules hunjang-lora=/path/to/adapter
+    model: hunjang            # vLLM --lora-modules hunjang=/path/to/adapter
     api_key: EMPTY
   adapter: null               # 학습한 LoRA 어댑터 판(MLflow 실행 id 등). 계보 기록용
   생성:
