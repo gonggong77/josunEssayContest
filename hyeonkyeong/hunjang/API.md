@@ -244,5 +244,5 @@
 | `GET /gwageo/answers/{submission_id}` | 위 항목 + `week, topic_text, text, comments(한줄평)`. 서당 글·마감 전 글은 404 |
 | `POST /gwageo/answers/{submission_id}/like` | 추천 켜기/끄기 `{likes, liked}`. 로그인 필요(401), 내 글은 400 |
 
-- 공개 대상: 과거시험 답안 중 가입한 학생의 것, 한 사람당 그 회차 마지막 1편. 점수 평균 높은 순
+- 공개 대상: 과거시험 답안 중 가입한 학생의 것, 한 사람당 그 회차 마지막 1편. 추천 많은 순, 같으면 점수 평균 높은 순
 - 회차: 제출 시각과 시작일 2026-12-14(월) 0시(KST)로 계산. 앱 `gwageoWeek.ts`의 `GWAGEO_START_DATE`와 같아야 함

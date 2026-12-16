@@ -108,7 +108,7 @@ class Accounts:
         if not is_closed(week):
             return {"week": week, "closed": False, "answers": []}
         cards = [self._card(r, me) for r in self._public_rows(week)]
-        cards.sort(key=lambda c: (-c["avg"], -c["likes"]))
+        cards.sort(key=lambda c: (-c["likes"], -c["avg"]))  # 추천 많은 순, 같으면 점수 순
         return {"week": week, "closed": True, "answers": cards}
 
     def _public_row(self, submission_id):
