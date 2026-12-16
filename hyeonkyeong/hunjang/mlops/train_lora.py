@@ -9,9 +9,9 @@
 수업 노트북(RTX 4060 8GB) 같은 작은 GPU에서는 4bit QLoRA로:
     python mlops/train_lora.py --qlora --max_len 3072 --grad_accum 16
 학습이 끝나면 서빙(4090, OpenAI 호환):
-    4090$   vllm serve skt/A.X-4.0-Light --enable-lora --lora-modules hunjang-lora=out/hunjang-lora-v1 \\
+    4090$   vllm serve skt/A.X-4.0-Light --enable-lora --lora-modules hunjang=out/hunjang-lora-v1 \\
               --enable-auto-tool-choice --tool-call-parser hermes --port 8001
-    params.yaml: 모델.backend=openai, 모델.openai.model=hunjang-lora, 모델.adapter=<이 실행 id>
+    params.yaml: 모델.backend=openai, 모델.openai.model=hunjang, 모델.adapter=<이 실행 id>
 그다음 python mlops/eval_golden.py --backend openai --adapter <실행 id> 로 골든게이트 → register.py 로 등록.
 (이 스크립트는 클라우드 컨테이너에서 GPU 없이 작성되어 아직 4090에서 돌려 보지 않았다. 처음 돌릴 때 작은 --max_steps 로 먼저 확인할 것.)
 """
