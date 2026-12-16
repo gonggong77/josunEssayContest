@@ -21,7 +21,8 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 ENDPOINT = "https://apis.data.go.kr/1371000/policyNewsService2/policyNewsList2"
-CACHE = HERE / "news_cache.json"
+# 컨테이너에서는 코드 폴더에 쓸 수 없어(root 소유) 쓸 수 있는 자리를 NEWS_CACHE로 준다(12-16)
+CACHE = Path(os.environ.get("NEWS_CACHE") or HERE / "news_cache.json")
 CACHE_TTL = 3600  # 1시간
 SOURCE = "대한민국 정책브리핑(www.korea.kr)"
 LICENSE = "공공누리 제1유형(출처표시)"

@@ -59,7 +59,7 @@ services:
       vllm: {condition: service_healthy}
     volumes:
       - /home/dgu/josun/question_gen/.env:/srv/josun/question_gen/.env:ro
-      - /home/dgu/josun/question_gen/news_cache.json:/srv/josun/question_gen/news_cache.json
+      - /home/dgu/josun_deploy/data/news:/state/news   # 뉴스 캐시(임시 파일을 쓰고 바꾸므로 폴더째)
       - /home/dgu/josun/memo/.env:/srv/josun/memo/.env:ro
       - /home/dgu/josun/memo:/state/memo          # team_tools·claude_usage.json·wiki_cache.json·wiki_pages
       - /home/dgu/josun/server/.cache:/srv/josun/server/.cache   # KoHandOCR 모델 캐시
