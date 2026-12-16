@@ -16,7 +16,7 @@
    판단·검수는 어댑터를 끄고(원본 그대로), 생성은 어댑터를 켜고 한다 → 7B 하나(약 5.5GB)로 전부 처리.
  - "merged": 병합·양자화 모델(merged_nf4) 하나로 판단·검수·생성을 모두 한다.
  - "vllm": 모델을 이 프로세스에 올리지 않고, vLLM(OpenAI 호환) 서버 하나에 원본 A.X + 어댑터 여럿을 올려 두고 HTTP로 부른다.
-   생성은 어댑터 이름(QG_LORA_NAME, 기본 qg-lora), 판단·검수는 원본 이름(VLLM_BASE_NAME, 기본 skt/A.X-4.0-Light).
+   생성은 어댑터 이름(QG_LORA_NAME, 기본 question-gen), 판단·검수는 원본 이름(VLLM_BASE_NAME, 기본 skt/A.X-4.0-Light).
    주소는 VLLM_URL(기본 http://127.0.0.1:8002/v1). 훈장님·평가 LLM과 같은 vLLM을 같이 써서 GPU에 원본이 한 번만 올라간다.
 
 사용 예(서버):
@@ -69,7 +69,7 @@ class QGService:
         if mode == "vllm":
             self.model = self.tok = None
             self.vllm_url = os.environ.get("VLLM_URL", "http://127.0.0.1:8002/v1")
-            self.lora_name = os.environ.get("QG_LORA_NAME", "qg-lora")
+            self.lora_name = os.environ.get("QG_LORA_NAME", "question-gen")
             self.base_name = os.environ.get("VLLM_BASE_NAME", BASE)
             self._use_base = False
             return

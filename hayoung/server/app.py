@@ -23,7 +23,7 @@ GPU를 쓰는 호출은 asyncio.Lock 하나로 한 번에 하나씩 처리한다
                   환경 변수나 memo/.env·저장소 루트 .env에서 읽는다. 키가 없으면 "찾지 못했어요"로 답한다. .venv에 anthropic 설치 필요
  - LOAD_QG / LOAD_MEMO / LOAD_OCR : "0"이면 그 기능을 올리지 않음(기본 모두 "1")
  - QG_MODE      : "adapter"(기본, 이 프로세스에 A.X NF4 + 어댑터를 올림) 또는 "vllm"(모델을 올리지 않고 vLLM을 HTTP로 부름.
-                  문제생성 = 어댑터 qg-lora, 판단·검수·메모봇 = 원본. VLLM_URL·QG_LORA_NAME·VLLM_BASE_NAME은 qg_service.py 참고)
+                  문제생성 = 어댑터 question-gen, 판단·검수·메모봇 = 원본. VLLM_URL·QG_LORA_NAME·VLLM_BASE_NAME은 qg_service.py 참고)
  - PORT         : python app.py로 실행할 때 포트(기본 8001)
 """
 import asyncio, base64, binascii, json, os, sys, tempfile, threading, time, traceback

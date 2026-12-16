@@ -69,3 +69,18 @@ def test_like_toggle(monkeypatch):
     assert c.post(f"/gwageo/answers/{sa}/like", headers=h(a)).status_code == 400  # 내 글
     assert c.post(f"/gwageo/answers/{sa}/like", headers=h(b)).json() == {"likes": 1, "liked": True}
     assert c.post(f"/gwageo/answers/{sa}/like", headers=h(b)).json() == {"likes": 0, "liked": False}
+
+
+def test_order_by_likes(monkeypatch):
+    c = client()
+    a, b, d = signup(c, "alice"), signup(c, "bob"), signup(c, "dan")
+    sa, sb, sd = submit(c, a), submit(c, b), submit(c, d)
+    week = acc.week_of(c.get(f"/submissions/{sa}").json()["created_at"])
+    monkeypatch.setattr(acc, "is_closed", lambda w, now=None: True)
+    card = acc.Accounts._card                                  # 점수는 ALICE가 가장 높게: 그래도 추천이 먼저
+    monkeypatch.setattr(acc.Accounts, "_card", lambda self, r, me: {**card(self, r, me), "avg": 3.0} if r["display_name"] == "ALICE" else card(self, r, me))
+    c.post(f"/gwageo/answers/{sb}/like", headers=h(a))
+    c.post(f"/gwageo/answers/{sb}/like", headers=h(d))
+    c.post(f"/gwageo/answers/{sd}/like", headers=h(a))
+    r = c.get("/gwageo/answers", params={"week": week}).json()
+    assert [x["display_name"] for x in r["answers"]] == ["BOB", "DAN", "ALICE"]  # 추천 2 · 1 · 0

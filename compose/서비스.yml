@@ -27,8 +27,8 @@ services:
       - --max-loras=3
       - --max-lora-rank=16
       - --lora-modules
-      - hunjang-lora=/home/dgu/josun_v5/hyeonkyeong/hunjang/out/hunjang-lora-v5
-      - qg-lora=/home/dgu/josun/question_gen/runs/ax_qg_v1/adapter
+      - hunjang=/home/dgu/josun_v5/hyeonkyeong/hunjang/out/hunjang-lora-v5
+      - question-gen=/home/dgu/josun/question_gen/runs/ax_qg_v1/adapter
       - josun-eval=/home/dgu/josun/finetune/direct545/runs/direct545_soft/best_adapter
       - --enable-auto-tool-choice
       - --tool-call-parser=hermes
