@@ -24,6 +24,7 @@ ARG GIT_SHA=unknown
 ENV IMAGE_TAG=${IMAGE_TAG} GIT_SHA=${GIT_SHA} HOME=/tmp HF_HOME=/srv/josun/server/.cache/hf \
     QG_MODE=vllm VLLM_URL=http://127.0.0.1:8002/v1 OCR_ENGINE=kohand OCR_PYTHON=/opt/ocr/bin/python PORT=8001 \
     KOREAN_TOOLS_DIR=/state/memo/team_tools MEMO_CLAUDE_USAGE=/state/memo/claude_usage.json \
-    MEMO_WIKI_CACHE=/state/memo/wiki_cache.json MEMO_WIKI_PAGES=/state/memo/wiki_pages
+    MEMO_WIKI_CACHE=/state/memo/wiki_cache.json MEMO_WIKI_PAGES=/state/memo/wiki_pages \
+    NEWS_CACHE=/state/news/news_cache.json
 WORKDIR /srv/josun/server
 CMD ["python", "app.py"]
