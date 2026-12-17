@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 60" width="1200" height="60" role="img" aria-label="구분선">
+  <style>
+    .stroke { stroke-dasharray: 520; stroke-dashoffset: 520; animation: draw 6s ease-in-out infinite; }
+    @keyframes draw {
+      0% { stroke-dashoffset: 520; opacity: 1; }
+      35% { stroke-dashoffset: 0; opacity: 1; }
+      85% { stroke-dashoffset: 0; opacity: 1; }
+      100% { stroke-dashoffset: 0; opacity: 0; }
+    }
+    .spin { animation: spin 12s linear infinite; transform-box: fill-box; transform-origin: center; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .dot { animation: pulse 3s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    .dot.b { animation-delay: 1.5s; }
+    @keyframes pulse { 0%,100% { transform: scale(0.7); opacity: 0.5; } 50% { transform: scale(1.15); opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .stroke, .spin, .dot { animation: none; stroke-dashoffset: 0; } }
+  </style>
+  <!-- 가운데에서 양쪽으로 붓질 -->
+  <g fill="none" stroke="#2B2420" stroke-linecap="round" opacity="0.8">
+    <path class="stroke" d="M560 30 C 450 26, 300 34, 80 30" stroke-width="3.2"/>
+    <path class="stroke" d="M640 30 C 750 34, 900 26, 1120 30" stroke-width="3.2"/>
+  </g>
+  <circle class="dot" cx="520" cy="30" r="3.2" fill="#B33A2B"/>
+  <circle class="dot b" cx="680" cy="30" r="3.2" fill="#B33A2B"/>
+  <!-- 매화 -->
+  <g transform="translate(600 30)">
+    <g class="spin">
+      <g fill="#F2B8B5" stroke="#D98C8A" stroke-width="0.8">
+        <circle cx="0" cy="-9" r="8"/>
+        <circle cx="8.6" cy="-2.8" r="8"/>
+        <circle cx="5.3" cy="7.3" r="8"/>
+        <circle cx="-5.3" cy="7.3" r="8"/>
+        <circle cx="-8.6" cy="-2.8" r="8"/>
+      </g>
+      <circle r="3.2" fill="#C9A227"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" role="img" aria-label="팀 호패: 현경, 하영">
+  <title>팀 호패 — 현경 · 하영</title>
+  <defs>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#B9875A"/><stop offset="0.5" stop-color="#D6A877"/><stop offset="1" stop-color="#B07E52"/>
+    </linearGradient>
+    <linearGradient id="wood2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#A9734A"/><stop offset="0.5" stop-color="#C99567"/><stop offset="1" stop-color="#9F6B44"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6B3E28"/><stop offset="1" stop-color="#3F2216"/>
+    </linearGradient>
+    <g id="tassel">
+      <circle r="5" fill="#B33A2B"/>
+      <path d="M-5 2 L-8 44 L8 44 L5 2 Z" fill="#B33A2B"/>
+      <g stroke="#8E2A1F" stroke-width="1"><line x1="-4" y1="10" x2="-6" y2="43"/><line x1="0" y1="10" x2="0" y2="43"/><line x1="4" y1="10" x2="6" y2="43"/></g>
+      <rect x="-7" y="6" width="14" height="5" rx="2" fill="#C9A227"/>
+    </g>
+  </defs>
+  <style>
+    text { font-family: 'Nanum Myeongjo', 'Noto Serif KR', 'Noto Serif CJK KR', 'Batang', 'AppleMyungjo', serif; }
+    .swing { transform-box: view-box; animation: swing 4.2s ease-in-out infinite; }
+    .swing.a { transform-origin: 250px 44px; }
+    .swing.b { transform-origin: 700px 44px; animation-delay: -2.1s; }
+    @keyframes swing { 0%,100% { transform: rotate(3.2deg); } 50% { transform: rotate(-3.2deg); } }
+    .line { opacity: 0; animation: show 0.7s ease-out forwards; }
+    @keyframes show { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .swing { animation: none; } .line { animation: none; opacity: 1; } }
+  </style>
+
+  <!-- 들보 -->
+  <rect x="120" y="30" width="960" height="18" rx="6" fill="url(#beam)"/>
+  <circle cx="250" cy="44" r="4" fill="#C9A227"/><circle cx="700" cy="44" r="4" fill="#C9A227"/>
+
+  <!-- 현경의 호패 -->
+  <g class="swing a">
+    <line x1="250" y1="44" x2="250" y2="78" stroke="#B33A2B" stroke-width="3"/>
+    <path d="M200 100 Q200 78 250 78 Q300 78 300 100 L300 318 Q300 330 288 330 L212 330 Q200 330 200 318 Z" fill="url(#wood)" stroke="#6B4A2E" stroke-width="2"/>
+    <circle cx="250" cy="92" r="5" fill="#5A3A24"/>
+    <g stroke="#9A6B44" stroke-width="0.9" fill="none" opacity="0.55">
+      <path d="M212 120 C 220 170, 208 220, 216 310"/><path d="M286 110 C 280 170, 292 240, 284 318"/>
+    </g>
+    <text x="250" y="128" text-anchor="middle" font-size="13" fill="#4A2A1C">朝鮮論述</text>
+    <text x="250" y="180" text-anchor="middle" font-size="44" font-weight="800" fill="#2B2420">현</text>
+    <text x="250" y="232" text-anchor="middle" font-size="44" font-weight="800" fill="#2B2420">경</text>
+    <rect x="232" y="262" width="36" height="36" rx="4" fill="#B33A2B"/>
+    <text x="250" y="286" text-anchor="middle" font-size="17" font-weight="800" fill="#F7EEDA">訓</text>
+    <use href="#tassel" transform="translate(250 334)"/>
+  </g>
+
+  <!-- 하영의 호패 -->
+  <g class="swing b">
+    <line x1="700" y1="44" x2="700" y2="78" stroke="#B33A2B" stroke-width="3"/>
+    <path d="M650 100 Q650 78 700 78 Q750 78 750 100 L750 318 Q750 330 738 330 L662 330 Q650 330 650 318 Z" fill="url(#wood2)" stroke="#6B4A2E" stroke-width="2"/>
+    <circle cx="700" cy="92" r="5" fill="#5A3A24"/>
+    <g stroke="#8A5A36" stroke-width="0.9" fill="none" opacity="0.55">
+      <path d="M662 120 C 670 170, 658 220, 666 310"/><path d="M736 110 C 730 170, 742 240, 734 318"/>
+    </g>
+    <text x="700" y="128" text-anchor="middle" font-size="13" fill="#4A2A1C">朝鮮論述</text>
+    <text x="700" y="180" text-anchor="middle" font-size="44" font-weight="800" fill="#2B2420">하</text>
+    <text x="700" y="232" text-anchor="middle" font-size="44" font-weight="800" fill="#2B2420">영</text>
+    <rect x="682" y="262" width="36" height="36" rx="4" fill="#2F5D62"/>
+    <text x="700" y="286" text-anchor="middle" font-size="17" font-weight="800" fill="#F7EEDA">問</text>
+    <use href="#tassel" transform="translate(700 334)"/>
+  </g>
+
+  <!-- 현경이 맡은 일 -->
+  <g font-size="17" fill="#2B2420">
+    <text class="line" style="animation-delay:0.2s" x="330" y="118" font-size="22" font-weight="800" fill="#B33A2B">현경</text>
+    <text class="line" style="animation-delay:0.5s" x="330" y="156">· 훈장님 에이전트 · 세 스승 수업</text>
+    <text class="line" style="animation-delay:0.8s" x="330" y="188">· 평가 LLM 파인튜닝</text>
+    <text class="line" style="animation-delay:1.1s" x="330" y="220">· 앱 뼈대 · 로그인 · 손님 모드</text>
+    <text class="line" style="animation-delay:1.4s" x="330" y="252">· vLLM 서빙 · MLOps · 배포</text>
+  </g>
+  <!-- 하영이 맡은 일 -->
+  <g font-size="17" fill="#2B2420">
+    <text class="line" style="animation-delay:0.4s" x="780" y="118" font-size="22" font-weight="800" fill="#2F5D62">하영</text>
+    <text class="line" style="animation-delay:0.7s" x="780" y="156">· 문제생성 LLM (논제 추천)</text>
+    <text class="line" style="animation-delay:1.0s" x="780" y="188">· 메모봇 · 손글씨 OCR</text>
+    <text class="line" style="animation-delay:1.3s" x="780" y="220">· 책문 72문항 · 과거길 인트로</text>
+    <text class="line" style="animation-delay:1.6s" x="780" y="252">· 서당 · 이력 · 마패 화면</text>
+  </g>
+</svg>

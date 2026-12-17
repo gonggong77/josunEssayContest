@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 460" width="1200" height="460" role="img" aria-label="조선논술대전 — AI 훈장님과 함께 서당에서 배우고, 과거시험에서 겨루는 논술 학습 플랫폼">
+  <title>조선논술대전</title>
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F7EEDA"/>
+      <stop offset="1" stop-color="#EBDDBE"/>
+    </linearGradient>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.45  0 0 0 0 0.35  0 0 0 0 0.2  0 0 0 0.09 0"/>
+    </filter>
+    <filter id="soft"><feGaussianBlur stdDeviation="14"/></filter>
+    <filter id="ink"><feGaussianBlur stdDeviation="1.2"/></filter>
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#D2553F"/>
+      <stop offset="0.7" stop-color="#B33A2B"/>
+      <stop offset="1" stop-color="#B33A2B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mtnFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6E6A62" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#6E6A62" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="mtnNear" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2B2420" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#2B2420" stop-opacity="0.05"/>
+    </linearGradient>
+    <clipPath id="frame"><rect x="18" y="18" width="1164" height="424" rx="6"/></clipPath>
+    <clipPath id="reveal">
+      <rect x="0" y="0" width="0" height="460">
+        <animate attributeName="width" from="0" to="1200" begin="0.3s" dur="2.2s" fill="freeze" calcMode="spline" keySplines="0.4 0 0.2 1" keyTimes="0;1"/>
+      </rect>
+    </clipPath>
+    <!-- 매화 한 송이 -->
+    <g id="plum">
+      <g fill="#F2B8B5" stroke="#D98C8A" stroke-width="0.6">
+        <circle cx="0" cy="-5" r="4.6"/>
+        <circle cx="4.8" cy="-1.5" r="4.6"/>
+        <circle cx="3" cy="4.1" r="4.6"/>
+        <circle cx="-3" cy="4.1" r="4.6"/>
+        <circle cx="-4.8" cy="-1.5" r="4.6"/>
+      </g>
+      <circle r="1.8" fill="#C9A227"/>
+    </g>
+    <g id="petal"><ellipse rx="3.4" ry="2.2" fill="#F2B8B5" stroke="#D98C8A" stroke-width="0.4"/></g>
+  </defs>
+
+  <style>
+    .fall { animation: fall linear infinite; transform-box: fill-box; transform-origin: center; }
+    @keyframes fall {
+      0%   { transform: translate(0, -40px) rotate(0deg); opacity: 0; }
+      10%  { opacity: 1; }
+      50%  { transform: translate(-40px, 230px) rotate(200deg); }
+      90%  { opacity: 1; }
+      100% { transform: translate(-90px, 500px) rotate(400deg); opacity: 0; }
+    }
+    .mist { animation: drift 16s ease-in-out infinite alternate; }
+    .mist2 { animation: drift 22s ease-in-out infinite alternate-reverse; }
+    @keyframes drift { from { transform: translateX(-60px); } to { transform: translateX(60px); } }
+    .sun { animation: rise 3s ease-out both, glow 5s ease-in-out 3s infinite alternate; }
+    @keyframes rise { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 0.9; } }
+    @keyframes glow { from { opacity: 0.9; } to { opacity: 0.65; } }
+    .seal { animation: stamp 0.55s cubic-bezier(.3,1.6,.5,1) 2.4s both; transform-box: fill-box; transform-origin: center; }
+    @keyframes stamp { from { transform: scale(1.9) rotate(-12deg); opacity: 0; } to { transform: scale(1) rotate(-4deg); opacity: 1; } }
+    .sub { animation: up 1s ease-out 2.8s both; }
+    .side { animation: up 1.2s ease-out 3.3s both; }
+    @keyframes up { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .branch { stroke-dasharray: 700; stroke-dashoffset: 700; animation: draw 2.6s ease-out 0.2s forwards; }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+    .bloom { animation: bloom 0.8s ease-out both; transform-box: fill-box; transform-origin: center; }
+    @keyframes bloom { from { transform: scale(0); } to { transform: scale(1); } }
+    @media (prefers-reduced-motion: reduce) {
+      .fall, .mist, .mist2 { animation: none; }
+      .fall { opacity: 0; }
+    }
+    text { font-family: 'Nanum Myeongjo', 'Noto Serif KR', 'Noto Serif CJK KR', 'Batang', 'AppleMyungjo', serif; }
+  </style>
+
+  <!-- 한지 -->
+  <rect width="1200" height="460" rx="14" fill="#5A2E22"/>
+  <rect x="10" y="10" width="1180" height="440" rx="10" fill="url(#paper)"/>
+  <rect x="10" y="10" width="1180" height="440" rx="10" filter="url(#grain)"/>
+
+  <g clip-path="url(#frame)">
+    <!-- 해 -->
+    <circle class="sun" cx="1020" cy="118" r="58" fill="url(#sun)"/>
+    <!-- 먼 산 -->
+    <path d="M0 330 C 120 250, 200 270, 280 300 C 360 240, 430 200, 520 290 C 600 260, 680 230, 760 300 C 850 220, 930 210, 1020 290 C 1090 260, 1150 250, 1200 280 L1200 460 L0 460 Z" fill="url(#mtnFar)"/>
+    <!-- 안개 -->
+    <ellipse class="mist" cx="350" cy="335" rx="260" ry="26" fill="#FBF5E8" opacity="0.85" filter="url(#soft)"/>
+    <ellipse class="mist2" cx="880" cy="345" rx="300" ry="24" fill="#FBF5E8" opacity="0.8" filter="url(#soft)"/>
+    <!-- 가까운 산 -->
+    <path d="M0 400 C 90 330, 150 340, 210 370 C 260 330, 300 300, 360 360 C 420 390, 470 380, 520 400 L520 460 L0 460 Z" fill="url(#mtnNear)" filter="url(#ink)"/>
+    <path d="M700 410 C 780 360, 840 330, 900 370 C 950 340, 1010 300, 1080 350 C 1130 380, 1170 370, 1200 360 L1200 460 L700 460 Z" fill="url(#mtnNear)" filter="url(#ink)"/>
+
+    <!-- 매화 가지 (왼쪽 위) -->
+    <g stroke="#2B2420" fill="none" stroke-linecap="round">
+      <path class="branch" d="M10 70 C 80 80, 120 110, 170 105 C 210 100, 240 130, 300 128" stroke-width="5"/>
+      <path class="branch" d="M120 98 C 140 70, 160 60, 190 55" stroke-width="2.6"/>
+      <path class="branch" d="M220 116 C 235 145, 250 160, 275 170" stroke-width="2.4"/>
+    </g>
+    <g>
+      <g transform="translate(170 104)"><use href="#plum" xlink:href="#plum" class="bloom" style="animation-delay:1.2s"/></g>
+      <g transform="translate(192 55) scale(0.9)"><use href="#plum" xlink:href="#plum" class="bloom" style="animation-delay:1.5s"/></g>
+      <g transform="translate(278 170) scale(0.85)"><use href="#plum" xlink:href="#plum" class="bloom" style="animation-delay:1.8s"/></g>
+      <g transform="translate(300 128) scale(1.05)"><use href="#plum" xlink:href="#plum" class="bloom" style="animation-delay:2.0s"/></g>
+      <g transform="translate(90 82) scale(0.8)"><use href="#plum" xlink:href="#plum" class="bloom" style="animation-delay:1.3s"/></g>
+    </g>
+    <!-- 매화 가지 (오른쪽 아래) -->
+    <g stroke="#2B2420" fill="none" stroke-linecap="round">
+      <path class="branch" d="M1195 300 C 1140 290, 1110 260, 1080 262 C 1050 264, 1030 240, 1000 236" stroke-width="4"/>
+      <path class="branch" d="M1110 276 C 1100 300, 1090 312, 1068 318" stroke-width="2.2"/>
+    </g>
+    <g transform="translate(1080 262)"><use href="#plum" xlink:href="#plum" class="bloom" style="animation-delay:1.6s"/></g>
+    <g transform="translate(1000 236) scale(0.9)"><use href="#plum" xlink:href="#plum" class="bloom" style="animation-delay:1.9s"/></g>
+    <g transform="translate(1068 318) scale(0.8)"><use href="#plum" xlink:href="#plum" class="bloom" style="animation-delay:2.2s"/></g>
+
+    <!-- 지는 꽃잎 -->
+    <g transform="translate(140 60)"><g class="fall" style="animation-duration:9s;animation-delay:0s"><use href="#plum" xlink:href="#plum" transform="scale(0.7)"/></g></g>
+    <g transform="translate(260 40)"><g class="fall" style="animation-duration:11s;animation-delay:2s"><use href="#petal" xlink:href="#petal"/></g></g>
+    <g transform="translate(380 20)"><g class="fall" style="animation-duration:10s;animation-delay:4s"><use href="#petal" xlink:href="#petal"/></g></g>
+    <g transform="translate(520 30)"><g class="fall" style="animation-duration:12s;animation-delay:1s"><use href="#plum" xlink:href="#plum" transform="scale(0.55)"/></g></g>
+    <g transform="translate(660 10)"><g class="fall" style="animation-duration:9.5s;animation-delay:5s"><use href="#petal" xlink:href="#petal"/></g></g>
+    <g transform="translate(790 30)"><g class="fall" style="animation-duration:13s;animation-delay:3s"><use href="#petal" xlink:href="#petal"/></g></g>
+    <g transform="translate(930 20)"><g class="fall" style="animation-duration:10.5s;animation-delay:6s"><use href="#plum" xlink:href="#plum" transform="scale(0.6)"/></g></g>
+    <g transform="translate(1060 50)"><g class="fall" style="animation-duration:11.5s;animation-delay:0.5s"><use href="#petal" xlink:href="#petal"/></g></g>
+    <g transform="translate(1160 30)"><g class="fall" style="animation-duration:12.5s;animation-delay:7s"><use href="#petal" xlink:href="#petal"/></g></g>
+    <g transform="translate(450 60)"><g class="fall" style="animation-duration:14s;animation-delay:8s"><use href="#petal" xlink:href="#petal"/></g></g>
+  </g>
+
+  <!-- 단청 테두리 -->
+  <rect x="26" y="26" width="1148" height="408" rx="4" fill="none" stroke="#2B2420" stroke-width="1.5" opacity="0.55"/>
+  <rect x="34" y="34" width="1132" height="392" rx="2" fill="none" stroke="#B33A2B" stroke-width="0.8" opacity="0.5"/>
+  <g fill="#2F5D62" opacity="0.8">
+    <rect x="22" y="22" width="12" height="12"/><rect x="1166" y="22" width="12" height="12"/>
+    <rect x="22" y="426" width="12" height="12"/><rect x="1166" y="426" width="12" height="12"/>
+  </g>
+
+  <!-- 양옆 세로 글씨 -->
+  <g class="side" fill="#2B2420" font-size="30" opacity="0.8" text-anchor="middle">
+    <text x="80" y="250">書</text><text x="80" y="290">堂</text>
+    <text x="1120" y="140">科</text><text x="1120" y="180">擧</text>
+  </g>
+
+  <!-- 제목: 붓으로 쓰듯 왼쪽부터 -->
+  <g clip-path="url(#reveal)">
+    <text x="600" y="232" text-anchor="middle" font-size="92" font-weight="800" fill="#2B2420" letter-spacing="10">조선논술대전</text>
+  </g>
+
+  <!-- 낙관 -->
+  <g class="seal">
+    <rect x="922" y="170" width="64" height="64" rx="7" fill="#B33A2B"/>
+    <rect x="927" y="175" width="54" height="54" rx="4" fill="none" stroke="#F7EEDA" stroke-width="1.6"/>
+    <text x="954" y="198" text-anchor="middle" font-size="20" font-weight="700" fill="#F7EEDA">訓</text>
+    <text x="954" y="222" text-anchor="middle" font-size="20" font-weight="700" fill="#F7EEDA">長</text>
+  </g>
+
+  <!-- 한 줄 소개 -->
+  <g class="sub" text-anchor="middle">
+    <text x="600" y="292" font-size="25" fill="#3B302A">AI 훈장님과 함께 서당에서 배우고,</text>
+    <text x="600" y="328" font-size="25" fill="#3B302A">과거시험에서 겨루는 논술 학습 플랫폼</text>
+  </g>
+</svg>
