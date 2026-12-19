@@ -76,7 +76,7 @@
   <g font-size="17" fill="#2B2420">
     <text class="line" style="animation-delay:0.4s" x="780" y="118" font-size="22" font-weight="800" fill="#2F5D62">하영</text>
     <text class="line" style="animation-delay:0.7s" x="780" y="156">· 문제생성 LLM 파인튜닝 · 뉴스 MCP</text>
-    <text class="line" style="animation-delay:1.0s" x="780" y="188">· 메모봇 · 손글씨 OCR 모델 선정</text>
+    <text class="line" style="animation-delay:1.0s" x="780" y="188">· 메모봇 · 손글씨 OCR 평가·적용</text>
     <text class="line" style="animation-delay:1.3s" x="780" y="220">· AI API 서버 · 앱 연결</text>
     <text class="line" style="animation-delay:1.6s" x="780" y="252">· LLM 학습 데이터 · 논제 데이터 구축</text>
     <text class="line" style="animation-delay:1.9s" x="780" y="284">· 과거길 인트로 · 서당·이력 화면</text>
