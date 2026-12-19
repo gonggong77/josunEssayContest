@@ -12,9 +12,13 @@
 
 <sub>書堂에서 글을 배우고 · 科擧에서 글로 겨룬다</sub>
 
-</div>
+<img width="320" height="674" alt="intro" src="https://github.com/user-attachments/assets/1d62c3d5-4a37-415d-8be7-20b24071b92a" />
 
-<img src="docs/readme/divider.svg" width="100%" alt=""/>
+<br/><br/>
+
+<sub>앱을 열면 나오는 과거길 인트로 · ▶ <a href="https://www.youtube.com/watch?v=qfXVBATKFz0">30초 서비스 소개 영상</a></sub>
+
+</div> <img src="docs/readme/divider.svg" width="100%" alt=""/>
 
 ## 一. 서당 안내 ― 이 서비스는
 
@@ -96,7 +100,7 @@ flowchart LR
 ## 四. 방목(榜目) ― 누가 무엇을 했나
 
 <div align="center">
-<img src="docs/readme/team-hopae.svg" width="100%" alt="팀 호패: 현경(훈장님 에이전트·세 스승 수업, 평가 LLM, 앱 뼈대·로그인·손님 모드, vLLM 서빙·MLOps·배포) / 하영(문제생성 LLM, 메모봇·손글씨 OCR, 책문 72문항·과거길 인트로, 서당·이력·마패 화면)"/>
+<img src="docs/readme/team-hopae.svg" width="100%" alt="팀 호패: 현경(훈장님 에이전트·세 스승 수업, 평가 LLM, 앱 뼈대·로그인·손님 모드, vLLM 서빙·MLOps·배포) / 하영(문제생성 LLM 파인튜닝·뉴스 MCP, 메모봇·손글씨 OCR 평가·적용, AI API 서버·앱 연결, LLM 학습 데이터·논제 데이터 구축, 과거길 인트로·서당·이력 화면)"/>
 </div>
 
 ### 🔴 현경 ― 훈장님과 그 뒤의 모든 것
@@ -114,12 +118,13 @@ flowchart LR
 
 | 맡은 일 | 한 일 | 자세히 |
 |---|---|---|
-| **문제생성 LLM** | 분야와 말 한마디로 논제 2개를 추천하는 모델. A.X 4.0 Light에 직접 만든 **1,100행**으로 QLoRA 학습. 최신 이슈 요청이면 정책브리핑 뉴스 MCP로 기사를 찾아 논제를 만들고 출처를 붙입니다. 학습 뒤 형식 지키기 **0/30 → 30/30**, 요청 분야 판단 **81/81**. | [`hayoung/question_gen`](hayoung/question_gen/README.md) |
-| **메모봇** | 과거시험 중 **배경지식만** 알려 주는 도우미. 국어사전·위키백과 안에서만 답하고, 글쓰기·입장·대신 써 주기 요청은 거절합니다. 답해야 할 질문을 잘못 거절한 경우 **0/65**. | [`hayoung/memo`](hayoung/memo/README.md) |
-| **손글씨 OCR** | 맞춤법을 멋대로 고쳐 읽던 VLM 대신 **KoHandOCR**로 바꿨습니다. 학생이 틀리게 쓴 글자를 **그대로** 옮기는 비율 8/20 → **16/20**, 글자 오류율 1.4%, 한 장 0.4초 안팎. | [`hayoung/ocr`](hayoung/ocr/README.md) |
-| **AI API 서버** | 문제생성·메모봇·OCR 세 기능을 묶은 FastAPI 서버. | [`hayoung/server`](hayoung/server/README.md) |
-| **책문 72문항** | 과거시험 주간 논제 데이터를 앱용으로 정리. 매주 월요일 0시에 회차가 바뀝니다. | [`hayoung/data/chaekmun`](hayoung/data/chaekmun/README.md) |
-| **과거길 인트로 · 화면** | 유생이 옛 지도 위를 걸어 장원급제하는 **인트로 애니메이션**. 서당 탭·논제 채팅, 사진 제출, 메모봇 화면, 답안 이력(원래 글·고친 글 비교), 과거시험 마감·임시저장, 세 스승 그림과 이름, 마패. | [`hayoung/intro`](hayoung/intro/README.md) |
+| **데이터 구축** | 조선 과거시험 **책문 72문항**을 모아 현대어로 풀고 유형을 붙여 앱용 JSON으로 만들었습니다(매주 월요일 0시 회차 교체). 논제 생성 학습 데이터 **1,100행**(일반 논제 1,000 + 뉴스 논제 100)을 직접 만들고 검수했습니다. | [`hayoung/data/chaekmun`](hayoung/data/chaekmun/README.md) |
+| **문제생성 LLM** | 분야와 말 한마디로 논제 2개를 추천하는 모델. A.X 4.0 Light에 **QLoRA** 학습, NF4 양자화, 파인튜닝 전후 비교 평가까지 직접 했습니다. 학습 뒤 형식 지키기 **0/30 → 30/30**, 요청 분야 판단 **81/81**. 서버에서는 `question-gen` 어댑터로 올라갑니다. | [`hayoung/question_gen`](hayoung/question_gen/README.md) |
+| **뉴스 논제 파이프라인 (MCP)** | "요즘 이슈로" 같은 요청을 **판단 → 정책브리핑 뉴스 MCP 검색 → 논제 생성 → 검수 → 출처(제목·부처·날짜·링크) 표시** 순서로 처리합니다. 이전 대화를 기억하는 멀티턴 추천도 됩니다. | [`hayoung/question_gen`](hayoung/question_gen/README.md) |
+| **메모봇** | 과거시험 중 **배경지식만** 알려 주는 도우미. 국어사전·위키백과에서 찾은 근거로만 답하고, 글쓰기·입장·대신 써 주기 요청은 거절합니다. 답해야 할 질문을 잘못 거절한 경우 **0/65**. | [`hayoung/memo`](hayoung/memo/README.md) |
+| **손글씨 OCR** | A.X VL·EasyOCR·PaddleOCR·KoHandOCR를 비교해 **KoHandOCR**를 골랐습니다. 맞춤법을 멋대로 고쳐 읽던 VLM 대신, 학생이 틀리게 쓴 글자를 **그대로** 옮기는 비율 8/20 → **16/20**, 글자 오류율 1.4%, 한 장 0.4초 안팎. | [`hayoung/ocr`](hayoung/ocr/README.md) |
+| **AI API 서버 · 앱 연결** | 문제생성·메모봇·OCR 세 기능을 묶은 FastAPI 서버를 만들고, 앱의 서당·과거시험·사진 제출 화면에 **실제 API로 연결**했습니다. | [`hayoung/server`](hayoung/server/README.md) |
+| **과거길 인트로 · 화면 · 소개 영상** | 유생이 옛 지도 위를 걸어 장원급제하는 **인트로 애니메이션**(맨 위 그림). 서당 탭·논제 채팅, 사진 제출, 메모봇 화면, 답안 이력(원래 글·고친 글 비교), 과거시험 마감·임시저장, 세 스승 그림과 이름, 마패. **30초 서비스 소개 영상** 기획·제작(맨 위 링크). | [`hayoung/intro`](hayoung/intro/README.md) |
 
 <img src="docs/readme/divider.svg" width="100%" alt=""/>
 
