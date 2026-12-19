@@ -11,14 +11,16 @@
 <img src="https://img.shields.io/badge/MLOps-MLflow_·_Docker_Compose-6E6A62?style=flat-square" alt="MLOps"/>
 
 <sub>書堂에서 글을 배우고 · 科擧에서 글로 겨룬다</sub>
+▶ <a href="https://www.youtube.com/watch?v=qfXVBATKFz0"><b>30초 서비스 소개 영상</b></a>
 
+<details>
+<summary><b>🎬 앱을 열면 나오는 과거길 인트로 보기</b></summary>
+<br/>
 <img width="320" height="674" alt="intro" src="https://github.com/user-attachments/assets/1d62c3d5-4a37-415d-8be7-20b24071b92a" />
+</details>
 
-<br/><br/>
-
-<sub>앱을 열면 나오는 과거길 인트로 · ▶ <a href="https://www.youtube.com/watch?v=qfXVBATKFz0">30초 서비스 소개 영상</a></sub>
-
-</div> <img src="docs/readme/divider.svg" width="100%" alt=""/>
+</div> 
+<img src="docs/readme/divider.svg" width="100%" alt=""/>
 
 ## 一. 서당 안내 ― 이 서비스는
 
